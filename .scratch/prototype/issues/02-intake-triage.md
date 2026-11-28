@@ -1,6 +1,6 @@
 # Ticket 02: Intake, Custody & Layer 0.5 Triage (`t02-intake-triage`)
 
-**Status:** ready-for-agent
+**Status:** done (verified PASS; upgraded in v2)
 **Outcome:** Build the `intake` module (`IntakeModule`) covering <90s walk-in check-in, Customer CRM & Device Registry (IMEI Luhn + GSMA/Kemenperin lookup), 2D cosmetic wireframe, ConsentGate waivers, `DeviceAccess` (respecting `passcodePolicy`), 15-pt adaptive pre-repair checklist, QR/barcode claim slip preview, and hard-gated Layer 0.5 Triage (`T01`–`T08`).
 
 ## Exclusive Files Owned

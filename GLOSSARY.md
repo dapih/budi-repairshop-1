@@ -6,9 +6,11 @@ Canonical vocabulary for the **Budi Repair Shop** prototype, aligned with **SRO 
 
 ## Core Operational Entities
 
-- **`RepairTicket`**: Exactly one work-order record per customer device visit (`TKT-YYYY-NNN`), containing a `VisitSnapshot` and 1..N `ServiceIssue`s. Warranty returns never mutate a closed ticket; they create a new `RepairTicket` linked via `priorTicketId`.
+- **`RepairTicket`**: Exactly one work-order record per customer device visit (`TKT-YYYY-NNN`), containing a `VisitSnapshot` and 1..N `ServiceIssue`s. Warranty returns never mutate a closed ticket; they create a new `RepairTicket` linked via `priorTicketId`. Active tickets are never hard-deleted; they are voided/archived with a mandatory `archiveReason`.
 - **`VisitSnapshot`**: Version-pinned (`ontology_version`, `policy_version`), immutable point-in-time device state captured per visit (hardware identifiers, battery SoH, lock states, technical clearance, estimated cost, `pii_redacted` export projection). Mutable state is never attached directly to a timeless `Device` record.
 - **`ServiceIssue`**: An individual problem scope within a `VisitSnapshot` (`KB-C01-01`..`KB-C14-03`), holding its own `SymptomReport`, `TestRun`s, `FaultAssessment`s, `RepairAction`s, and `QualityCheck`s.
+- **`ApprovalRequest`**: An audited decision item (`quotation`, `purchase_order`, `stock_opname`, `qa_exception`, `warranty_claim`, `kb_claim`) routed to authorized roles (`approverRoles`) with mandatory rejection reasons and hash-chained audit logging.
+- **`StockOpnameRecord`**: A physical shelf count vs. system stock count submitted by `Warehouse`, generating an `ApprovalRequest` for `Owner` / `Superadmin` when variance exists before posting an `ADJUST` movement.
 
 ## Lifecycle Stages
 

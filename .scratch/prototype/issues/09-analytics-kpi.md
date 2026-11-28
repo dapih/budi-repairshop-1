@@ -1,6 +1,6 @@
 # Ticket 09: Analytics, KPIs & Commissions (`t09-analytics-kpi`)
 
-**Status:** ready-for-agent
+**Status:** done (verified PASS; upgraded in v2)
 **Outcome:** Build the `analytics` module (`AnalyticsModule`) computing live Operational & Repair Quality KPIs, Gross Margin & `SHOP_DAMAGE` breakage analytics, Technician Performance & Commission Calculator, and Indonesian/Global Accounting Exports (`Jurnal`, `Accurate`, `QuickBooks`, `Xero`, `Coretax CSV`).
 
 ## Exclusive Files Owned

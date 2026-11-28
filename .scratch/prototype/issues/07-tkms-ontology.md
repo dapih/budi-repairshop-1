@@ -1,6 +1,6 @@
 # Ticket 07: TKMS & SRO Ontology (`t07-tkms-ontology`)
 
-**Status:** ready-for-agent
+**Status:** done (verified PASS; upgraded in v2)
 **Outcome:** Build the `tkms` module (`TkmsModule`) porting and upgrading the full SRO v2.1.0 portal (68 bilingual `@en`/`@id` playbooks, 35 SKOS glossary terms, interactive 10-edge Topology SVG, SQL/SHACL-aligned 8 `EOLState`s & Diode/Quartet reference) PLUS all TKMS research features: Ticket-to-KB flywheel, Atomic Claims with Wilson trust scores, Cited RAG Bench Copilot with Abstention, Link-First vs. Multimodal Ingestion (`tkmsMode`), and live `VisitSnapshot` JSON-LD & Section 10 validator.
 
 ## Exclusive Files Owned

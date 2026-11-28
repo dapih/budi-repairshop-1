@@ -1,6 +1,6 @@
 # Ticket 03: Diagnosis & Bench Execution (`t03-diagnosis-bench`)
 
-**Status:** ready-for-agent
+**Status:** done (verified PASS; upgraded in v2)
 **Outcome:** Build the `bench` module (`BenchModule`) covering hypothesis-driven Bayesian diagnostics, 5-stage DCPS + Diode Mode (`redOnGround`) + `panic-full`/`adb` harness, timebox/soak timer, preflight hard gate, interactive step-gated SOPs & Screw Map, part serial swap + calibration, DOA RMA / breakage ledger, and 10" Tablet Split-View.
 
 ## Exclusive Files Owned

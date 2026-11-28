@@ -1,7 +1,7 @@
 # Budi Repair Shop — Interactive Prototype Specification
 
 ## 1. Goal & Context
-Build a modular, stateful frontend web prototype in `prototype/` showcasing **all** operational, diagnostic, inventory, knowledge-management, extended-channel, and governance capabilities synthesized from `initial-sources/previous-brainstorming/research-lanjut/` and `council-results/` (ignoring MVP/MoSCoW cuts).
+Build a modular, stateful, mobile-first frontend web prototype in `prototype/` showcasing **all** operational, diagnostic, inventory, knowledge-management, extended-channel, and governance capabilities synthesized from `initial-sources/previous-brainstorming/research-lanjut/` and `council-results/` (ignoring MVP/MoSCoW cuts).
 
 - **Brand & Locale**: **Budi Repair Shop** (Indonesia), integer **IDR (`Rp`)** currency formatting, Indonesian market compliance (WhatsApp Business notifications, QRIS / Cash / Bank Transfer split checkout, B3 hazmat Li-ion disposal, Kemenperin original-IMEI check, UU PDP No. 27/2022 PII masking/erasure).
 - **Bilingual UI**: Live `EN / ID` toggle in the global topbar (defaults to `EN`, switching both UI chrome and SRO v2.1.0 bilingual content).
@@ -11,43 +11,58 @@ Build a modular, stateful frontend web prototype in `prototype/` showcasing **al
 ---
 
 ## 2. Tech Stack & Directory Layout
-- **Framework**: Vite + React 19 + TypeScript (`strict: true`) + Tailwind CSS v4 (`@tailwindcss/vite`) + `lucide-react`
-- **Testing**: Vitest + `@testing-library/react` + `@testing-library/jest-dom` + `jsdom`
+- **Framework**: Vite 7 + React 19 + TypeScript (`strict: true`) + Tailwind CSS v4 (`@tailwindcss/vite`) + `lucide-react` + `sql.js` (WASM SQLite)
+- **Testing**: Vitest 3 + `@testing-library/react` + `@testing-library/jest-dom` + `jsdom`
 - **Root**: `prototype/`
 
 ```
+.github/workflows/deploy-pages.yml    # Builds prototype/dist (base=/budi-repairshop-1/) & deploys to GitHub Pages
 prototype/
-├── package.json
-├── vite.config.ts
-├── tsconfig.json
+├── package.json                      # dev, build, build:pages, typecheck, test, copy:wasm, extract:sro
+├── vite.config.ts                    # Dynamic base ('./' or '/budi-repairshop-1/'), Vitest testTimeout=15000
+├── tsconfig.json / tsconfig.app.json
 ├── index.html
-├── scripts/extract-sro.mjs
+├── public/sql-wasm.wasm              # Locally bundled WASM binary (zero CDN)
+├── scripts/
+│   ├── copy-wasm.mjs                 # Copies sql-wasm.wasm into public/
+│   └── extract-sro.mjs               # Extracts SRO v2.1.0 JSON from sro-kb-portal.html
 └── src/
     ├── main.tsx
     ├── index.css
-    ├── App.tsx
+    ├── App.tsx                       # Auth guard, hash router, mobile bottom bar + drawer + desktop sidebar, ICON_MAP
     ├── test/setup.ts
+    ├── auth/
+    │   ├── rbac.ts                   # 9-actor ACTOR_SHELLS, salted SHA-256 helpers, 12 seeded accounts
+    │   └── rbac.test.tsx
+    ├── db/
+    │   ├── schema.ts                 # 24 normalized SQLite DDL tables
+    │   ├── sqliteEngine.ts           # sql.js + IndexedDB bridge, read-only SQL guard, export/import
+    │   └── sqliteEngine.test.ts
     ├── data/
-    │   ├── sroCanonical.json          # Extracted from sro-kb-portal.html (+ drift fixes)
-    │   └── seedData.ts                # 8+ pre-seeded Indonesian repair scenarios & channels
-    ├── types/domain.ts                # All canonical TypeScript interfaces & unions
-    ├── i18n/translations.ts           # Bilingual EN/ID dictionary & currency/date helpers
+    │   ├── sroCanonical.json         # Extracted SRO v2.1.0 (14 cats, 68 articles, 8 steps, 10 edges, 35 glossary)
+    │   └── seedData.ts               # 9 scenarios (TKT-2026-001..009), stock, donors, jigs, approvals, audit chain
+    ├── types/domain.ts               # Canonical TypeScript interfaces & unions
+    ├── i18n/translations.ts          # Bilingual EN/ID dictionary & IDR currency formatter
     ├── store/
-    │   ├── shopStore.tsx              # Central reactive store + localStorage + gates + audit hash chain
+    │   ├── shopStore.tsx             # Reactive store + SQLite sync + CRUD + 5 approval workflows + gates
     │   └── shopStore.test.tsx
-    ├── components/UiPrimitives.tsx    # Shared industrial workbench chrome, pills, modals, formatters
+    ├── components/
+    │   ├── UiPrimitives.tsx          # Badge, Card, Modal, FormSheet, ConfirmActionModal, ApprovalDecisionModal
+    │   ├── LoginScreen.tsx           # Username/password auth + 9 Quick Demo Login persona cards
+    │   └── CustomerPortalShell.tsx   # Standalone consumer mobile tracker & quote approval shell
     └── modules/
-        ├── moduleLoader.ts            # Auto-discovers ./*/*Module.tsx via import.meta.glob
-        ├── ops/OpsModule.tsx
-        ├── intake/IntakeModule.tsx
-        ├── bench/BenchModule.tsx
-        ├── pos/PosModule.tsx
-        ├── qa/QaModule.tsx
-        ├── inventory/InventoryModule.tsx
-        ├── tkms/TkmsModule.tsx
-        ├── channels/ChannelsModule.tsx
-        ├── analytics/AnalyticsModule.tsx
-        └── admin/AdminModule.tsx
+        ├── moduleLoader.ts           # Auto-discovers ./*/*Module.tsx via import.meta.glob
+        ├── moduleLoader.test.ts      # Verifies 10 modules + App.tsx ICON_MAP key parity
+        ├── ops/                      # OpsModule.tsx + OpsModule.test.tsx
+        ├── intake/                   # IntakeModule.tsx + IntakeModule.test.tsx
+        ├── bench/                    # BenchModule.tsx + benchHelpers.ts + BenchModule.test.tsx
+        ├── pos/                      # PosModule.tsx + PosModule.test.tsx
+        ├── qa/                       # QaModule.tsx + QaModule.test.tsx
+        ├── inventory/                # InventoryModule.tsx + InventoryModule.test.tsx
+        ├── tkms/                     # TkmsModule.tsx + TkmsModule.test.tsx
+        ├── channels/                 # ChannelsModule.tsx + ChannelsModule.test.tsx
+        ├── analytics/                # AnalyticsModule.tsx + AnalyticsModule.test.tsx
+        └── admin/                    # AdminModule.tsx + AdminUsersTab/ApprovalsTab/SqliteTab + AdminModule.test.tsx
 ```
 
 ---
@@ -76,45 +91,65 @@ export interface ModuleDescriptor {
   titleId: string;
   shortTitleEn: string;
   shortTitleId: string;
-  iconName: string;
+  iconName: string; // Must exist in App.tsx ICON_MAP
   Component: React.ComponentType;
 }
 ```
-`moduleLoader.ts` uses `import.meta.glob('./*/*Module.tsx', { eager: true })`, extracts each `moduleDescriptor`, sorts by `order`, and gracefully renders whatever subset of modules is currently present.
+`moduleLoader.ts` uses `import.meta.glob('./*/*Module.tsx', { eager: true })`, extracts each `moduleDescriptor`, sorts by `order`, and gracefully renders whatever subset of modules is currently present. `moduleLoader.test.ts` enforces that every `iconName` exists in `App.tsx`'s `ICON_MAP`.
 
-### 3.2 Global Chrome Controls (`App.tsx`)
-Sticky `#0f172a` topbar with `#2563eb` bottom accent border containing:
-1. **Brand & Branch Switcher**: `jkt-pusat` (Jakarta Pusat — Flagship), `jkt-selatan` (Jakarta Selatan — Express), `bdg-dago` (Bandung Dago).
-2. **Role Switcher**: `owner` | `front_desk` | `tech_l1` | `tech_l2` | `tech_l3` | `tech_l4` | `warehouse` | `customer_portal`.
-3. **Active Ticket Pill**: Displays currently selected `RepairTicket` (`selectedTicketId`) with quick selector.
-4. **Language Toggle**: `EN` / `ID`.
-5. **Contesting Policy Badge + Quick Drawer/Jump** & **Reset Demo Data** button.
+### 3.2 Mobile-First Global Shell & Routing (`App.tsx`)
+- **Hash Router**: Syncs `#/login` (unauthenticated), `#/portal` (`customer_portal`), and `#/<moduleId>` (shop roles) so browser refresh works cleanly on GitHub Pages.
+- **Superadmin View-As Strip**: When signed in as `superadmin`, renders an impersonation dropdown allowing live switching across all 12 role codes (including `customer_portal`) with a 1-click **Exit View-As** button.
+- **Mobile (`<lg`)**: Compact 56px `#0f172a` topbar (drawer button, brand + role badge, pending approvals count pill, `EN/ID`, sign out) + compact branch/ticket selector bar + sticky **bottom tab bar** (each actor's top 4–5 modules, `min-h-[56px]`) + slide-over navigation drawer.
+- **Desktop (`lg+`)**: Collapsible left sidebar filtered strictly by `ACTOR_SHELLS[effectiveRole].allowedModules` (expanding to all 10 modules when `policy.shopMode === 'solo_counter'` for `owner` / `superadmin`).
+- **Standardized CRUD & Decision Dialogs (`UiPrimitives.tsx`)**:
+  - `FormSheet`: Full-screen bottom sheet on mobile (`rounded-t-2xl`), centered modal on `sm:+` for Insert / Edit operations.
+  - `ConfirmActionModal`: Domain-safe Remove / Archive / Reject confirmation requiring an audit reason (`archiveTicket`, `archiveSku`, `archiveSupplier`, `archiveChannelOrder`, `cancelPurchaseOrder`, `rejectQuotation`).
+  - `ApprovalDecisionModal`: Consistent Approve / Reject form with mandatory rejection reason wired to `decideApproval`.
 
 ### 3.3 Contesting Policy Switcher (`PolicyConfig`)
 All 8 researcher tensions are live-configurable and immediately affect module UI & business gates:
-1. `shopMode`: `'multi_role_branch'` | `'solo_counter'` (unified Cashier+Tech cockpit vs. strict role separation)
+1. `shopMode`: `'multi_role_branch'` | `'solo_counter'`
 2. `passcodePolicy`: `'repair_mode_only'` | `'owner_only_vault'` | `'assigned_tech_vault'`
-3. `workflowEnforcement`: `'hard_gates'` | `'flexible_kanban'` (enforces Layer 0.5/Preflight/QC locks vs. free Kanban drag)
+3. `workflowEnforcement`: `'hard_gates'` | `'flexible_kanban'`
 4. `stockMode`: `'serialized_part_instance'` | `'batch_sku'`
 5. `tkmsMode`: `'link_first_ip_safe'` | `'multimodal_scraper_ai'`
 6. `commsChannel`: `'whatsapp_first'` | `'sms_email_first'` | `'manual_receipt'`
 7. `pricingPolicy`: `'multi_tier_quote'` | `'single_itemized'`
 8. `specialOrderDeposit`: `'100_percent'` | `'partial_50'` | `'none'`
 
+### 3.4 9-Actor RBAC & 5 Approval Workflows (`src/auth/rbac.ts`)
+| Actor | Allowed Modules | Financial Costs/Margins | Approval Authority |
+|---|---|---|---|
+| `superadmin` | All 10 + SQLite Inspector + View-As | Visible | All queues + User/Superadmin CRUD |
+| `owner` | `ops`, `pos`, `analytics`, `inventory`, `channels`, `admin` | Visible | Commercial (`purchase_order`, `stock_opname`, `warranty_claim`) + Technical + Non-superadmin Users |
+| `front_desk` | `ops`, `intake`, `pos`, `channels` | Masked | Records customer consent / submits `warranty_claim` requests |
+| `lead_tech` | `ops`, `bench`, `qa`, `tkms`, `analytics` | Masked | Technical (`qa_exception`, `kb_claim`) + Bench assignment & escalation |
+| `tech_l1`..`tech_l4` | `ops`, `bench`, `qa`, `tkms` | Masked | `QC-1` self-check; bench tools scoped by `techTierLevel` (1..4) |
+| `qc_tester` | `qa`, `ops`, `tkms` | Masked | Four-Eyes `QC-2` sign-off & coded `Internal Rework` reject; requests `qa_exception` |
+| `warehouse` | `inventory`, `ops` | Masked | Physical stock, serials, Opname submissions, GRN, donor boards, test jigs |
+| `procurement` | `inventory`, `analytics` | Visible | Suppliers, PO create/edit/cancel, special-order deposits, Vendor RMA |
+| `customer_portal` | Standalone `<CustomerPortalShell />` | N/A | Approves/declines multi-tier `quotation` directly |
+
+### 3.5 24-Table WASM SQLite Engine (`src/db/`)
+`sqliteEngine.ts` initializes `sql.js` (`public/sql-wasm.wasm`) from IndexedDB (`budi-repair-sqlite-v2`) or seeds 24 normalized tables:
+`branches`, `users`, `sessions`, `policies`, `customers`, `devices`, `tickets`, `quotations`, `quality_checks`, `stock_skus`, `part_instances`, `stock_movements`, `stock_opnames`, `suppliers`, `purchase_orders`, `vendor_rmas`, `donor_boards`, `test_jigs`, `kb_claims`, `channel_orders`, `pos_invoices`, `shift_cashups`, `audit_logs`, `approval_requests`.
+Includes a read-only SQL guard (`SELECT`/`WITH`/`PRAGMA`/`EXPLAIN` only), `.sqlite` binary export/import, and Vitest `jsdom` compatibility via `fs.readFileSync`.
+
 ---
 
 ## 4. The 10 Modules & Feature Coverage
 
-1. **`ops` — Operations Hub & Queue**: Multi-view Kanban (stages: `intake`, `triage_hold`, `diagnosis`, `awaiting_approval`, `awaiting_parts`, `in_repair`, `qa_qc`, `ready_for_pickup`, `closed`), Filterable List, Technician Workload, Aging/Overdue queue, Urgent Walk-in Preemption, SLA Auto-Pause timers, and **Solo-Counter Unified View** when `shopMode === 'solo_counter'`.
-2. **`intake` — Intake, Custody & Layer 0.5 Triage**: Walk-in <90s wizard, Customer CRM & Device Registry (IMEI Luhn check, GSMA/Kemenperin lookup simulation), 2D Interactive Cosmetic Wireframe + 6-angle photo slots, `ConsentGate` & digital waiver signature, `DeviceAccess` (Repair Mode vs. AES-256 Vault respecting `passcodePolicy`), 15-point adaptive pre-repair checklist, QR/Barcode claim label preview, and **hard-gated Layer 0.5 Triage (`T01`–`T08`)** where `T01`/`T02` YES triggers `SafetyHold` and locks `T03`.
-3. **`bench` — Diagnosis & Bench Execution**: Hypothesis-driven Bayesian probability engine with Value-of-Information `TestCatalog`, 5-stage DCPS power-rail cascade + inline USB-PD ammeter + `redOnGround` diode-mode table + `panic-full`/`adb` diagnostic harness simulator, Diagnosis timebox (80% escalation alert) & NFF soak timer, Preflight Hard Gate, interactive step-gated SOPs + Screw Map, `PartInstance` serial swap + calibration (`True Tone` / `Repair Assistant` / `BMS`), 1-click DOA `Vendor RMA` & `SHOP_DAMAGE` breakage ledger, plus **10" Tablet Split-View** toggle.
-4. **`pos` — Quoting, POS & Handover**: `Estimate` vs. versioned binding `Quotation`, Multi-Tier option selector + Primary/Secondary faults, Pre-approved cost ceiling, Mid-repair photo re-consent, `EconomicDeath (BER)` calculator (>65% market value), Unified Repair + Retail Accessories POS, Split payments (`Cash` + `QRIS` + `Transfer` + `Midtrans/Xendit` link), Shift End-of-Day blind cash-up, Thermal receipt / EU-style quote preview, Verified Handover (OTP/QR + customer co-test + auto passcode purge + Digital Warranty Card + `Warranty Return` creator), and Abandoned Device Aging (>30/60/90d).
-5. **`qa` — 4-Valued QA / QC & Rework**: Interactive 4-valued matrix (`pass`, `fail`, `unable_to_test`, `not_applicable`, requiring `blockReason` on `unable_to_test`/`not_applicable`), **Intake-vs-QA Baseline Diff Engine** with Regression Hard Block, 3-tier `QC-1` / `QC-2` / `QC-3` sign-offs, Manager Exception waiver, Tamper seal & IP-water-resistance disclosure checklist, automatic QC invalidation on new `RepairAction`, and coded `Internal Rework` loop.
-6. **`inventory` — Inventory, Donor Boards & Procurement**: Part Catalog & Fitment Matrix, append-only `StockMovement` ledger, concurrency-safe `StockReservation`, serialized `PartInstance` + Known-Good Test Jig registry (usage & retirement), Donor Board IC Cross-Compatibility graph (`icCrossMap` & kanibal pulls), Multi-branch transfers, Stock Opname audit, Suppliers & defect scorecards, Auto-PO + GRN inbound scan, Special-Order deposit rules, and `Vendor RMA` quarantine lifecycle.
-7. **`tkms` — TKMS & SRO Ontology**: Full 68 bilingual `@en`/`@id` playbooks with category/L1-L4/channel/gate filters + detail modal, 35 SKOS Glossary search, interactive 10-edge Topology SVG (`TOPO-01`..`TOPO-10`), 8 `EOLState`s (SQL/SHACL `S2` aligned) + Diode/Quartet reference, Ticket-to-KB flywheel + Atomic Claims with Wilson trust scores, Cited RAG Bench Copilot with strict **Abstention** + golden eval badge, Link-First vs. Multimodal Ingestion toggle (`tkmsMode`), and live `VisitSnapshot` JSON-LD generator with Section 10 `allOf` validator.
-8. **`channels` — Extended Channels & Customer Portal**: Interactive Mobile-Frame **Public Customer Portal** (live-synced to `TKT-2026-003` / selected ticket so approving a quote advances it in the shop!), simulated **WhatsApp / SMS / Email Outbox**, Mail-In (courier resi + unboxing video check), On-Site Dispatch (van stock + GPS/OTP), Trade-In & Refurbishment (80-pt check + Grade A/B/C + NIST SP 800-88 wipe cert), B2B Fleet & Insurance NET-30 batch portal, Loaner Device Custody (`LOAN-01` return gate), and L3/L4 Outsource tracker.
-9. **`analytics` — Analytics, KPIs & Commissions**: Operational & Repair Quality KPIs (Median/P90 TAT excluding hold waits, First-Pass Yield, Escape/Bounce rate, Rework Pareto by cause code, Stock Turns), Gross Margin & `SHOP_DAMAGE` breakage breakdown, Technician Commission Calculator (tiered split + redo penalty), and Accounting Export simulator (`Jurnal`, `Accurate`, `QuickBooks`, `Xero`, `Coretax CSV`).
-10. **`admin` — Admin, Audit & Policy Lab**: Contesting **Policy & Mode Switcher** (all 8 toggles with researcher attribution), Branch & RBAC Matrix + field-level cost/margin masking toggle, **Tamper-Evident Hash-Chain Audit Log** (with live integrity verifier), **Offline PWA Sync Queue Simulator** (queue offline ops, simulate reconnect & server-authoritative stock conflict), and **UU PDP No. 27/2022 DSR Erasure** (anonymizes PII while preserving statutory financial ledgers).
+1. **`ops` — Operations Hub & Queue**: Mobile stage pills + stacked cards (`<md`), horizontal Kanban (`md:+`), List, Technician Workload, Aging/Overdue, Urgent Preemption, SLA Auto-Pause, Solo-Counter cockpit, **Edit Ticket / Reassign Tech & Tier / Archive Ticket** `FormSheet`s, and role-matched **Pending Approvals Card**.
+2. **`intake` — Intake, Custody & Layer 0.5 Triage**: Responsive <90s walk-in wizard, IMEI Luhn + GSMA/Kemenperin lookup, 2D Cosmetic Wireframe + 6 photo slots, `ConsentGate`, `DeviceAccess` (respecting `passcodePolicy`), 15-pt adaptive checklist, QR slip preview, **Edit Customer/Device Info** `FormSheet`, and hard-gated Layer 0.5 `T01`–`T08` triage.
+3. **`bench` — Diagnosis & Bench Execution**: `L1`–`L4` skill-tier-locked workbench (`techTierLevel`) with Lead Tech escalation (`reassignTicket`), Bayesian hypothesis engine + VoI `TestCatalog`, 5-stage DCPS + `redOnGround` diode mode + `panic-full`/`adb` harness, timebox/soak timer, Preflight Gate, step-gated SOPs & Screw Map, serial swap + calibration, DOA RMA / `SHOP_DAMAGE` ledger, **Log Telemetry & Log Repair Action** `FormSheet`s, and Tablet Split-View.
+4. **`pos` — Quoting, POS & Handover**: Multi-Tier vs. Single Itemized quoting, **Create / Revise / Reject / Delete Unapproved Quote** forms, Pre-approved ceiling, Mid-repair re-consent, `EconomicDeath (BER)` calculator, Unified Repair+Retail POS (split Cash/QRIS/Transfer/Midtrans), blind Shift Cash-Up, OTP handover + passcode purge + Warranty Card, **`Rp 0` Warranty Return approval workflow**, role cost/margin masking, and Abandoned Device Aging.
+5. **`qa` — 4-Valued QA / QC & Rework**: `QC-1` vs. `QC-2` (`qc_tester`) Four-Eyes authority banner, mobile 4-valued checkpoint cards (`pass`/`fail`/`unable_to_test`/`not_applicable` w/ mandatory `blockReason`), Intake-vs-QA Regression Hard Block, **Request QA Exception** form + Lead Tech/Owner **Approval/Reject modal**, Tamper seal & IP disclosure checklist, automatic QC invalidation, and coded `Internal Rework` form.
+6. **`inventory` — Inventory, Donor Boards & Procurement**: Role-aware **Warehouse** vs. **Procurement** views (unit costs hidden for `warehouse`), **SKU & Supplier Insert/Edit/Archive** forms, append-only `StockMovement`, concurrency-safe `StockReservation`, `PartInstance` serials, Test Jigs, Donor Board IC Cross-Compatibility (`kanibal` pulls), multi-branch transfers, **Stock Opname submission**, **PO Edit/Cancel**, GRN receive, **Vendor RMA Insert/Advance**, and Owner/Superadmin **Pending PO & Opname Approvals**.
+7. **`tkms` — TKMS & SRO Ontology**: 68 bilingual `@en`/`@id` playbooks (`sroCanonical.json`), 35 SKOS glossary terms, interactive 10-edge Topology SVG (`overflow-x-auto`), SQL/SHACL `S2`-aligned 8 `EOLState`s & Diode/Quartet reference, Ticket-to-KB flywheel + **Edit/Delete KB Claim** forms + Lead Tech/Owner **KB Claim Approval**, Cited RAG Bench Copilot w/ Strict Abstention, Link-First vs. Multimodal Ingestion (`tkmsMode`), and live `VisitSnapshot` JSON-LD Section 10 validator.
+8. **`channels` — Extended Channels & Customer Portal**: Mobile-frame Customer Portal preview + simulated WhatsApp/SMS/Email outbox (`commsChannel`), Mail-In, On-Site, Trade-In/Refurb (80-pt + NIST SP 800-88 wipe cert), B2B Fleet, Loaner (`LOAN-01`), L4 Outsource (`OUT-01`), plus **Create / Edit / Archive Channel Order** `FormSheet`s.
+9. **`analytics` — Analytics, KPIs & Commissions**: Mobile-responsive KPI cards (P50/P90 TAT excluding holds, FPY, Escape rate, Stock Turns), Rework Pareto chart, role-based financial masking (hidden for `front_desk`, `lead_tech`, `tech_*`, `qc_tester`, `warehouse`; visible for `owner`, `superadmin`, `procurement`), Technician Commission Calculator, and Accounting/Tax CSV exports (`Jurnal`, `Accurate`, `Coretax`, `QuickBooks`, `Xero`).
+10. **`admin` — Admin, Audit & Policy Lab**: 8 Contesting Policy toggles, **Users & Roles CRUD** tab (`createUser`, `updateUser`, `toggleUserActive`), **Approvals Console** tab (`decideApproval`), **Superadmin-gated SQLite WASM DB Inspector** (24 table counts, read-only SQL runner, `.sqlite` export/import, Reset Demo DB), Hash-Chain Audit Log + integrity verifier, Offline PWA Sync Queue Simulator, and UU PDP No. 27/2022 DSR PII Erasure.
 
 ---
 
@@ -135,3 +170,11 @@ All 8 researcher tensions are live-configurable and immediately affect module UI
 `prototype/scripts/extract-sro.mjs` extracts `#sro-canonical-data` JSON from `initial-sources/previous-brainstorming/council-results/sro-kb-portal.html` and enforces the Council drift fixes:
 1. Ensure any `KB-C12-01` / `CorruptedBitFault` modality reference reports `NormativeFault`.
 2. Ensure EOL jurisdiction metadata matches SQL/SHACL `S2` (`ClinicalDeath`: `DiagnosticTool | Technician`, vital metric e.g. `<80%` battery SoH; `LegalDeath`: `Carrier | Regulator | Manufacturer`).
+
+---
+
+## 7. Verification & GitHub Pages Deployment
+- **Typecheck**: `npm.cmd run typecheck` (`tsc -b --noEmit`) — exit 0
+- **Tests**: `vitest run` — **14 test files, 81 tests passing** (`sqliteEngine`, `shopStore`, `rbac`, `moduleLoader`, plus all 10 modules)
+- **Production Pages Build**: `npm.cmd run build:pages` (`vite build --base=/budi-repairshop-1/`) outputting `dist/index.html` and `dist/sql-wasm.wasm`
+- **Live URL**: https://dapih.github.io/budi-repairshop-1/ (deployed via `.github/workflows/deploy-pages.yml`)

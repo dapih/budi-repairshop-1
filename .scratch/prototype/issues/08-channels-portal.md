@@ -1,6 +1,6 @@
 # Ticket 08: Extended Channels & Customer Portal (`t08-channels-portal`)
 
-**Status:** ready-for-agent
+**Status:** done (verified PASS; upgraded in v2)
 **Outcome:** Build the `channels` module (`ChannelsModule`) featuring the live interactive Mobile-Frame **Customer Tracking & Approval Portal**, simulated WhatsApp/SMS/Email notification outbox (`commsChannel`), Mail-In repair, On-Site dispatch, Trade-In & Refurbishment (with 80-pt check & NIST SP 800-88 wipe cert), B2B Corporate Fleet & Insurance, Loaner Device custody, and L3/L4 Outsource tracking.
 
 ## Exclusive Files Owned

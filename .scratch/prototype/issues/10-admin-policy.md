@@ -1,6 +1,6 @@
 # Ticket 10: Admin, Audit & Policy Lab (`t10-admin-policy`)
 
-**Status:** ready-for-agent
+**Status:** done (verified PASS; upgraded in v2)
 **Outcome:** Build the `admin` module (`AdminModule`) housing the live **Contesting Policy Switcher** (all 8 researcher tensions), Branch & RBAC Matrix, Tamper-Evident Hash-Chain Audit Log with integrity verifier, Offline PWA Sync Queue Simulator, and UU PDP No. 27/2022 DSR Erasure console.
 
 ## Exclusive Files Owned

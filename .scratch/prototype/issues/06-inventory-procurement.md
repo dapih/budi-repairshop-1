@@ -1,6 +1,6 @@
 # Ticket 06: Inventory, Donor Boards & Procurement (`t06-inventory-procurement`)
 
-**Status:** ready-for-agent
+**Status:** done (verified PASS; upgraded in v2)
 **Outcome:** Build the `inventory` module (`InventoryModule`) covering the Part Fitment Matrix, append-only `StockMovement` ledger, concurrency-safe `StockReservation`, serialized `PartInstance` (honoring `stockMode`), Known-Good Test Jig registry, Donor Board IC Cross-Compatibility graph (`kanibal`), multi-branch transfers, stock opname, Suppliers + defect scorecards, Auto-PO + GRN, special-order deposits, and `Vendor RMA` lifecycle.
 
 ## Exclusive Files Owned

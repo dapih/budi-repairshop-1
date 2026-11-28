@@ -1,6 +1,6 @@
 # Ticket 01: Operations Hub & Queue (`t01-ops-queue`)
 
-**Status:** ready-for-agent
+**Status:** done (verified PASS; upgraded in v2)
 **Outcome:** Build the `ops` module (`OpsModule`) providing Kanban, List, Technician Workload, Aging/Overdue Queue, Urgent Walk-in Preemption, SLA Auto-Pause indicators, and Solo-Counter Unified View (`shopMode === 'solo_counter'`).
 
 ## Exclusive Files Owned

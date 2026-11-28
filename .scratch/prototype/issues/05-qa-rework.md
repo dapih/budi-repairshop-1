@@ -1,6 +1,6 @@
 # Ticket 05: 4-Valued QA / QC & Rework (`t05-qa-rework`)
 
-**Status:** ready-for-agent
+**Status:** done (verified PASS; upgraded in v2)
 **Outcome:** Build the `qa` module (`QaModule`) implementing 4-valued QC tests (`pass` | `fail` | `unable_to_test` | `not_applicable` with mandatory `blockReason`), the Intake-vs-QA Baseline Diff Engine with Regression Hard Block, 3-tier QC-1/QC-2/QC-3 sign-off, manager exception waivers, IP/seal disclosures, and coded `Internal Rework` loops.
 
 ## Exclusive Files Owned

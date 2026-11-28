@@ -1,6 +1,6 @@
 # Ticket 04: Quoting, POS & Handover (`t04-quoting-pos`)
 
-**Status:** ready-for-agent
+**Status:** done (verified PASS; upgraded in v2)
 **Outcome:** Build the `pos` module (`PosModule`) covering `Estimate` vs. versioned `Quotation` (Multi-Tier vs. Single Itemized), mid-repair re-consent, `EconomicDeath (BER)` calculator, unified Repair+Retail POS with split Cash/QRIS/Transfer/Midtrans, blind shift cash-up, OTP/QR handover + passcode purge + digital warranty card, `Warranty Return` creation, and abandoned device aging.
 
 ## Exclusive Files Owned

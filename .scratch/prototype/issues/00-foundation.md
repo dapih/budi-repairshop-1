@@ -1,6 +1,6 @@
 # Ticket 00: Foundation, SRO Data Extraction, Store & App Shell (`t00-foundation`)
 
-**Status:** ready-for-agent
+**Status:** done (verified PASS; upgraded in v2)
 **Outcome:** Scaffold the Vite + React 19 + TypeScript + Tailwind v4 + Vitest prototype inside `prototype/`, extract `sroCanonical.json` from `sro-kb-portal.html`, implement `types/domain.ts`, `i18n/translations.ts`, `data/seedData.ts`, `store/shopStore.tsx`, `components/UiPrimitives.tsx`, `modules/moduleLoader.ts`, `App.tsx`, and pass all foundation store tests + production build.
 
 ## Exclusive Files Owned
