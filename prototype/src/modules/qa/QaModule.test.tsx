@@ -4,23 +4,39 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { ShopProvider, useShopStore } from '../../store/shopStore';
 import { QaModule } from './QaModule';
 
-const QaHarness: React.FC<{ initialTicketId?: string }> = ({ initialTicketId }) => {
-  const { setSelectedTicketId, selectedTicket, auditLogs } = useShopStore();
+const QaHarness: React.FC<{ initialTicketId?: string; userId?: string }> = ({
+  initialTicketId,
+  userId,
+}) => {
+  const { setSelectedTicketId, demoLogin, selectedTicket, auditLogs, approvalRequests, effectiveRole } =
+    useShopStore();
   const initializedRef = React.useRef(false);
 
   React.useEffect(() => {
-    if (initialTicketId && !initializedRef.current) {
+    if (!initializedRef.current) {
       initializedRef.current = true;
-      setSelectedTicketId(initialTicketId);
+      if (userId) {
+        demoLogin(userId);
+      }
+      if (initialTicketId) {
+        setSelectedTicketId(initialTicketId);
+      }
     }
-  }, [initialTicketId, setSelectedTicketId]);
+  }, [initialTicketId, userId, setSelectedTicketId, demoLogin]);
 
   return (
     <div>
+      <div data-testid="qa-role">{effectiveRole}</div>
       <div data-testid="current-stage">{selectedTicket?.stage}</div>
       <div data-testid="rework-audit-count">
         {auditLogs.filter((a) => a.action === 'INTERNAL_REWORK').length}
       </div>
+      <div data-testid="qa-exception-count">
+        {approvalRequests.filter((a) => a.kind === 'qa_exception').length}
+      </div>
+      <button type="button" onClick={() => demoLogin('USR-LEAD')}>
+        Switch to Lead Tech
+      </button>
       <QaModule />
     </div>
   );
@@ -132,5 +148,81 @@ describe('QaModule', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign Off QC-2' }));
 
     expect(screen.getByText(/QC2 signed off\. Ticket moved to Ready for Pickup\./i)).toBeInTheDocument();
+  });
+
+  it('enforces qc_tester Four-Eyes authority, submits Request QA Exception, and lets lead_tech approve via ApprovalDecisionModal', () => {
+    render(
+      <ShopProvider>
+        <QaHarness initialTicketId="TKT-2026-006" userId="USR-QC" />
+      </ShopProvider>
+    );
+
+    expect(screen.getByTestId('qa-role')).toHaveTextContent('qc_tester');
+    expect(screen.getByTestId('four-eyes-banner')).toHaveTextContent(
+      /QC \/ Tester owns independent QC-2 sign-off/i
+    );
+
+    // qc_tester cannot sign QC-1 or directly waive regressions
+    expect(screen.getByRole('button', { name: 'Sign Off QC-1' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Sign Off QC-2' })).not.toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: /Approve Exception & Release \(QC-2\)/i })
+    ).toBeDisabled();
+
+    const beforeExceptions = Number(screen.getByTestId('qa-exception-count').textContent);
+
+    // qc_tester requests QA exception via FormSheet
+    fireEvent.click(screen.getByRole('button', { name: /Request QA Exception/i }));
+    fireEvent.change(screen.getByLabelText(/Pre-Existing Defect & Disclosure Notes/i), {
+      target: { value: 'Customer confirmed bottom mic grille was clogged pre-intake.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Submit Exception Request/i }));
+
+    expect(Number(screen.getByTestId('qa-exception-count').textContent)).toBe(beforeExceptions + 1);
+    expect(screen.getByText(/Submitted QA Exception Request/i)).toBeInTheDocument();
+
+    // Switch to Lead Tech to review and approve the pending QA exception
+    fireEvent.click(screen.getByRole('button', { name: /Switch to Lead Tech/i }));
+    expect(screen.getByTestId('qa-role')).toHaveTextContent('lead_tech');
+    expect(screen.getByTestId('pending-qa-exception-card')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Review & Decide Exception/i }));
+    fireEvent.change(
+      screen.getByPlaceholderText(/Required when rejecting; optional note when approving/i),
+      { target: { value: 'Customer signed pre-existing mic disclosure waiver.' } }
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+
+    expect(screen.getByTestId('current-stage')).toHaveTextContent('ready_for_pickup');
+    expect(screen.getByText(/released to Ready for Pickup/i)).toBeInTheDocument();
+  });
+
+  it('allows lead_tech to reject pending QA exception into in_repair and renders mobile-friendly 4-valued checkpoint outcome buttons', () => {
+    render(
+      <ShopProvider>
+        <QaHarness initialTicketId="TKT-2026-006" userId="USR-LEAD" />
+      </ShopProvider>
+    );
+
+    // Check mobile-first 4-valued outcome buttons in checkpoint card
+    const micCard = screen.getByTestId('qc-checkpoint-mic');
+    expect(micCard).toBeInTheDocument();
+    const passButtons = screen.getAllByRole('button', { name: 'Pass' });
+    expect(passButtons.length).toBeGreaterThan(0);
+    expect(passButtons[0].className).toContain('min-h-[40px]');
+
+    // Open ApprovalDecisionModal and reject with mandatory reason
+    fireEvent.click(screen.getByRole('button', { name: /Review & Decide Exception/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    expect(screen.getByText(/Rejection reason is mandatory/i)).toBeInTheDocument();
+
+    fireEvent.change(
+      screen.getByPlaceholderText(/Required when rejecting; optional note when approving/i),
+      { target: { value: 'Mic failed after sub-board swap; rework required.' } }
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+
+    expect(screen.getByTestId('current-stage')).toHaveTextContent('in_repair');
+    expect(screen.getByText(/returned to In Repair/i)).toBeInTheDocument();
   });
 });

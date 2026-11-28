@@ -5,12 +5,15 @@ import { ShopProvider, useShopStore } from '../../store/shopStore';
 import { OpsModule, moduleDescriptor } from './OpsModule';
 
 const StoreHarness: React.FC = () => {
-  const { selectedTicketId, activeModule, policy, updatePolicy } = useShopStore();
+  const { selectedTicketId, activeModule, policy, updatePolicy, setRole, tickets } = useShopStore();
+  const tkt1 = tickets.find((t) => t.id === 'TKT-2026-001');
   return (
     <div>
       <div data-testid="harness-selected-ticket">{selectedTicketId}</div>
       <div data-testid="harness-active-module">{activeModule}</div>
       <div data-testid="harness-shop-mode">{policy.shopMode}</div>
+      <div data-testid="harness-tkt1-cosmetic">{tkt1?.custody.cosmeticNotes ?? ''}</div>
+      <div data-testid="harness-tkt1-symptom">{tkt1?.issues[0]?.symptomSummary ?? ''}</div>
       <button
         type="button"
         onClick={() => updatePolicy('workflowEnforcement', 'flexible_kanban')}
@@ -22,6 +25,9 @@ const StoreHarness: React.FC = () => {
         onClick={() => updatePolicy('shopMode', 'solo_counter')}
       >
         Enable Solo Counter
+      </button>
+      <button type="button" onClick={() => setRole('lead_tech')}>
+        Switch to Lead Tech
       </button>
       <div data-testid="ops-root">
         <OpsModule />
@@ -116,5 +122,111 @@ describe('OpsModule', () => {
 
     fireEvent.click(within(cockpit).getByRole('button', { name: 'Jump Bench' }));
     expect(screen.getByTestId('harness-active-module')).toHaveTextContent('bench');
+  });
+
+  it('edits ticket details via Edit Ticket FormSheet (updateTicket)', () => {
+    renderOps();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit ticket TKT-2026-001' }));
+    const form = screen.getByTestId('edit-ops-ticket-form');
+
+    fireEvent.change(within(form).getByLabelText(/Customer Name/i), {
+      target: { value: 'Raka Pratama Updated' },
+    });
+    fireEvent.change(within(form).getByLabelText(/Priority/i), {
+      target: { value: 'b2b_sla' },
+    });
+    fireEvent.change(within(form).getByLabelText(/Cosmetic Notes/i), {
+      target: { value: 'Backglass tape-secured at intake' },
+    });
+    fireEvent.change(within(form).getByLabelText(/Primary Symptom Summary/i), {
+      target: { value: 'Swollen cell isolated pending replacement' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    const triageCol = screen.getByTestId('kanban-col-triage_hold');
+    expect(within(triageCol).getByText(/Raka Pratama Updated/)).toBeInTheDocument();
+    expect(screen.getByTestId('harness-tkt1-cosmetic')).toHaveTextContent(
+      'Backglass tape-secured at intake'
+    );
+    expect(screen.getByTestId('harness-tkt1-symptom')).toHaveTextContent(
+      'Swollen cell isolated pending replacement'
+    );
+  });
+
+  it('reassigns technician and skill tier via Reassign FormSheet (reassignTicket)', () => {
+    renderOps();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to Lead Tech' }));
+    const reassignBtn = screen.getByRole('button', { name: 'Reassign tech for TKT-2026-001' });
+    expect(reassignBtn.className).toContain('bg-indigo-600');
+
+    fireEvent.click(reassignBtn);
+    const form = screen.getByTestId('reassign-ticket-form');
+
+    fireEvent.change(within(form).getByLabelText(/Assigned Technician/i), {
+      target: { value: 'tech-l4-budi' },
+    });
+    fireEvent.change(within(form).getByLabelText(/Required Skill Tier/i), {
+      target: { value: 'L4' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Apply Assignment' }));
+
+    const triageCol = screen.getByTestId('kanban-col-triage_hold');
+    expect(within(triageCol).getByText(/Budi \(L3\/L4\)/)).toBeInTheDocument();
+    expect(within(triageCol).getByText('L4')).toBeInTheDocument();
+  });
+
+  it('archives a ticket with audit reason, hides it by default, and reveals it with Show Archived toggle', () => {
+    renderOps();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Archive ticket TKT-2026-005' }));
+    const reasonBox = screen.getByPlaceholderText(/Enter audit reason/i);
+    fireEvent.change(reasonBox, {
+      target: { value: 'Customer cancelled walk-in repair' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Archive / Void Ticket' }));
+
+    const opsRoot = screen.getByTestId('ops-root');
+    expect(within(opsRoot).queryByText('TKT-2026-005')).not.toBeInTheDocument();
+
+    const showArchivedBtn = screen.getByRole('button', { name: /Show Archived \(1\)/i });
+    fireEvent.click(showArchivedBtn);
+
+    expect(within(opsRoot).getByText('TKT-2026-005')).toBeInTheDocument();
+    expect(
+      within(opsRoot).getByText(/Archived: Customer cancelled walk-in repair/i)
+    ).toBeInTheDocument();
+  });
+
+  it('shows role-matched Pending Approvals Queue and processes 1-click ApprovalDecisionModal', () => {
+    renderOps();
+
+    // Default owner sees commercial + technical approvals
+    const queue = screen.getByTestId('pending-approvals-card');
+    expect(within(queue).getByTestId('approval-item-APR-2026-001')).toBeInTheDocument();
+    expect(within(queue).getByTestId('approval-item-APR-2026-003')).toBeInTheDocument();
+
+    // Lead Tech sees only technical approvals (APR-2026-003, APR-2026-005)
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to Lead Tech' }));
+    expect(within(queue).queryByTestId('approval-item-APR-2026-001')).not.toBeInTheDocument();
+    const qaExceptionCard = within(queue).getByTestId('approval-item-APR-2026-003');
+    expect(qaExceptionCard).toBeInTheDocument();
+
+    fireEvent.click(within(qaExceptionCard).getByRole('button', { name: /Review & Decide/i }));
+
+    fireEvent.change(
+      screen.getByPlaceholderText(/Required when rejecting; optional note when approving/i),
+      { target: { value: 'Approved disclosure waiver by Lead Tech' } }
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Approve$/i }));
+
+    expect(within(queue).queryByTestId('approval-item-APR-2026-003')).not.toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('kanban-col-ready_for_pickup')).getByText('TKT-2026-006')
+    ).toBeInTheDocument();
   });
 });

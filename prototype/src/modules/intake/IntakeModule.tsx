@@ -4,6 +4,7 @@ import {
   Camera,
   CheckCircle2,
   ClipboardList,
+  Edit3,
   Lock,
   Printer,
   QrCode,
@@ -17,6 +18,7 @@ import {
 import {
   Badge,
   Card,
+  FormSheet,
   RoleGateBanner,
   SectionHeader,
 } from '../../components/UiPrimitives';
@@ -203,6 +205,7 @@ export const IntakeModule: React.FC = () => {
     selectedTicket,
     setSelectedTicketId,
     createIntakeTicket,
+    updateTicket,
     updateTriageStep,
     mitigateSafetyHold,
     verifyOwnershipLockGate,
@@ -262,6 +265,14 @@ export const IntakeModule: React.FC = () => {
   // Created Ticket Slip Preview
   const [createdSlipTicket, setCreatedSlipTicket] = useState<RepairTicket | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+
+  // Edit Customer / Device Info FormSheet State
+  const [editSheetOpen, setEditSheetOpen] = useState(false);
+  const [editCustomerName, setEditCustomerName] = useState('');
+  const [editCustomerPhone, setEditCustomerPhone] = useState('');
+  const [editCosmeticNotes, setEditCosmeticNotes] = useState('');
+  const [editSymptomSummary, setEditSymptomSummary] = useState('');
+  const [editError, setEditError] = useState<string | null>(null);
 
   // Triage Tab State
   const [mitigationNotes, setMitigationNotes] = useState(
@@ -390,6 +401,37 @@ export const IntakeModule: React.FC = () => {
     setSelectedTicketId(ticket.id);
   };
 
+  const openEditCustomerDeviceSheet = () => {
+    if (!selectedTicket) return;
+    setEditCustomerName(selectedTicket.customer.name);
+    setEditCustomerPhone(selectedTicket.customer.phone);
+    setEditCosmeticNotes(selectedTicket.custody.cosmeticNotes);
+    setEditSymptomSummary(selectedTicket.issues[0]?.symptomSummary ?? '');
+    setEditError(null);
+    setEditSheetOpen(true);
+  };
+
+  const handleSaveCustomerDeviceEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTicket) return;
+    if (!editCustomerName.trim() || !editCustomerPhone.trim()) {
+      setEditError(
+        lang === 'en'
+          ? 'Customer name and phone number are required.'
+          : 'Nama pelanggan dan nomor HP wajib diisi.'
+      );
+      return;
+    }
+    updateTicket(selectedTicket.id, {
+      customerName: editCustomerName.trim(),
+      customerPhone: editCustomerPhone.trim(),
+      cosmeticNotes: editCosmeticNotes.trim(),
+      symptomSummary: editSymptomSummary.trim(),
+    });
+    setEditSheetOpen(false);
+    setEditError(null);
+  };
+
   const handleTriageAnswer = (stepId: string, answer: 'yes' | 'no') => {
     if (!selectedTicket) return;
     setTriageFeedback(null);
@@ -458,7 +500,7 @@ export const IntakeModule: React.FC = () => {
               aria-label={lang === 'en' ? 'Select Ticket for Triage' : 'Pilih Tiket untuk Triase'}
               value={selectedTicket?.id ?? ''}
               onChange={(e) => setSelectedTicketId(e.target.value)}
-              className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"
+              className="min-h-[44px] rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs font-medium text-slate-800"
             >
               {tickets.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -466,11 +508,23 @@ export const IntakeModule: React.FC = () => {
                 </option>
               ))}
             </select>
+
+            {selectedTicket && (
+              <button
+                type="button"
+                onClick={openEditCustomerDeviceSheet}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <Edit3 className="h-3.5 w-3.5 text-blue-600" />
+                {lang === 'en' ? 'Edit Customer / Device Info' : 'Edit Info Pelanggan / Perangkat'}
+              </button>
+            )}
+
             <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
               <button
                 type="button"
                 onClick={() => setActiveTab('walkin')}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                className={`min-h-[44px] rounded-md px-3 py-2 text-xs font-semibold transition ${
                   activeTab === 'walkin'
                     ? 'bg-white text-blue-700 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -481,7 +535,7 @@ export const IntakeModule: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveTab('triage')}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                className={`min-h-[44px] rounded-md px-3 py-2 text-xs font-semibold transition ${
                   activeTab === 'triage'
                     ? 'bg-white text-blue-700 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -495,9 +549,9 @@ export const IntakeModule: React.FC = () => {
       />
 
       {activeTab === 'walkin' ? (
-        <form onSubmit={handleCreateWalkIn} className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          {/* Left Column: Customer, IMEI & Symptom Mapper */}
-          <div className="space-y-4 lg:col-span-7">
+        <form onSubmit={handleCreateWalkIn} className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {/* Left Column: Customer, IMEI, Symptom Mapper & 15-pt Checklist */}
+          <div className="space-y-4">
             <Card className="p-4">
               <div className="mb-3 flex items-center justify-between">
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
@@ -509,7 +563,7 @@ export const IntakeModule: React.FC = () => {
                 <Badge variant="blue">{branchId}</Badge>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <label className="block text-xs font-medium text-slate-700">
                   {lang === 'en' ? 'Customer Name *' : 'Nama Pelanggan *'}
                   <input
@@ -517,7 +571,7 @@ export const IntakeModule: React.FC = () => {
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
                     placeholder="e.g. Budi Santoso"
-                    className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm focus:border-blue-500 focus:outline-none"
+                    className="mt-1 min-h-[44px] w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
                   />
                 </label>
                 <label className="block text-xs font-medium text-slate-700">
@@ -527,7 +581,7 @@ export const IntakeModule: React.FC = () => {
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value)}
                     placeholder="0812-3456-7890"
-                    className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm focus:border-blue-500 focus:outline-none"
+                    className="mt-1 min-h-[44px] w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
                   />
                 </label>
                 <label className="block text-xs font-medium text-slate-700">
@@ -536,7 +590,7 @@ export const IntakeModule: React.FC = () => {
                     type="text"
                     value={brand}
                     onChange={(e) => setBrand(e.target.value)}
-                    className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm focus:border-blue-500 focus:outline-none"
+                    className="mt-1 min-h-[44px] w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
                   />
                 </label>
                 <label className="block text-xs font-medium text-slate-700">
@@ -545,7 +599,7 @@ export const IntakeModule: React.FC = () => {
                     type="text"
                     value={model}
                     onChange={(e) => setModel(e.target.value)}
-                    className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm focus:border-blue-500 focus:outline-none"
+                    className="mt-1 min-h-[44px] w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
                   />
                 </label>
               </div>
@@ -555,12 +609,12 @@ export const IntakeModule: React.FC = () => {
                   <label className="text-xs font-semibold text-slate-700">
                     IMEI 1 (15-digit Luhn & Kemenperin CEIR)
                   </label>
-                  <label className="flex items-center gap-1.5 text-xs text-slate-700">
+                  <label className="flex min-h-[44px] items-center gap-2 text-xs text-slate-700">
                     <input
                       type="checkbox"
                       checked={imeiUnverified}
                       onChange={(e) => setImeiUnverified(e.target.checked)}
-                      className="rounded border-slate-300"
+                      className="h-4 w-4 rounded border-slate-300"
                     />
                     <span>IMEI_UNVERIFIED ({lang === 'en' ? 'Dead phone' : 'HP Mati'})</span>
                   </label>
@@ -572,7 +626,7 @@ export const IntakeModule: React.FC = () => {
                     disabled={imeiUnverified}
                     onChange={(e) => setImei1(e.target.value)}
                     placeholder="15-digit IMEI"
-                    className="min-w-[200px] flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs disabled:bg-slate-100"
+                    className="min-h-[44px] min-w-[200px] flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs disabled:bg-slate-100"
                   />
                   {!imeiUnverified && (
                     <Badge variant={imeiValid ? 'green' : 'red'}>
@@ -584,7 +638,7 @@ export const IntakeModule: React.FC = () => {
                     onClick={() =>
                       setGsmaChecked(imei1.endsWith('0') ? 'flagged' : 'clean')
                     }
-                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                    className="min-h-[44px] rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100"
                   >
                     {lang === 'en' ? 'Check GSMA / Kemenperin' : 'Cek GSMA / Kemenperin'}
                   </button>
@@ -597,7 +651,7 @@ export const IntakeModule: React.FC = () => {
                 </div>
 
                 {duplicateImeiTicket && !imeiUnverified && (
-                  <div className="mt-2 flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">
+                  <div className="mt-2 flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-900">
                     <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
                     <span>
                       {lang === 'en'
@@ -611,7 +665,7 @@ export const IntakeModule: React.FC = () => {
 
             {/* Two-Layer Layman Symptom Mapper */}
             <Card className="p-4">
-              <div className="mb-3 flex items-center justify-between">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                   <Sparkles className="h-4 w-4 text-blue-600" />
                   {lang === 'en'
@@ -624,7 +678,7 @@ export const IntakeModule: React.FC = () => {
               </div>
 
               <div className="relative">
-                <Search className="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-slate-400" />
+                <Search className="pointer-events-none absolute top-3.5 left-3 h-4 w-4 text-slate-400" />
                 <input
                   type="text"
                   value={symptomQuery}
@@ -634,17 +688,17 @@ export const IntakeModule: React.FC = () => {
                       ? 'Describe complaint (e.g. "mati total", "sentuh hantu", "baterai kembung", "no charging")'
                       : 'Tulis keluhan pelanggan (mis. "mati total", "sentuh hantu", "baterai kembung")'
                   }
-                  className="w-full rounded-md border border-slate-300 py-1.5 pr-3 pl-8 text-sm focus:border-blue-500 focus:outline-none"
+                  className="min-h-[44px] w-full rounded-md border border-slate-300 py-2 pr-3 pl-9 text-sm focus:border-blue-500 focus:outline-none"
                 />
               </div>
 
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              <div className="mt-2.5 flex flex-wrap gap-2">
                 {QUICK_SYMPTOM_CHIPS.map((chip) => (
                   <button
                     key={chip.label}
                     type="button"
                     onClick={() => handleApplySymptomChip(chip.label, chip.kbHint)}
-                    className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+                    className="min-h-[44px] rounded-full border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
                   >
                     {chip.label}
                   </button>
@@ -656,7 +710,7 @@ export const IntakeModule: React.FC = () => {
                   {symptomMatches.glossary.map((g) => (
                     <span
                       key={g.term_id}
-                      className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700"
+                      className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-1 text-[11px] text-slate-700"
                     >
                       <strong>{lang === 'en' ? g.term_en_label : g.term_id_label}</strong>
                       <span className="text-slate-400">({g.mapped_sro_iri})</span>
@@ -665,7 +719,7 @@ export const IntakeModule: React.FC = () => {
                 </div>
               )}
 
-              <div className="mt-3 space-y-1.5">
+              <div className="mt-3 space-y-2">
                 {symptomMatches.articles.map((art) => {
                   const active = art.kb_id === selectedKbId;
                   const [p50, p90] = estimateRangeFromCostBand(art.cost_band?.code);
@@ -674,7 +728,7 @@ export const IntakeModule: React.FC = () => {
                       key={art.kb_id}
                       type="button"
                       onClick={() => setSelectedKbId(art.kb_id)}
-                      className={`flex w-full items-center justify-between rounded-md border px-3 py-2 text-left text-xs transition ${
+                      className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-xs transition ${
                         active
                           ? 'border-blue-500 bg-blue-50/70'
                           : 'border-slate-200 bg-white hover:bg-slate-50'
@@ -690,7 +744,7 @@ export const IntakeModule: React.FC = () => {
                           {skillFromArticle(art)} • {art.estimated_time_label ?? '30-60m'}
                         </div>
                       </div>
-                      <div className="text-right font-mono text-[11px] font-semibold text-slate-800">
+                      <div className="shrink-0 text-right font-mono text-[11px] font-semibold text-slate-800">
                         {formatIdr(p50)} – {formatIdr(p90)}
                       </div>
                     </button>
@@ -707,8 +761,8 @@ export const IntakeModule: React.FC = () => {
                     {formatIdr(estMin)} – {formatIdr(estMax)}
                   </span>
                 </div>
-                <div className="flex items-center gap-3">
-                  <label className="flex items-center gap-1 text-amber-900">
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="flex min-h-[44px] items-center gap-1.5 text-amber-900">
                     <input
                       type="checkbox"
                       checked={liquidIngress}
@@ -716,14 +770,16 @@ export const IntakeModule: React.FC = () => {
                         setLiquidIngress(e.target.checked);
                         if (e.target.checked) setLciTriggered(true);
                       }}
+                      className="h-4 w-4 rounded"
                     />
                     <span>{lang === 'en' ? 'Liquid (T01)' : 'Cairan (T01)'}</span>
                   </label>
-                  <label className="flex items-center gap-1 text-red-900">
+                  <label className="flex min-h-[44px] items-center gap-1.5 text-red-900">
                     <input
                       type="checkbox"
                       checked={swollenBattery}
                       onChange={(e) => setSwollenBattery(e.target.checked)}
+                      className="h-4 w-4 rounded"
                     />
                     <span>{lang === 'en' ? 'Swollen Batt (T02)' : 'Baterai Kembung (T02)'}</span>
                   </label>
@@ -743,7 +799,7 @@ export const IntakeModule: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => toggleBootableMode(true)}
-                    className={`rounded px-2 py-0.5 font-medium ${
+                    className={`min-h-[44px] rounded px-3 py-2 font-medium ${
                       deviceBootable ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600'
                     }`}
                   >
@@ -752,7 +808,7 @@ export const IntakeModule: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => toggleBootableMode(false)}
-                    className={`rounded px-2 py-0.5 font-medium ${
+                    className={`min-h-[44px] rounded px-3 py-2 font-medium ${
                       !deviceBootable ? 'bg-white text-amber-700 shadow-xs' : 'text-slate-600'
                     }`}
                   >
@@ -762,7 +818,7 @@ export const IntakeModule: React.FC = () => {
               </div>
 
               {!deviceBootable && (
-                <div className="mb-2 rounded border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">
+                <div className="mb-2 rounded border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-900">
                   blockReason: <code>unable_to_test</code> —{' '}
                   {lang === 'en'
                     ? 'Device dead or locked at intake; functional tests deferred until post-triage.'
@@ -770,11 +826,11 @@ export const IntakeModule: React.FC = () => {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                 {CHECKLIST_15_ITEMS.map((item) => (
                   <div
                     key={item.key}
-                    className="flex items-center justify-between rounded border border-slate-200 px-2 py-1 text-xs"
+                    className="flex min-h-[44px] items-center justify-between gap-2 rounded border border-slate-200 px-2.5 py-1.5 text-xs"
                   >
                     <span className="truncate text-slate-700">
                       {lang === 'en' ? item.en : item.id}
@@ -789,7 +845,7 @@ export const IntakeModule: React.FC = () => {
                           [item.key]: e.target.value as TestOutcome,
                         }))
                       }
-                      className="ml-1 rounded border border-slate-200 bg-slate-50 px-1 py-0.5 text-[11px]"
+                      className="min-h-[44px] rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs"
                     >
                       <option value="pass">pass</option>
                       <option value="fail">fail</option>
@@ -802,7 +858,7 @@ export const IntakeModule: React.FC = () => {
           </div>
 
           {/* Right Column: 2D Wireframe, ConsentGate, DeviceAccess & Submit */}
-          <div className="space-y-4 lg:col-span-5">
+          <div className="space-y-4">
             <Card className="p-4">
               <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-900">
                 <Smartphone className="h-4 w-4 text-blue-600" />
@@ -812,105 +868,107 @@ export const IntakeModule: React.FC = () => {
               </h3>
               <p className="mb-3 text-xs text-slate-500">
                 {lang === 'en'
-                  ? 'Click any zone to cycle: Clean → Scratch → Crack → Dent → Missing Screw.'
-                  : 'Klik zona untuk ubah kondisi: Mulus → Goresan → Retak → Penyok → Baut Hilang.'}
+                  ? 'Tap any zone to cycle: Clean → Scratch → Crack → Dent → Missing Screw.'
+                  : 'Ketuk zona untuk ubah kondisi: Mulus → Goresan → Retak → Penyok → Baut Hilang.'}
               </p>
 
-              <div className="flex flex-col items-center gap-3 sm:flex-row">
-                <svg
-                  viewBox="0 0 180 200"
-                  className="h-44 w-40 shrink-0 rounded-lg border border-slate-200 bg-slate-50 p-2"
-                  aria-label="2D Device Cosmetic Wireframe"
-                >
-                  {/* Front phone */}
-                  <rect
-                    x="14"
-                    y="16"
-                    width="64"
-                    height="120"
-                    rx="10"
-                    fill="#ffffff"
-                    stroke={CONDITION_META[zones.front_frame].color}
-                    strokeWidth="4"
-                    className="cursor-pointer"
-                    onClick={() => cycleZoneCondition('front_frame')}
-                  />
-                  <rect
-                    x="20"
-                    y="24"
-                    width="52"
-                    height="104"
-                    rx="5"
-                    fill={CONDITION_META[zones.front_glass].color}
-                    fillOpacity="0.22"
-                    stroke={CONDITION_META[zones.front_glass].color}
-                    strokeWidth="1.5"
-                    className="cursor-pointer"
-                    onClick={() => cycleZoneCondition('front_glass')}
-                  />
-                  {/* Back phone */}
-                  <rect
-                    x="98"
-                    y="16"
-                    width="64"
-                    height="120"
-                    rx="10"
-                    fill={CONDITION_META[zones.back_glass].color}
-                    fillOpacity="0.18"
-                    stroke={CONDITION_META[zones.back_glass].color}
-                    strokeWidth="2"
-                    className="cursor-pointer"
-                    onClick={() => cycleZoneCondition('back_glass')}
-                  />
-                  <rect
-                    x="105"
-                    y="23"
-                    width="24"
-                    height="24"
-                    rx="5"
-                    fill={CONDITION_META[zones.camera_bump].color}
-                    fillOpacity="0.35"
-                    stroke={CONDITION_META[zones.camera_bump].color}
-                    strokeWidth="1.5"
-                    className="cursor-pointer"
-                    onClick={() => cycleZoneCondition('camera_bump')}
-                  />
-                  {/* USB-C & Bottom screws */}
-                  <rect
-                    x="36"
-                    y="150"
-                    width="20"
-                    height="10"
-                    rx="3"
-                    fill={CONDITION_META[zones.usb_port].color}
-                    className="cursor-pointer"
-                    onClick={() => cycleZoneCondition('usb_port')}
-                  />
-                  <circle
-                    cx="26"
-                    cy="155"
-                    r="4"
-                    fill={CONDITION_META[zones.bottom_screws].color}
-                    className="cursor-pointer"
-                    onClick={() => cycleZoneCondition('bottom_screws')}
-                  />
-                  <circle
-                    cx="66"
-                    cy="155"
-                    r="4"
-                    fill={CONDITION_META[zones.bottom_screws].color}
-                    className="cursor-pointer"
-                    onClick={() => cycleZoneCondition('bottom_screws')}
-                  />
-                  <text x="26" y="185" fontSize="10" fill="#475569">
-                    Front
-                  </text>
-                  <text x="115" y="185" fontSize="10" fill="#475569">
-                    Back
-                  </text>
-                </svg>
+              <div className="grid grid-cols-1 items-center gap-3 md:grid-cols-2">
+                <div className="flex justify-center">
+                  <svg
+                    viewBox="0 0 180 200"
+                    className="h-48 w-44 shrink-0 rounded-lg border border-slate-200 bg-slate-50 p-2"
+                    aria-label="2D Device Cosmetic Wireframe"
+                  >
+                    {/* Front phone */}
+                    <rect
+                      x="14"
+                      y="16"
+                      width="64"
+                      height="120"
+                      rx="10"
+                      fill="#ffffff"
+                      stroke={CONDITION_META[zones.front_frame].color}
+                      strokeWidth="4"
+                      className="cursor-pointer"
+                      onClick={() => cycleZoneCondition('front_frame')}
+                    />
+                    <rect
+                      x="20"
+                      y="24"
+                      width="52"
+                      height="104"
+                      rx="5"
+                      fill={CONDITION_META[zones.front_glass].color}
+                      fillOpacity="0.22"
+                      stroke={CONDITION_META[zones.front_glass].color}
+                      strokeWidth="1.5"
+                      className="cursor-pointer"
+                      onClick={() => cycleZoneCondition('front_glass')}
+                    />
+                    {/* Back phone */}
+                    <rect
+                      x="98"
+                      y="16"
+                      width="64"
+                      height="120"
+                      rx="10"
+                      fill={CONDITION_META[zones.back_glass].color}
+                      fillOpacity="0.18"
+                      stroke={CONDITION_META[zones.back_glass].color}
+                      strokeWidth="2"
+                      className="cursor-pointer"
+                      onClick={() => cycleZoneCondition('back_glass')}
+                    />
+                    <rect
+                      x="105"
+                      y="23"
+                      width="24"
+                      height="24"
+                      rx="5"
+                      fill={CONDITION_META[zones.camera_bump].color}
+                      fillOpacity="0.35"
+                      stroke={CONDITION_META[zones.camera_bump].color}
+                      strokeWidth="1.5"
+                      className="cursor-pointer"
+                      onClick={() => cycleZoneCondition('camera_bump')}
+                    />
+                    {/* USB-C & Bottom screws */}
+                    <rect
+                      x="36"
+                      y="150"
+                      width="20"
+                      height="10"
+                      rx="3"
+                      fill={CONDITION_META[zones.usb_port].color}
+                      className="cursor-pointer"
+                      onClick={() => cycleZoneCondition('usb_port')}
+                    />
+                    <circle
+                      cx="26"
+                      cy="155"
+                      r="4"
+                      fill={CONDITION_META[zones.bottom_screws].color}
+                      className="cursor-pointer"
+                      onClick={() => cycleZoneCondition('bottom_screws')}
+                    />
+                    <circle
+                      cx="66"
+                      cy="155"
+                      r="4"
+                      fill={CONDITION_META[zones.bottom_screws].color}
+                      className="cursor-pointer"
+                      onClick={() => cycleZoneCondition('bottom_screws')}
+                    />
+                    <text x="26" y="185" fontSize="10" fill="#475569">
+                      Front
+                    </text>
+                    <text x="115" y="185" fontSize="10" fill="#475569">
+                      Back
+                    </text>
+                  </svg>
+                </div>
 
-                <div className="grid flex-1 grid-cols-1 gap-1.5">
+                <div className="grid grid-cols-1 gap-2">
                   {WIREFRAME_ZONES.map((z) => {
                     const meta = CONDITION_META[zones[z.id]];
                     return (
@@ -918,9 +976,9 @@ export const IntakeModule: React.FC = () => {
                         key={z.id}
                         type="button"
                         onClick={() => cycleZoneCondition(z.id)}
-                        className="flex items-center justify-between rounded border border-slate-200 px-2 py-1 text-xs hover:bg-slate-50"
+                        className="flex min-h-[44px] items-center justify-between gap-2 rounded border border-slate-200 px-3 py-2 text-xs hover:bg-slate-50"
                       >
-                        <span className="text-slate-700">
+                        <span className="text-left text-slate-700">
                           {lang === 'en' ? z.labelEn : z.labelId}
                         </span>
                         <Badge variant={meta.badge}>
@@ -933,17 +991,18 @@ export const IntakeModule: React.FC = () => {
               </div>
 
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs">
-                <label className="flex items-center gap-1.5 font-medium text-slate-700">
+                <label className="flex min-h-[44px] items-center gap-2 font-medium text-slate-700">
                   <input
                     type="checkbox"
                     checked={lciTriggered}
                     onChange={(e) => setLciTriggered(e.target.checked)}
+                    className="h-4 w-4 rounded"
                   />
                   <span>
                     LCI {lang === 'en' ? 'Triggered (Red)' : 'Merah (Terkena Cairan)'}
                   </span>
                 </label>
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <Camera className="h-3.5 w-3.5 text-slate-500" />
                   <span className="text-slate-600">
                     {photoSlots.filter(Boolean).length}/6 {lang === 'en' ? 'photos' : 'foto'}
@@ -955,7 +1014,7 @@ export const IntakeModule: React.FC = () => {
                       onClick={() =>
                         setPhotoSlots((prev) => prev.map((v, i) => (i === idx ? !v : v)))
                       }
-                      className={`h-5 w-5 rounded text-[10px] font-bold ${
+                      className={`min-h-[44px] min-w-[44px] rounded text-xs font-bold ${
                         filled
                           ? 'bg-emerald-600 text-white'
                           : 'border border-slate-300 bg-white text-slate-400'
@@ -973,7 +1032,7 @@ export const IntakeModule: React.FC = () => {
                   return (
                     <label
                       key={acc.key}
-                      className="flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700"
+                      className="flex min-h-[44px] items-center gap-1.5 rounded border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-700"
                     >
                       <input
                         type="checkbox"
@@ -985,6 +1044,7 @@ export const IntakeModule: React.FC = () => {
                               : prev.filter((x) => x !== acc.key)
                           )
                         }
+                        className="h-4 w-4 rounded"
                       />
                       <span>{lang === 'en' ? acc.en : acc.id}</span>
                     </label>
@@ -1005,12 +1065,13 @@ export const IntakeModule: React.FC = () => {
                 <Badge variant="amber">{policy.passcodePolicy}</Badge>
               </div>
 
-              <div className="space-y-1.5 text-xs text-slate-700">
-                <label className="flex items-center gap-2">
+              <div className="space-y-1 text-xs text-slate-700">
+                <label className="flex min-h-[44px] items-center gap-2">
                   <input
                     type="checkbox"
                     checked={backupAck}
                     onChange={(e) => setBackupAck(e.target.checked)}
+                    className="h-4 w-4 rounded"
                   />
                   <span>
                     {lang === 'en'
@@ -1018,11 +1079,12 @@ export const IntakeModule: React.FC = () => {
                       : 'Pelanggan memahami tanggung jawab backup data'}
                   </span>
                 </label>
-                <label className="flex items-center gap-2">
+                <label className="flex min-h-[44px] items-center gap-2">
                   <input
                     type="checkbox"
                     checked={wipeWaiver}
                     onChange={(e) => setWipeWaiver(e.target.checked)}
+                    className="h-4 w-4 rounded"
                   />
                   <span>
                     {lang === 'en'
@@ -1030,11 +1092,12 @@ export const IntakeModule: React.FC = () => {
                       : 'Persetujuan risiko factory-wipe / flash ulang'}
                   </span>
                 </label>
-                <label className="flex items-center gap-2">
+                <label className="flex min-h-[44px] items-center gap-2">
                   <input
                     type="checkbox"
                     checked={liquidWaiver}
                     onChange={(e) => setLiquidWaiver(e.target.checked)}
+                    className="h-4 w-4 rounded"
                   />
                   <span>
                     {lang === 'en'
@@ -1043,19 +1106,21 @@ export const IntakeModule: React.FC = () => {
                   </span>
                 </label>
                 <div className="flex flex-wrap gap-3 pt-1">
-                  <label className="flex items-center gap-1.5">
+                  <label className="flex min-h-[44px] items-center gap-1.5">
                     <input
                       type="checkbox"
                       checked={ownershipVerified}
                       onChange={(e) => setOwnershipVerified(e.target.checked)}
+                      className="h-4 w-4 rounded"
                     />
                     <span>ownershipVerified</span>
                   </label>
-                  <label className="flex items-center gap-1.5">
+                  <label className="flex min-h-[44px] items-center gap-1.5">
                     <input
                       type="checkbox"
                       checked={stolenCheckPassed}
                       onChange={(e) => setStolenCheckPassed(e.target.checked)}
+                      className="h-4 w-4 rounded"
                     />
                     <span>stolenCheckPassed</span>
                   </label>
@@ -1072,7 +1137,7 @@ export const IntakeModule: React.FC = () => {
                 </div>
 
                 {isPasscodeBlocked ? (
-                  <div className="rounded border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-blue-900">
+                  <div className="rounded border border-blue-200 bg-blue-50 px-2.5 py-2 text-blue-900">
                     {lang === 'en'
                       ? 'repair_mode_only active: Raw customer passcode collection is disabled. Use OEM Repair/Maintenance Mode or Limited-Test Waiver.'
                       : 'repair_mode_only aktif: Input passcode pelanggan dinonaktifkan. Gunakan Mode Perbaikan OEM atau Limited-Test Waiver.'}
@@ -1085,7 +1150,7 @@ export const IntakeModule: React.FC = () => {
                       onChange={(e) =>
                         setDeviceAccessMode(e.target.value as DeviceAccessMode)
                       }
-                      className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+                      className="min-h-[44px] w-full rounded border border-slate-300 bg-white px-2.5 py-2 text-xs"
                     >
                       <option value="repair_mode">OEM Repair / Maintenance Mode</option>
                       <option value="vault_passcode">AES-256 Passcode Vault</option>
@@ -1105,7 +1170,7 @@ export const IntakeModule: React.FC = () => {
                             ? 'Masked (owner_only_vault)'
                             : 'PIN / Pattern token'
                         }
-                        className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs disabled:bg-slate-100"
+                        className="mt-1 min-h-[44px] w-full rounded border border-slate-300 bg-white px-2.5 py-2 text-xs disabled:bg-slate-100"
                       />
                     </label>
                   </div>
@@ -1119,19 +1184,19 @@ export const IntakeModule: React.FC = () => {
                   value={signatureName}
                   onChange={(e) => setSignatureName(e.target.value)}
                   placeholder={customerName || 'Full name / Nama lengkap'}
-                  className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+                  className="mt-1 min-h-[44px] w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
                 />
               </label>
 
               {formError && (
-                <div className="mt-2 rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-800">
+                <div className="mt-2 rounded-md border border-red-200 bg-red-50 px-2.5 py-2 text-xs text-red-800">
                   {formError}
                 </div>
               )}
 
               <button
                 type="submit"
-                className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
               >
                 <ClipboardList className="h-4 w-4" />
                 {lang === 'en'
@@ -1143,39 +1208,39 @@ export const IntakeModule: React.FC = () => {
             {createdSlipTicket && (
               <div data-testid="qr-custody-slip">
                 <Card className="border-emerald-300 bg-emerald-50/40 p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800">
-                      <QrCode className="h-4 w-4" />
-                      {lang === 'en'
-                        ? 'Custody & Triple QR Claim Slip Preview'
-                        : 'Pratinjau Slip Kustodi & Label QR'}
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800">
+                        <QrCode className="h-4 w-4" />
+                        {lang === 'en'
+                          ? 'Custody & Triple QR Claim Slip Preview'
+                          : 'Pratinjau Slip Kustodi & Label QR'}
+                      </div>
+                      <div className="mt-1 font-mono text-sm font-bold text-slate-900">
+                        {createdSlipTicket.id}
+                      </div>
+                      <div className="text-xs text-slate-700">
+                        {createdSlipTicket.customer.name} • {createdSlipTicket.device.brand}{' '}
+                        {createdSlipTicket.device.model}
+                      </div>
+                      <div className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
+                        <Badge variant="blue">Bin: ESD-{createdSlipTicket.branchId.toUpperCase()}-04</Badge>
+                        <Badge variant="neutral">
+                          SIM-Tray: {createdSlipTicket.id}-SIM
+                        </Badge>
+                      </div>
+                      <div className="mt-1 font-mono text-[11px] text-slate-600">
+                        Est: {formatIdr(createdSlipTicket.snapshot.estimatedMinIdr)} –{' '}
+                        {formatIdr(createdSlipTicket.snapshot.estimatedMaxIdr)}
+                      </div>
                     </div>
-                    <div className="mt-1 font-mono text-sm font-bold text-slate-900">
-                      {createdSlipTicket.id}
-                    </div>
-                    <div className="text-xs text-slate-700">
-                      {createdSlipTicket.customer.name} • {createdSlipTicket.device.brand}{' '}
-                      {createdSlipTicket.device.model}
-                    </div>
-                    <div className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
-                      <Badge variant="blue">Bin: ESD-{createdSlipTicket.branchId.toUpperCase()}-04</Badge>
-                      <Badge variant="neutral">
-                        SIM-Tray: {createdSlipTicket.id}-SIM
-                      </Badge>
-                    </div>
-                    <div className="mt-1 font-mono text-[11px] text-slate-600">
-                      Est: {formatIdr(createdSlipTicket.snapshot.estimatedMinIdr)} –{' '}
-                      {formatIdr(createdSlipTicket.snapshot.estimatedMaxIdr)}
+                    <div className="flex flex-col items-center rounded border border-slate-300 bg-white p-2">
+                      <QrCode className="h-12 w-12 text-slate-900" />
+                      <span className="mt-1 flex items-center gap-1 text-[10px] font-medium text-slate-500">
+                        <Printer className="h-3 w-3" /> Thermal 58mm
+                      </span>
                     </div>
                   </div>
-                  <div className="flex flex-col items-center rounded border border-slate-300 bg-white p-2">
-                    <QrCode className="h-12 w-12 text-slate-900" />
-                    <span className="mt-1 flex items-center gap-1 text-[10px] font-medium text-slate-500">
-                      <Printer className="h-3 w-3" /> Thermal 58mm
-                    </span>
-                  </div>
-                </div>
                 </Card>
               </div>
             )}
@@ -1186,7 +1251,8 @@ export const IntakeModule: React.FC = () => {
         <div className="space-y-4">
           {selectedTicket ? (
             <>
-              <Card className="p-4">
+              <div data-testid="selected-ticket-summary">
+                <Card className="p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -1204,9 +1270,19 @@ export const IntakeModule: React.FC = () => {
                       )}
                     </div>
                     <p className="mt-1 text-xs text-slate-600">
-                      {selectedTicket.customer.name} • {selectedTicket.device.brand}{' '}
-                      {selectedTicket.device.model} (IMEI: {selectedTicket.device.imei1})
+                      {selectedTicket.customer.name} ({selectedTicket.customer.phone}) •{' '}
+                      {selectedTicket.device.brand} {selectedTicket.device.model} (IMEI:{' '}
+                      {selectedTicket.device.imei1})
                     </p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {lang === 'en' ? 'Cosmetic:' : 'Kosmetik:'} {selectedTicket.custody.cosmeticNotes}
+                    </p>
+                    {selectedTicket.issues[0]?.symptomSummary && (
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {lang === 'en' ? 'Symptom:' : 'Keluhan:'}{' '}
+                        {selectedTicket.issues[0].symptomSummary}
+                      </p>
+                    )}
                   </div>
                   <div className="text-right text-xs text-slate-500">
                     <div>
@@ -1221,44 +1297,45 @@ export const IntakeModule: React.FC = () => {
                     </div>
                   </div>
                 </div>
-              </Card>
+                </Card>
+              </div>
 
               {selectedTicket.triage.safetyHoldActive && (
                 <div role="alert">
                   <Card className="border-red-300 bg-red-50 p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex items-start gap-2.5">
-                      <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
-                      <div>
-                        <h4 className="text-sm font-bold text-red-900">
-                          SafetyHold: {lang === 'en' ? 'T03 Power-On / Charging Hard-Locked' : 'T03 Daya / Pengisian Terkunci Keras'}
-                        </h4>
-                        <p className="mt-0.5 text-xs text-red-800">
-                          {lang === 'en'
-                            ? 'T01 (Liquid) or T02 (Swollen Battery) is flagged. Heat gun is prohibited; isolate battery with IPA + plastic spudger & log B3 hazmat disposal, or clear both T01 & T02 to NO.'
-                            : 'T01 (Cairan) atau T02 (Baterai Kembung) terdeteksi. Dilarang heat gun; isolasi dengan IPA + spudger plastik & catat limbah B3, atau ubah T01 & T02 ke TIDAK.'}
-                        </p>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="flex items-start gap-2.5">
+                        <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+                        <div>
+                          <h4 className="text-sm font-bold text-red-900">
+                            SafetyHold: {lang === 'en' ? 'T03 Power-On / Charging Hard-Locked' : 'T03 Daya / Pengisian Terkunci Keras'}
+                          </h4>
+                          <p className="mt-0.5 text-xs text-red-800">
+                            {lang === 'en'
+                              ? 'T01 (Liquid) or T02 (Swollen Battery) is flagged. Heat gun is prohibited; isolate battery with IPA + plastic spudger & log B3 hazmat disposal, or clear both T01 & T02 to NO.'
+                              : 'T01 (Cairan) atau T02 (Baterai Kembung) terdeteksi. Dilarang heat gun; isolasi dengan IPA + spudger plastik & catat limbah B3, atau ubah T01 & T02 ke TIDAK.'}
+                          </p>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <input
-                      type="text"
-                      value={mitigationNotes}
-                      onChange={(e) => setMitigationNotes(e.target.value)}
-                      aria-label="SafetyHold mitigation notes"
-                      className="min-w-[240px] flex-1 rounded-md border border-red-200 bg-white px-2.5 py-1.5 text-xs"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => mitigateSafetyHold(selectedTicket.id, mitigationNotes)}
-                      className="rounded-md bg-red-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-800"
-                    >
-                      {lang === 'en'
-                        ? 'Mitigate SafetyHold & Log B3 Hazmat'
-                        : 'Mitigasi SafetyHold & Catat Limbah B3'}
-                    </button>
-                  </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        value={mitigationNotes}
+                        onChange={(e) => setMitigationNotes(e.target.value)}
+                        aria-label="SafetyHold mitigation notes"
+                        className="min-h-[44px] min-w-[240px] flex-1 rounded-md border border-red-200 bg-white px-3 py-2 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => mitigateSafetyHold(selectedTicket.id, mitigationNotes)}
+                        className="min-h-[44px] rounded-md bg-red-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-800"
+                      >
+                        {lang === 'en'
+                          ? 'Mitigate SafetyHold & Log B3 Hazmat'
+                          : 'Mitigasi SafetyHold & Catat Limbah B3'}
+                      </button>
+                    </div>
                   </Card>
                 </div>
               )}
@@ -1279,11 +1356,12 @@ export const IntakeModule: React.FC = () => {
                           : 'Kunci Aktivasi / Google FRP wajib verifikasi KTP + nota pembelian asli dan cek IMEI bersih sebelum lanjut.'}
                       </p>
                       <div className="mt-2.5 flex flex-wrap items-center gap-4 text-xs font-medium text-amber-950">
-                        <label className="flex items-center gap-1.5">
+                        <label className="flex min-h-[44px] items-center gap-2">
                           <input
                             type="checkbox"
                             checked={lockOwnerCheck}
                             onChange={(e) => setLockOwnerCheck(e.target.checked)}
+                            className="h-4 w-4 rounded"
                           />
                           <span>
                             {lang === 'en'
@@ -1291,11 +1369,12 @@ export const IntakeModule: React.FC = () => {
                               : 'Kepemilikan Terverifikasi (KTP + Nota)'}
                           </span>
                         </label>
-                        <label className="flex items-center gap-1.5">
+                        <label className="flex min-h-[44px] items-center gap-2">
                           <input
                             type="checkbox"
                             checked={lockStolenCheck}
                             onChange={(e) => setLockStolenCheck(e.target.checked)}
+                            className="h-4 w-4 rounded"
                           />
                           <span>
                             {lang === 'en'
@@ -1312,7 +1391,7 @@ export const IntakeModule: React.FC = () => {
                               lockStolenCheck
                             )
                           }
-                          className="rounded-md bg-amber-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-800"
+                          className="min-h-[44px] rounded-md bg-amber-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-800"
                         >
                           {lang === 'en'
                             ? 'Verify Ownership & Unlock Gate'
@@ -1373,7 +1452,7 @@ export const IntakeModule: React.FC = () => {
                           disabled={locked}
                           aria-label={`${step.step_id} YES`}
                           onClick={() => handleTriageAnswer(step.step_id, 'yes')}
-                          className={`rounded-md px-3 py-1 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                          className={`min-h-[44px] rounded-md px-4 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
                             ans === 'yes'
                               ? 'bg-amber-600 text-white'
                               : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
@@ -1386,7 +1465,7 @@ export const IntakeModule: React.FC = () => {
                           disabled={locked}
                           aria-label={`${step.step_id} NO`}
                           onClick={() => handleTriageAnswer(step.step_id, 'no')}
-                          className={`rounded-md px-3 py-1 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                          className={`min-h-[44px] rounded-md px-4 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
                             ans === 'no'
                               ? 'bg-emerald-600 text-white'
                               : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
@@ -1422,6 +1501,94 @@ export const IntakeModule: React.FC = () => {
           ) : null}
         </div>
       )}
+
+      {/* Edit Customer / Device Info FormSheet */}
+      <FormSheet
+        open={editSheetOpen && Boolean(selectedTicket)}
+        onClose={() => setEditSheetOpen(false)}
+        title={
+          lang === 'en'
+            ? 'Edit Customer / Device Info'
+            : 'Edit Info Pelanggan / Perangkat'
+        }
+        subtitle={
+          selectedTicket
+            ? `${selectedTicket.id} — ${selectedTicket.device.brand} ${selectedTicket.device.model}`
+            : undefined
+        }
+        onSubmit={handleSaveCustomerDeviceEdit}
+        submitLabel={lang === 'en' ? 'Save Info' : 'Simpan Info'}
+      >
+        <div data-testid="edit-intake-ticket-form" className="space-y-3">
+          <div>
+            <label
+              htmlFor="intake-edit-customer-name"
+              className="mb-1 block text-xs font-medium text-slate-700"
+            >
+              {lang === 'en' ? 'Customer Name *' : 'Nama Pelanggan *'}
+            </label>
+            <input
+              id="intake-edit-customer-name"
+              type="text"
+              value={editCustomerName}
+              onChange={(e) => setEditCustomerName(e.target.value)}
+              className="min-h-[44px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="intake-edit-customer-phone"
+              className="mb-1 block text-xs font-medium text-slate-700"
+            >
+              {lang === 'en' ? 'Phone / WhatsApp *' : 'No. HP / WhatsApp *'}
+            </label>
+            <input
+              id="intake-edit-customer-phone"
+              type="text"
+              value={editCustomerPhone}
+              onChange={(e) => setEditCustomerPhone(e.target.value)}
+              className="min-h-[44px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="intake-edit-cosmetic-notes"
+              className="mb-1 block text-xs font-medium text-slate-700"
+            >
+              {lang === 'en' ? 'Cosmetic Notes' : 'Catatan Kosmetik'}
+            </label>
+            <textarea
+              id="intake-edit-cosmetic-notes"
+              rows={2}
+              value={editCosmeticNotes}
+              onChange={(e) => setEditCosmeticNotes(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="intake-edit-symptom-summary"
+              className="mb-1 block text-xs font-medium text-slate-700"
+            >
+              {lang === 'en' ? 'Symptom Summary' : 'Ringkasan Keluhan'}
+            </label>
+            <textarea
+              id="intake-edit-symptom-summary"
+              rows={2}
+              value={editSymptomSummary}
+              onChange={(e) => setEditSymptomSummary(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+            />
+          </div>
+
+          {editError && (
+            <p className="text-xs font-medium text-red-600">{editError}</p>
+          )}
+        </div>
+      </FormSheet>
     </div>
   );
 };

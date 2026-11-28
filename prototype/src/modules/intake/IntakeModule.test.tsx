@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { ShopProvider, useShopStore } from '../../store/shopStore';
 import { IntakeModule, moduleDescriptor } from './IntakeModule';
 
@@ -11,6 +11,9 @@ const StoreHarness: React.FC = () => {
       <div data-testid="ticket-count">{tickets.length}</div>
       <div data-testid="selected-stage">{selectedTicket?.stage ?? 'none'}</div>
       <div data-testid="lock-hold">{String(selectedTicket?.triage.lockHoldActive)}</div>
+      <div data-testid="selected-customer-name">{selectedTicket?.customer.name ?? ''}</div>
+      <div data-testid="selected-cosmetic-notes">{selectedTicket?.custody.cosmeticNotes ?? ''}</div>
+      <div data-testid="selected-symptom-summary">{selectedTicket?.issues[0]?.symptomSummary ?? ''}</div>
       <button
         type="button"
         onClick={() => updatePolicy('passcodePolicy', 'assigned_tech_vault')}
@@ -129,5 +132,43 @@ describe('IntakeModule', () => {
     // Switch back to repair_mode_only -> hidden again
     fireEvent.click(screen.getByRole('button', { name: 'set-repair-mode-only' }));
     expect(screen.queryByLabelText(/AES-256 Vault Passcode/i)).not.toBeInTheDocument();
+  });
+
+  it('edits customer and device cosmetic/symptom notes on the selected ticket via FormSheet', () => {
+    renderIntake();
+
+    fireEvent.click(screen.getByRole('button', { name: /Edit Customer \/ Device Info/i }));
+    const editForm = screen.getByTestId('edit-intake-ticket-form');
+
+    fireEvent.change(within(editForm).getByLabelText(/Customer Name/i), {
+      target: { value: 'Raka Pratama Revised' },
+    });
+    fireEvent.change(within(editForm).getByLabelText(/Phone \/ WhatsApp/i), {
+      target: { value: '0812-9999-0000' },
+    });
+    fireEvent.change(within(editForm).getByLabelText(/Cosmetic Notes/i), {
+      target: { value: 'Frame bezel slightly scratched near SIM tray' },
+    });
+    fireEvent.change(within(editForm).getByLabelText(/Symptom Summary/i), {
+      target: { value: 'Swollen cell verified; customer requests rush battery swap' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save Info' }));
+
+    expect(screen.getByTestId('selected-customer-name')).toHaveTextContent('Raka Pratama Revised');
+    expect(screen.getByTestId('selected-cosmetic-notes')).toHaveTextContent(
+      'Frame bezel slightly scratched near SIM tray'
+    );
+    expect(screen.getByTestId('selected-symptom-summary')).toHaveTextContent(
+      'Swollen cell verified; customer requests rush battery swap'
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Layer 0\.5 Triage/i }));
+    const summary = screen.getByTestId('selected-ticket-summary');
+    expect(summary).toHaveTextContent('Raka Pratama Revised (0812-9999-0000)');
+    expect(summary).toHaveTextContent('Frame bezel slightly scratched near SIM tray');
+    expect(summary).toHaveTextContent(
+      'Swollen cell verified; customer requests rush battery swap'
+    );
   });
 });

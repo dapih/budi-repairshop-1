@@ -12,6 +12,7 @@ import {
   Users,
   Wrench,
 } from 'lucide-react';
+import { ACTOR_SHELLS } from '../../auth/rbac';
 import { Badge, Card, RoleGateBanner, SectionHeader, formatIdr } from '../../components/UiPrimitives';
 import { useShopStore } from '../../store/shopStore';
 import type {
@@ -83,7 +84,7 @@ function getTicketRevenueBase(ticket: RepairTicket, invoiceTotalByTicket: Map<st
 }
 
 export const AnalyticsModule: React.FC = () => {
-  const { tickets, skus, movements, invoices, role, policy, lang, branchId } = useShopStore();
+  const { tickets, skus, movements, invoices, effectiveRole, policy, lang, branchId } = useShopStore();
   const isEn = lang === 'en';
 
   const [commissionMode, setCommissionMode] = useState<CommissionMode>('tiered_split');
@@ -92,9 +93,9 @@ export const AnalyticsModule: React.FC = () => {
   const [exportFormat, setExportFormat] = useState<ExportFormat>('jurnal');
   const [copiedCsv, setCopiedCsv] = useState<boolean>(false);
 
-  const isCostMasked =
-    policy.shopMode !== 'solo_counter' &&
-    (role === 'front_desk' || role.startsWith('tech_'));
+  const canSeeCostsAndMargins =
+    policy.shopMode === 'solo_counter' || ACTOR_SHELLS[effectiveRole].canSeeCostsAndMargins;
+  const isCostMasked = !canSeeCostsAndMargins;
 
   const maskIdr = (amount: number): string => (isCostMasked ? 'Rp ••••••' : formatIdr(amount));
 
@@ -575,13 +576,13 @@ export const AnalyticsModule: React.FC = () => {
       />
 
       <RoleGateBanner
-        allowedRoles={['owner']}
-        messageEn="Cost, COGS, and margin columns are masked for front desk and technicians in Multi-Role Branch mode."
-        messageId="Kolom biaya, HPP, dan margin disembunyikan untuk kasir dan teknisi pada mode Cabang Multi-Peran."
+        allowedRoles={['owner', 'procurement', 'lead_tech']}
+        messageEn="Financial COGS, margin, and breakage figures are masked for non-financial roles (lead_tech, front_desk, technicians, qc_tester, warehouse) in Multi-Role Branch mode."
+        messageId="Angka HPP, margin, dan kerugian disembunyikan untuk peran non-keuangan (kepala teknisi, kasir, teknisi, QC, gudang) pada mode Cabang Multi-Peran."
       />
 
       {/* 1. Operational & Quality KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="p-4">
           <div className="text-xs font-medium uppercase tracking-wide text-slate-500">
             {isEn ? 'Turnaround Time (TAT)' : 'Waktu Penyelesaian (TAT)'}
@@ -681,12 +682,12 @@ export const AnalyticsModule: React.FC = () => {
           <div className="space-y-3" role="list" aria-label="Rework Pareto Chart">
             {reworkPareto.rows.map((row) => (
               <div key={row.code} role="listitem" className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                     <span className="font-mono font-semibold text-slate-800">{row.code}</span>
                     <span className="text-slate-500">{isEn ? row.labelEn : row.labelId}</span>
                   </div>
-                  <span className="font-medium text-slate-700">
+                  <span className="shrink-0 font-medium text-slate-700">
                     {row.count} ({row.pct}%)
                   </span>
                 </div>
@@ -721,7 +722,7 @@ export const AnalyticsModule: React.FC = () => {
             </Badge>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
               <div className="text-xs text-slate-500">{isEn ? 'Revenue' : 'Pendapatan'}</div>
               <div className="mt-1 text-sm font-bold text-slate-900" data-testid="fin-revenue">
@@ -940,12 +941,12 @@ export const AnalyticsModule: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
             <select
               aria-label="Accounting Export Format"
               value={exportFormat}
               onChange={(e) => setExportFormat(e.target.value as ExportFormat)}
-              className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"
+              className="min-h-[40px] w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 sm:w-auto"
             >
               <option value="jurnal">Jurnal.id</option>
               <option value="accurate">Accurate</option>
@@ -954,23 +955,25 @@ export const AnalyticsModule: React.FC = () => {
               <option value="xero">Xero</option>
             </select>
 
-            <button
-              type="button"
-              onClick={handleCopyCsv}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-            >
-              {copiedCsv ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-              {copiedCsv ? (isEn ? 'Copied' : 'Tersalin') : isEn ? 'Copy CSV' : 'Salin CSV'}
-            </button>
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+              <button
+                type="button"
+                onClick={handleCopyCsv}
+                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                {copiedCsv ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedCsv ? (isEn ? 'Copied' : 'Tersalin') : isEn ? 'Copy CSV' : 'Salin CSV'}
+              </button>
 
-            <button
-              type="button"
-              onClick={handleDownloadCsv}
-              className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
-            >
-              <Download className="h-3.5 w-3.5" />
-              {isEn ? 'Download CSV' : 'Unduh CSV'}
-            </button>
+              <button
+                type="button"
+                onClick={handleDownloadCsv}
+                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+              >
+                <Download className="h-3.5 w-3.5" />
+                {isEn ? 'Download CSV' : 'Unduh CSV'}
+              </button>
+            </div>
           </div>
         </div>
 

@@ -15,6 +15,9 @@ const StoreInspector: React.FC = () => {
       <span data-testid="outbox-count">{outbox.length}</span>
       <span data-testid="outbox-latest-channel">{outbox[0]?.channel ?? ''}</span>
       <span data-testid="mail01-status">{mail01?.status ?? ''}</span>
+      <span data-testid="mail01-title">{mail01?.title ?? ''}</span>
+      <span data-testid="mail01-archived">{mail01?.archivedAt ? 'yes' : 'no'}</span>
+      <span data-testid="channel-order-count">{channelOrders.length}</span>
       <button
         type="button"
         data-testid="switch-sms-policy"
@@ -124,5 +127,65 @@ describe('ChannelsModule (Ticket 08)', () => {
     const returnedButtons = screen.getAllByRole('button', { name: 'returned' });
     fireEvent.click(returnedButtons[0]);
     expect(within(document.body).getAllByText('returned').length).toBeGreaterThan(0);
+  });
+
+  it('creates, edits, and archives channel orders with archived filtering toggle', () => {
+    renderWithStore();
+
+    const initialCount = Number(screen.getByTestId('channel-order-count').textContent);
+
+    // 1. Create a new On-Site channel order via FormSheet
+    fireEvent.click(screen.getByRole('button', { name: /New Channel Order/i }));
+    fireEvent.change(screen.getByLabelText('Channel order type'), {
+      target: { value: 'on_site' },
+    });
+    fireEvent.change(screen.getByLabelText('Order reference code'), {
+      target: { value: 'VAN-JKT-99' },
+    });
+    fireEvent.change(screen.getByLabelText('Order title'), {
+      target: { value: 'On-Site: Galaxy S24 Ultra Screen Swap (Sudirman)' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Create Order$/i }));
+
+    expect(Number(screen.getByTestId('channel-order-count').textContent)).toBe(initialCount + 1);
+    expect(screen.getByText('VAN-JKT-99')).toBeInTheDocument();
+    expect(
+      screen.getByText('On-Site: Galaxy S24 Ultra Screen Swap (Sudirman)')
+    ).toBeInTheDocument();
+
+    // 2. Switch to Mail-In and Edit JNE-882910441 via FormSheet
+    fireEvent.click(screen.getByRole('button', { name: /Mail-In Repair/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit JNE-882910441' }));
+    fireEvent.change(screen.getByLabelText('Edit order title'), {
+      target: { value: 'Mail-In: Vivo X100 Pro (Priority Express)' },
+    });
+    fireEvent.change(screen.getByLabelText('Edit order status'), {
+      target: { value: 'return_shipped' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
+
+    expect(screen.getByTestId('mail01-title').textContent).toBe(
+      'Mail-In: Vivo X100 Pro (Priority Express)'
+    );
+    expect(screen.getByTestId('mail01-status').textContent).toBe('return_shipped');
+
+    // 3. Archive JNE-882910441 via ConfirmActionModal and verify default filtering + toggle
+    fireEvent.click(screen.getByRole('button', { name: 'Archive JNE-882910441' }));
+    fireEvent.change(screen.getByPlaceholderText(/Enter audit reason/i), {
+      target: { value: 'Delivered and signed by recipient' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Archive Order$/i }));
+
+    expect(screen.getByTestId('mail01-archived').textContent).toBe('yes');
+    expect(
+      screen.queryByRole('heading', { name: 'Mail-In: Vivo X100 Pro (Priority Express)' })
+    ).not.toBeInTheDocument();
+
+    // Toggle Show Archived to view archived order
+    fireEvent.click(screen.getByRole('button', { name: /Show Archived \(1\)/i }));
+    expect(
+      screen.getByRole('heading', { name: 'Mail-In: Vivo X100 Pro (Priority Express)' })
+    ).toBeInTheDocument();
+    expect(screen.getByText('Archived')).toBeInTheDocument();
   });
 });

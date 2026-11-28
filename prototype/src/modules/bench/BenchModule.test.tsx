@@ -1,6 +1,7 @@
+import React from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { ShopProvider } from '../../store/shopStore';
+import { ShopProvider, useShopStore } from '../../store/shopStore';
 import { BenchModule, moduleDescriptor } from './BenchModule';
 
 function renderBench() {
@@ -10,6 +11,30 @@ function renderBench() {
     </ShopProvider>
   );
 }
+
+const BenchRoleHarness: React.FC<{ userId: string; ticketId: string }> = ({ userId, ticketId }) => {
+  const { demoLogin, setSelectedTicketId, selectedTicket, effectiveRole } = useShopStore();
+  const initializedRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (!initializedRef.current) {
+      initializedRef.current = true;
+      demoLogin(userId);
+      setSelectedTicketId(ticketId);
+    }
+  }, [demoLogin, setSelectedTicketId, userId, ticketId]);
+
+  return (
+    <div>
+      <div data-testid="bench-role">{effectiveRole}</div>
+      <div data-testid="bench-assigned-tech">{selectedTicket?.assignedTechId}</div>
+      <div data-testid="bench-required-skill">{selectedTicket?.issues[0]?.requiredSkill}</div>
+      <div data-testid="bench-telemetry-count">{selectedTicket?.issues[0]?.telemetry.length ?? 0}</div>
+      <div data-testid="bench-actions-count">{selectedTicket?.issues[0]?.repairActions.length ?? 0}</div>
+      <BenchModule />
+    </div>
+  );
+};
 
 describe('BenchModule', () => {
   beforeEach(() => {
@@ -91,5 +116,83 @@ describe('BenchModule', () => {
 
     expect(screen.getByText(/HEAT GUN PROHIBITED — KB-C02-02/i)).toBeInTheDocument();
     expect(screen.getByText(/B3 Hazmat Disposal Pending/i)).toBeInTheDocument();
+  });
+
+  it('scopes tech_l1 cockpit to L1 tier, locks DCPS/Diode/Donor IC, and escalates to Lead Tech via reassignTicket', () => {
+    render(
+      <ShopProvider>
+        <BenchRoleHarness userId="USR-TECH-L1" ticketId="TKT-2026-002" />
+      </ShopProvider>
+    );
+
+    expect(screen.getByTestId('bench-role')).toHaveTextContent('tech_l1');
+    expect(screen.getByText(/Technician Skill Tier/i)).toBeInTheDocument();
+    expect(screen.getByText(/Exceeds Tier L1/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Tier-Locked: 5-Stage DCPS Cascade requires L3 Microsoldering\/OCA/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Tier-Locked: Diode Mode \(redOnGround\) requires L3 Microsoldering\/OCA/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Tier-Locked: Donor IC Harvesting & FBE\/Quartet Recovery require L4 Master Board\/Data/i)
+    ).toBeInTheDocument();
+
+    // L1 also has modular swap locked on Execution tab
+    fireEvent.click(screen.getByRole('button', { name: /Preflight & Bench Execution/i }));
+    expect(
+      screen.getByText(/Tier-Locked: Hardware FRU Swap & Calibration require L2 Modular Swap/i)
+    ).toBeInTheDocument();
+
+    // Escalate via locked panel button -> reassignTicket to USR-LEAD
+    const escalateButtons = screen.getAllByRole('button', { name: /Escalate to L3\/L4 \/ Lead Tech/i });
+    fireEvent.click(escalateButtons[0]);
+
+    expect(screen.getByTestId('bench-assigned-tech')).toHaveTextContent('USR-LEAD');
+    expect(screen.getByText(/Escalated TKT-2026-002 to L4 \/ Lead Tech/i)).toBeInTheDocument();
+  });
+
+  it('submits telemetry via Add Telemetry Reading FormSheet and repair action via Log Repair Action FormSheet', () => {
+    render(
+      <ShopProvider>
+        <BenchRoleHarness userId="USR-TECH-L3" ticketId="TKT-2026-005" />
+      </ShopProvider>
+    );
+
+    const initialTelCount = Number(screen.getByTestId('bench-telemetry-count').textContent);
+
+    // Open Add Telemetry Reading FormSheet
+    fireEvent.click(screen.getByRole('button', { name: /Log Telemetry Reading/i }));
+    expect(screen.getByRole('heading', { name: /Add Telemetry Reading/i })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Rail \/ Probe Label/i), {
+      target: { value: 'J4500 Display Buck' },
+    });
+    fireEvent.change(screen.getByLabelText(/Measured Reading/i), {
+      target: { value: '0.430V' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Save Telemetry Reading/i }));
+
+    expect(Number(screen.getByTestId('bench-telemetry-count').textContent)).toBe(initialTelCount + 1);
+    expect(screen.getByText(/Logged .* reading: J4500 Display Buck/i)).toBeInTheDocument();
+
+    // Switch to Execution tab & open Log Repair Action FormSheet
+    fireEvent.click(screen.getByRole('button', { name: /Preflight & Bench Execution/i }));
+    const initialActionCount = Number(screen.getByTestId('bench-actions-count').textContent);
+
+    fireEvent.click(screen.getByRole('button', { name: /Log Repair Action/i }));
+    expect(screen.getByRole('heading', { name: /Log Repair Action/i })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText(/Describe component swap/i), {
+      target: { value: 'Re-seated OLED flex & installed waterproof perimeter gasket' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Save Repair Action/i }));
+
+    expect(Number(screen.getByTestId('bench-actions-count').textContent)).toBe(
+      initialActionCount + 1
+    );
+    expect(
+      screen.getByText(/Re-seated OLED flex & installed waterproof perimeter gasket/i)
+    ).toBeInTheDocument();
   });
 });

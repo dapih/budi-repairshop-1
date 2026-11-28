@@ -1,11 +1,19 @@
 import React from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { ShopProvider, useShopStore } from '../../store/shopStore';
 import { PosModule } from './PosModule';
 
 const StateProbe: React.FC = () => {
-  const { selectedTicket, cashUps, tickets, invoices } = useShopStore();
+  const {
+    selectedTicket,
+    cashUps,
+    tickets,
+    invoices,
+    approvalRequests,
+    setRole,
+  } = useShopStore();
+  const warrantyApprovals = approvalRequests.filter((a) => a.kind === 'warranty_claim');
   return (
     <div data-testid="probe">
       <span data-testid="probe-ticket-id">{selectedTicket?.id}</span>
@@ -13,9 +21,16 @@ const StateProbe: React.FC = () => {
       <span data-testid="probe-vault">{selectedTicket?.snapshot.passcodeVaultToken ?? 'PURGED'}</span>
       <span data-testid="probe-prior">{selectedTicket?.priorTicketId ?? 'NONE'}</span>
       <span data-testid="probe-otp">{selectedTicket?.handoverOtp ?? ''}</span>
+      <span data-testid="probe-quote-version">{selectedTicket?.quotation?.version ?? 'NONE'}</span>
+      <span data-testid="probe-quote-status">{selectedTicket?.quotation?.status ?? 'NONE'}</span>
       <span data-testid="probe-invoice-count">{invoices.length}</span>
       <span data-testid="probe-cashup-variance">{cashUps[0]?.varianceIdr ?? 'NONE'}</span>
       <span data-testid="probe-ticket-count">{tickets.length}</span>
+      <span data-testid="probe-warranty-approval-count">{warrantyApprovals.length}</span>
+      <span data-testid="probe-latest-warranty-status">{warrantyApprovals[0]?.status ?? 'NONE'}</span>
+      <button type="button" onClick={() => setRole('front_desk')}>
+        Switch To Front Desk
+      </button>
     </div>
   );
 };
@@ -92,11 +107,10 @@ describe('PosModule', () => {
     fireEvent.click(screen.getByRole('button', { name: 'TKT-2026-007' }));
     fireEvent.click(screen.getByRole('button', { name: /Unified POS & Cash-Up/i }));
 
-    // Submit blind cash-up with counted cash 0 (expected cash from seed data may be >0 or 0)
+    // Submit blind cash-up with counted cash 500000
     fireEvent.change(screen.getByLabelText('Counted cash IDR'), { target: { value: '500000' } });
     fireEvent.click(screen.getByRole('button', { name: /Submit Blind Cash-Up/i }));
 
-    // Variance badge/line should render and match store state (500000 - expectedCash)
     const variance = Number(screen.getByTestId('probe-cashup-variance').textContent);
     expect(Number.isFinite(variance)).toBe(true);
     expect(screen.getByText(/Counted Cash:/i)).toBeInTheDocument();
@@ -104,10 +118,73 @@ describe('PosModule', () => {
     // Create linked Warranty Return (Rp 0)
     fireEvent.click(screen.getByRole('button', { name: /Handover & Warranty/i }));
     const countBefore = Number(screen.getByTestId('probe-ticket-count').textContent);
+    const approvalsBefore = Number(screen.getByTestId('probe-warranty-approval-count').textContent);
     fireEvent.click(screen.getByRole('button', { name: /Open Linked Warranty Return \(Rp 0\)/i }));
 
     expect(Number(screen.getByTestId('probe-ticket-count').textContent)).toBe(countBefore + 1);
+    expect(Number(screen.getByTestId('probe-warranty-approval-count').textContent)).toBe(
+      approvalsBefore + 1
+    );
     expect(screen.getByTestId('probe-prior').textContent).toBe('TKT-2026-007');
     expect(screen.getByText(/Created linked Warranty Return .* \(Rp 0\) referencing TKT-2026-007/i)).toBeInTheDocument();
+
+    // Owner approves the Rp 0 warranty coverage right in the Warranty tab
+    const reviewButtons = screen.getAllByRole('button', { name: /Review Rp 0 Warranty/i });
+    fireEvent.click(reviewButtons[0]);
+    fireEvent.click(screen.getByRole('button', { name: /^Approve$/i }));
+    expect(screen.getByTestId('probe-latest-warranty-status').textContent).toBe('approved');
+  });
+
+  it('creates/revises a quotation via FormSheet and rejects/deletes unapproved quotations via ConfirmActionModal', () => {
+    renderPos();
+
+    fireEvent.click(screen.getByRole('button', { name: 'TKT-2026-003' }));
+    expect(screen.getByTestId('probe-quote-version').textContent).toBe('1');
+
+    // Open Create / Revise Quotation FormSheet and revise Tier 1
+    fireEvent.click(screen.getByRole('button', { name: /Create \/ Revise Quote/i }));
+    fireEvent.change(screen.getByLabelText('Tier 1 label'), {
+      target: { value: 'Custom Revised OLED' },
+    });
+    fireEvent.change(screen.getByLabelText('Tier 1 parts cost IDR'), {
+      target: { value: '3000000' },
+    });
+    fireEvent.change(screen.getByLabelText('Tier 1 labor fee IDR'), {
+      target: { value: '500000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Save Quotation/i }));
+
+    expect(screen.getByTestId('probe-quote-version').textContent).toBe('2');
+    expect(screen.getByText('Custom Revised OLED')).toBeInTheDocument();
+    expect(screen.getByText('Rp 3.500.000')).toBeInTheDocument();
+
+    // Reject quotation via ConfirmActionModal
+    fireEvent.click(screen.getByRole('button', { name: /Reject Quote/i }));
+    const reasonInput = screen.getByPlaceholderText(/Enter audit reason/i);
+    fireEvent.change(reasonInput, { target: { value: 'Customer requested budget review' } });
+    fireEvent.click(screen.getByRole('button', { name: /Confirm Reject/i }));
+
+    expect(screen.getByTestId('probe-quote-status').textContent).toBe('declined');
+    expect(screen.getByTestId('probe-stage').textContent).toBe('ready_for_pickup');
+
+    // Delete unapproved quotation via ConfirmActionModal
+    fireEvent.click(screen.getByRole('button', { name: /^Delete Quote$/i }));
+    const dialogForm = screen.getByText(/Delete Unapproved Quotation/i).closest('form');
+    expect(dialogForm).not.toBeNull();
+    fireEvent.click(within(dialogForm!).getByRole('button', { name: /Delete Quote/i }));
+
+    expect(screen.getByTestId('probe-quote-status').textContent).toBe('NONE');
+    expect(screen.getByText(/Estimate Only \(Non-Binding\)/i)).toBeInTheDocument();
+  });
+
+  it('hides part cost and margin breakdown when role lacks canSeeCostsAndMargins', () => {
+    renderPos();
+
+    fireEvent.click(screen.getByRole('button', { name: 'TKT-2026-003' }));
+    expect(screen.getAllByText(/Parts Cost:/i).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: /Switch To Front Desk/i }));
+    expect(screen.queryByText(/Parts Cost:/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Cost\/Margin Hidden/i)).toBeInTheDocument();
   });
 });

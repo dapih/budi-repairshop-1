@@ -1,4 +1,5 @@
 import type {
+  ApprovalRequest,
   AuditLogEntry,
   ChannelOrder,
   DonorBoard,
@@ -12,6 +13,7 @@ import type {
   ShiftCashUp,
   ShopBranch,
   StockMovement,
+  StockOpnameRecord,
   StockReservation,
   StockSku,
   Supplier,
@@ -1505,4 +1507,87 @@ export function createInitialAuditLogs(): AuditLogEntry[] {
     prevHash = hash;
   }
   return entries;
+}
+
+export const INITIAL_STOCK_OPNAMES: StockOpnameRecord[] = [
+  {
+    id: 'OPN-2026-001',
+    branchId: 'jkt-pusat',
+    skuId: 'SKU-IP13-OLED',
+    systemQty: 4,
+    countedQty: 3,
+    varianceQty: -1,
+    reason: '1 flex cracked during shelf audit bin B2',
+    status: 'pending',
+    submittedBy: 'Agus (Warehouse)',
+    createdAt: '2026-11-28T11:00:00Z',
+  },
+];
+
+export function createInitialApprovalRequests(): ApprovalRequest[] {
+  return [
+    {
+      id: 'APR-2026-001',
+      kind: 'purchase_order',
+      targetId: 'PO-2026-041',
+      title: 'PO Approval: 3x iPhone 14 Pro Max OLED OEM (Rp 10.800.000)',
+      requestedByRole: 'procurement',
+      requestedByName: 'Maya (Procurement)',
+      approverRoles: ['owner', 'superadmin'],
+      status: 'pending',
+      amountIdr: 10800000,
+      notes: 'Restock flagship OLED before weekend walk-in surge; 50% supplier deposit.',
+      createdAt: '2026-11-28T09:15:00Z',
+    },
+    {
+      id: 'APR-2026-002',
+      kind: 'stock_opname',
+      targetId: 'OPN-2026-001',
+      title: 'Stock Opname Variance: SKU-IP13-OLED (-1 unit)',
+      requestedByRole: 'warehouse',
+      requestedByName: 'Agus (Warehouse)',
+      approverRoles: ['owner', 'superadmin'],
+      status: 'pending',
+      amountIdr: 1650000,
+      notes: 'Physical count 3 vs system 4 at Jakarta Pusat Bin B2.',
+      createdAt: '2026-11-28T11:00:00Z',
+    },
+    {
+      id: 'APR-2026-003',
+      kind: 'qa_exception',
+      targetId: 'TKT-2026-006',
+      title: 'QA Pre-Existing Exception Request: TKT-2026-006 (S23 Ultra Mic)',
+      requestedByRole: 'qc_tester',
+      requestedByName: 'Nadia (QC / Tester)',
+      approverRoles: ['lead_tech', 'owner', 'superadmin'],
+      status: 'pending',
+      notes: 'Bottom mic failed post-repair QC. Approve disclosure waiver or reject into Internal Rework.',
+      createdAt: '2026-11-28T11:10:00Z',
+    },
+    {
+      id: 'APR-2026-004',
+      kind: 'warranty_claim',
+      targetId: 'TKT-2026-008',
+      title: 'Warranty Return Rp 0 Coverage: TKT-2026-008 (prior TKT-2026-000)',
+      requestedByRole: 'front_desk',
+      requestedByName: 'Sari (Front Desk CS)',
+      approverRoles: ['owner', 'superadmin'],
+      status: 'pending',
+      amountIdr: 0,
+      notes: 'Samsung A52s returned within 30-day warranty with intact tamper seal.',
+      createdAt: '2026-11-28T11:20:00Z',
+    },
+    {
+      id: 'APR-2026-005',
+      kind: 'kb_claim',
+      targetId: 'CLM-001',
+      title: 'KB Claim Promotion: iPhone 13 Pro VDD_MAIN 0.002V PMIC U3300',
+      requestedByRole: 'tech_l3',
+      requestedByName: 'Budi (Tech L3 Microsolder)',
+      approverRoles: ['lead_tech', 'owner', 'superadmin'],
+      status: 'pending',
+      notes: 'Promote field bench finding (Wilson 0.85) to canonical shop SOP.',
+      createdAt: '2026-11-28T11:25:00Z',
+    },
+  ];
 }

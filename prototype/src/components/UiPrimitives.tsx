@@ -1,7 +1,6 @@
-import React from 'react';
-import { ShieldAlert, X } from 'lucide-react';
-import { ROLE_LABELS, UI_DICT } from '../i18n/translations';
-import { formatIdr } from '../i18n/translations';
+import React, { useState } from 'react';
+import { CheckCircle2, ShieldAlert, X, XCircle } from 'lucide-react';
+import { ROLE_LABELS, UI_DICT, formatIdr } from '../i18n/translations';
 import { useShopStore } from '../store/shopStore';
 import type { UserRole } from '../types/domain';
 
@@ -44,10 +43,10 @@ export const SectionHeader: React.FC<{
   subtitle?: string;
   actions?: React.ReactNode;
 }> = ({ title, subtitle, actions }) => (
-  <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-    <div>
-      <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
-      {subtitle && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
+  <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-3">
+    <div className="min-w-0">
+      <h2 className="text-base font-semibold text-slate-900 sm:text-lg">{title}</h2>
+      {subtitle && <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">{subtitle}</p>}
     </div>
     {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
   </div>
@@ -62,27 +61,233 @@ export const Modal: React.FC<{
 }> = ({ open, onClose, title, children, footer }) => {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-      <div className="w-full max-w-2xl rounded-xl border border-slate-200 bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4">
+      <div className="flex max-h-[92vh] w-full flex-col rounded-t-2xl border border-slate-200 bg-white shadow-xl sm:max-w-2xl sm:rounded-xl">
+        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 sm:px-5 sm:py-3.5">
           <h3 className="text-base font-semibold text-slate-900">{title}</h3>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
             aria-label="Close"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="max-h-[75vh] overflow-y-auto px-5 py-4">{children}</div>
+        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5">{children}</div>
         {footer && (
-          <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:px-5">
             {footer}
           </div>
         )}
       </div>
     </div>
+  );
+};
+
+export const FormSheet: React.FC<{
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  subtitle?: string;
+  onSubmit: (e: React.FormEvent) => void;
+  submitLabel?: string;
+  submitVariant?: 'primary' | 'danger' | 'success';
+  children: React.ReactNode;
+}> = ({
+  open,
+  onClose,
+  title,
+  subtitle,
+  onSubmit,
+  submitLabel = 'Save',
+  submitVariant = 'primary',
+  children,
+}) => {
+  if (!open) return null;
+  const btnCls =
+    submitVariant === 'danger'
+      ? 'bg-red-600 hover:bg-red-700 text-white'
+      : submitVariant === 'success'
+        ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+        : 'bg-blue-600 hover:bg-blue-700 text-white';
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 sm:items-center sm:p-4">
+      <form
+        onSubmit={onSubmit}
+        className="flex max-h-[92vh] w-full flex-col rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:max-w-xl sm:rounded-xl"
+      >
+        <div className="flex items-start justify-between border-b border-slate-200 px-4 py-3 sm:px-5">
+          <div>
+            <h3 className="text-base font-semibold text-slate-900">{title}</h3>
+            {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            aria-label="Close"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-5">{children}</div>
+        <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:px-5">
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className={`min-h-[40px] rounded-lg px-4 py-2 text-sm font-semibold shadow-xs ${btnCls}`}
+          >
+            {submitLabel}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+};
+
+export const ConfirmActionModal: React.FC<{
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  description: string;
+  confirmLabel?: string;
+  requireReason?: boolean;
+  reasonLabel?: string;
+  onConfirm: (reason: string) => void;
+}> = ({
+  open,
+  onClose,
+  title,
+  description,
+  confirmLabel = 'Confirm',
+  requireReason = true,
+  reasonLabel = 'Reason / Notes',
+  onConfirm,
+}) => {
+  const [reason, setReason] = useState('');
+  const [err, setErr] = useState('');
+
+  if (!open) return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (requireReason && !reason.trim()) {
+      setErr('Reason is required for audit compliance.');
+      return;
+    }
+    onConfirm(reason.trim());
+    setReason('');
+    setErr('');
+    onClose();
+  };
+
+  return (
+    <FormSheet
+      open={open}
+      onClose={onClose}
+      title={title}
+      onSubmit={handleSubmit}
+      submitLabel={confirmLabel}
+      submitVariant="danger"
+    >
+      <p className="text-sm text-slate-700">{description}</p>
+      {requireReason && (
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-700">{reasonLabel}</label>
+          <textarea
+            rows={3}
+            value={reason}
+            onChange={(e) => {
+              setReason(e.target.value);
+              setErr('');
+            }}
+            placeholder="Enter audit reason..."
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+          />
+          {err && <p className="mt-1 text-xs font-medium text-red-600">{err}</p>}
+        </div>
+      )}
+    </FormSheet>
+  );
+};
+
+export const ApprovalDecisionModal: React.FC<{
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  summary: string;
+  onDecide: (decision: 'approved' | 'rejected', reason: string) => void;
+}> = ({ open, onClose, title, summary, onDecide }) => {
+  const [reason, setReason] = useState('');
+  const [err, setErr] = useState('');
+
+  if (!open) return null;
+
+  const submitDecision = (decision: 'approved' | 'rejected') => {
+    if (decision === 'rejected' && !reason.trim()) {
+      setErr('Rejection reason is mandatory.');
+      return;
+    }
+    onDecide(decision, reason.trim() || 'Approved by authorized reviewer');
+    setReason('');
+    setErr('');
+    onClose();
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={title}
+      footer={
+        <>
+          <button
+            type="button"
+            onClick={() => submitDecision('rejected')}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
+          >
+            <XCircle className="h-4 w-4" />
+            Reject
+          </button>
+          <button
+            type="button"
+            onClick={() => submitDecision('approved')}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+          >
+            <CheckCircle2 className="h-4 w-4" />
+            Approve
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">{summary}</p>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-700">
+            Decision Notes / Rejection Reason
+          </label>
+          <textarea
+            rows={3}
+            value={reason}
+            onChange={(e) => {
+              setReason(e.target.value);
+              setErr('');
+            }}
+            placeholder="Required when rejecting; optional note when approving..."
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+          />
+          {err && <p className="mt-1 text-xs font-medium text-red-600">{err}</p>}
+        </div>
+      </div>
+    </Modal>
   );
 };
 
@@ -92,7 +297,7 @@ export const EmptyState: React.FC<{
   description: string;
   action?: React.ReactNode;
 }> = ({ icon, title, description, action }) => (
-  <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
+  <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center sm:p-10">
     {icon && <div className="mb-3 text-slate-400">{icon}</div>}
     <h3 className="text-base font-semibold text-slate-800">{title}</h3>
     <p className="mt-1 max-w-md text-sm text-slate-500">{description}</p>
@@ -105,8 +310,12 @@ export const RoleGateBanner: React.FC<{
   messageEn?: string;
   messageId?: string;
 }> = ({ allowedRoles, messageEn, messageId }) => {
-  const { role, lang, policy } = useShopStore();
-  if (policy.shopMode === 'solo_counter' || allowedRoles.includes(role)) {
+  const { effectiveRole, lang, policy } = useShopStore();
+  if (
+    effectiveRole === 'superadmin' ||
+    policy.shopMode === 'solo_counter' ||
+    allowedRoles.includes(effectiveRole)
+  ) {
     return null;
   }
   const dict = UI_DICT[lang];

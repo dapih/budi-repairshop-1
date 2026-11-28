@@ -26,14 +26,80 @@ export interface ModuleDescriptor {
 export type Lang = 'en' | 'id';
 
 export type UserRole =
+  | 'superadmin'
   | 'owner'
   | 'front_desk'
+  | 'lead_tech'
   | 'tech_l1'
   | 'tech_l2'
   | 'tech_l3'
   | 'tech_l4'
+  | 'qc_tester'
   | 'warehouse'
+  | 'procurement'
   | 'customer_portal';
+
+export interface UserAccount {
+  id: string;
+  username: string;
+  displayName: string;
+  email: string;
+  role: UserRole;
+  branchIds: BranchId[];
+  active: boolean;
+  passwordHash: string;
+  salt: string;
+  linkedCustomerId?: string;
+  createdAt: string;
+}
+
+export interface AuthSession {
+  token: string;
+  userId: string;
+  role: UserRole;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export type ApprovalKind =
+  | 'quotation'
+  | 'purchase_order'
+  | 'stock_opname'
+  | 'qa_exception'
+  | 'warranty_claim'
+  | 'kb_claim';
+
+export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
+
+export interface ApprovalRequest {
+  id: string;
+  kind: ApprovalKind;
+  targetId: string;
+  title: string;
+  requestedByRole: UserRole;
+  requestedByName: string;
+  approverRoles: UserRole[];
+  status: ApprovalStatus;
+  amountIdr?: number;
+  notes: string;
+  decisionReason?: string;
+  decidedBy?: string;
+  decidedAt?: string;
+  createdAt: string;
+}
+
+export interface StockOpnameRecord {
+  id: string;
+  branchId: BranchId;
+  skuId: string;
+  systemQty: number;
+  countedQty: number;
+  varianceQty: number;
+  reason: string;
+  status: ApprovalStatus;
+  submittedBy: string;
+  createdAt: string;
+}
 
 export type BranchId = 'jkt-pusat' | 'jkt-selatan' | 'bdg-dago';
 
@@ -301,6 +367,8 @@ export interface RepairTicket {
   posInvoiceId?: string;
   handoverOtp?: string;
   handoverCompletedAt?: string;
+  archivedAt?: string;
+  archiveReason?: string;
 }
 
 export interface StockSku {
@@ -315,6 +383,8 @@ export interface StockSku {
   reservedByBranch: Record<BranchId, number>;
   reorderPoint: number;
   supplierId: string;
+  archivedAt?: string;
+  archiveReason?: string;
 }
 
 export interface PartInstance {
@@ -393,6 +463,8 @@ export interface Supplier {
   leadTimeDays: number;
   defectRatePct: number;
   rating: number;
+  archivedAt?: string;
+  archiveReason?: string;
 }
 
 export interface PurchaseOrder {
@@ -437,6 +509,8 @@ export interface ChannelOrder {
   branchId: BranchId;
   linkedTicketId?: string;
   meta: Record<string, string | number | boolean>;
+  archivedAt?: string;
+  archiveReason?: string;
 }
 
 export interface AuditLogEntry {
@@ -470,6 +544,7 @@ export interface KbClaim {
   totalVotes: number;
   wilsonScore: number;
   sourceTicketId?: string;
+  approvalStatus?: ApprovalStatus;
 }
 
 export interface ShiftCashUp {

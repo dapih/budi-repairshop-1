@@ -1,6 +1,25 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ACTOR_SHELLS,
+  createSeedUsers,
+  hashPasswordSync,
+  verifyPassword,
+} from '../auth/rbac';
+import {
+  exportDatabaseBytes,
+  getTableSummaries,
+  importDatabaseBytes,
+  initSqliteDb,
+  resetSqliteDatabase,
+  runReadOnlyQuery,
+  syncStateToSqlite,
+  type SqlQueryResult,
+  type SqliteStatePayload,
+  type TableSummary,
+} from '../db/sqliteEngine';
 import {
   computeAuditHash,
+  createInitialApprovalRequests,
   createInitialAuditLogs,
   createInitialTickets,
   DEFAULT_POLICY_CONFIG,
@@ -17,10 +36,13 @@ import {
   INITIAL_RESERVATIONS,
   INITIAL_RMAS,
   INITIAL_SKUS,
+  INITIAL_STOCK_OPNAMES,
   INITIAL_SUPPLIERS,
   INITIAL_TEST_JIGS,
 } from '../data/seedData';
 import type {
+  ApprovalKind,
+  ApprovalRequest,
   AuditLogEntry,
   BranchId,
   ChannelOrder,
@@ -43,13 +65,16 @@ import type {
   ReworkCauseCode,
   ShiftCashUp,
   ShopBranch,
+  SkillTier,
   StockMovement,
+  StockOpnameRecord,
   StockReservation,
   StockSku,
   Supplier,
   TestJig,
   TestOutcome,
   TicketStage,
+  UserAccount,
   UserRole,
   VendorRma,
 } from '../types/domain';
@@ -71,14 +96,18 @@ interface PersistedState {
   activeModule: ModuleId;
   lang: Lang;
   role: UserRole;
+  currentUserId: string | null;
+  impersonatedRole: UserRole | null;
   branchId: BranchId;
   selectedTicketId: string;
   policy: PolicyConfig;
+  users: UserAccount[];
   tickets: RepairTicket[];
   skus: StockSku[];
   partInstances: PartInstance[];
   movements: StockMovement[];
   reservations: StockReservation[];
+  stockOpnames: StockOpnameRecord[];
   donorBoards: DonorBoard[];
   testJigs: TestJig[];
   suppliers: Supplier[];
@@ -90,6 +119,7 @@ interface PersistedState {
   invoices: PosInvoice[];
   cashUps: ShiftCashUp[];
   auditLogs: AuditLogEntry[];
+  approvalRequests: ApprovalRequest[];
   offlineQueue: OfflineQueueItem[];
 }
 
@@ -98,14 +128,18 @@ function createDefaultState(): PersistedState {
     activeModule: 'ops',
     lang: 'en',
     role: 'owner',
+    currentUserId: null,
+    impersonatedRole: null,
     branchId: 'jkt-pusat',
     selectedTicketId: 'TKT-2026-001',
     policy: { ...DEFAULT_POLICY_CONFIG },
+    users: createSeedUsers(),
     tickets: createInitialTickets(),
     skus: structuredClone(INITIAL_SKUS),
     partInstances: structuredClone(INITIAL_PART_INSTANCES),
     movements: structuredClone(INITIAL_MOVEMENTS),
     reservations: structuredClone(INITIAL_RESERVATIONS),
+    stockOpnames: structuredClone(INITIAL_STOCK_OPNAMES),
     donorBoards: structuredClone(INITIAL_DONOR_BOARDS),
     testJigs: structuredClone(INITIAL_TEST_JIGS),
     suppliers: structuredClone(INITIAL_SUPPLIERS),
@@ -117,7 +151,43 @@ function createDefaultState(): PersistedState {
     invoices: structuredClone(INITIAL_INVOICES),
     cashUps: structuredClone(INITIAL_CASHUPS),
     auditLogs: createInitialAuditLogs(),
+    approvalRequests: createInitialApprovalRequests(),
     offlineQueue: [],
+  };
+}
+
+function toSqlitePayload(st: PersistedState): SqliteStatePayload {
+  return {
+    branches: INITIAL_BRANCHES,
+    users: st.users,
+    sessions: st.currentUserId
+      ? [
+          {
+            token: `sess-${st.currentUserId}`,
+            userId: st.currentUserId,
+            role: st.impersonatedRole ?? st.users.find((u) => u.id === st.currentUserId)?.role ?? st.role,
+            createdAt: new Date().toISOString(),
+            expiresAt: '2026-12-31T23:59:59Z',
+          },
+        ]
+      : [],
+    policy: st.policy,
+    tickets: st.tickets,
+    skus: st.skus,
+    partInstances: st.partInstances,
+    movements: st.movements,
+    stockOpnames: st.stockOpnames,
+    suppliers: st.suppliers,
+    purchaseOrders: st.purchaseOrders,
+    vendorRmas: st.vendorRmas,
+    donorBoards: st.donorBoards,
+    testJigs: st.testJigs,
+    kbClaims: st.kbClaims,
+    channelOrders: st.channelOrders,
+    invoices: st.invoices,
+    cashUps: st.cashUps,
+    auditLogs: st.auditLogs,
+    approvalRequests: st.approvalRequests,
   };
 }
 
@@ -151,9 +221,36 @@ export interface CreateIntakeInput {
   liquidIngress?: boolean;
 }
 
+export interface CreateUserInput {
+  username: string;
+  displayName: string;
+  email: string;
+  role: UserRole;
+  branchIds: BranchId[];
+  password: string;
+  linkedCustomerId?: string;
+}
+
+export interface CreateSkuInput {
+  id?: string;
+  name: string;
+  category: string;
+  compatibleModels: string[];
+  partGrade: StockSku['partGrade'];
+  unitCostIdr: number;
+  retailPriceIdr: number;
+  onHandQty: number;
+  reorderPoint: number;
+  supplierId: string;
+}
+
 export interface ShopStoreContextValue extends PersistedState {
   branches: ShopBranch[];
   selectedTicket: RepairTicket | undefined;
+  currentUser: UserAccount | null;
+  effectiveRole: UserRole;
+  dbStatus: 'booting' | 'ready' | 'error';
+  sqliteTables: TableSummary[];
   setActiveModule: (moduleId: ModuleId) => void;
   setLang: (lang: Lang) => void;
   setRole: (role: UserRole) => void;
@@ -162,8 +259,40 @@ export interface ShopStoreContextValue extends PersistedState {
   updatePolicy: <K extends ContestingPolicyKey>(key: K, value: PolicyConfig[K]) => void;
   resetDemoData: () => void;
 
-  // Intake & Triage
+  // Auth & RBAC
+  login: (username: string, password: string) => GateResult;
+  demoLogin: (userId: string) => GateResult;
+  logout: () => void;
+  setImpersonatedRole: (role: UserRole | null) => void;
+  createUser: (input: CreateUserInput) => GateResult;
+  updateUser: (
+    userId: string,
+    patch: Partial<Pick<UserAccount, 'displayName' | 'email' | 'role' | 'branchIds' | 'active'>> & {
+      newPassword?: string;
+    }
+  ) => GateResult;
+  toggleUserActive: (userId: string) => void;
+
+  // SQLite WASM DB tools
+  runSqlQuery: (sql: string) => SqlQueryResult;
+  exportSqlite: () => Uint8Array | null;
+  importSqlite: (bytes: Uint8Array) => Promise<GateResult>;
+
+  // Intake & Triage & Ticket CRUD
   createIntakeTicket: (input: CreateIntakeInput) => RepairTicket;
+  updateTicket: (
+    ticketId: string,
+    patch: {
+      priority?: RepairTicket['priority'];
+      assignedTechId?: string;
+      cosmeticNotes?: string;
+      customerName?: string;
+      customerPhone?: string;
+      symptomSummary?: string;
+    }
+  ) => void;
+  archiveTicket: (ticketId: string, reason: string) => GateResult;
+  reassignTicket: (ticketId: string, techId: string, skillTier?: SkillTier) => void;
   updateTriageStep: (ticketId: string, stepId: string, answer: 'yes' | 'no') => GateResult;
   mitigateSafetyHold: (ticketId: string, notes: string) => void;
   verifyOwnershipLockGate: (
@@ -190,6 +319,8 @@ export interface ShopStoreContextValue extends PersistedState {
   // Quoting & POS
   createOrReviseQuotation: (ticketId: string, options: QuotationOption[]) => void;
   approveQuotation: (ticketId: string, optionId: string, viaChannel: string) => void;
+  rejectQuotation: (ticketId: string, reason: string) => void;
+  deleteDraftQuotation: (ticketId: string) => void;
   declineQuotation: (ticketId: string, feeIdr: number) => void;
   processPosCheckout: (ticketId: string, payments: PosPaymentSplit[]) => PosInvoice | null;
   completeHandover: (ticketId: string, otpCode: string) => GateResult;
@@ -215,7 +346,17 @@ export interface ShopStoreContextValue extends PersistedState {
     notes: string
   ) => void;
 
-  // Inventory & Procurement
+  // Inventory & Procurement CRUD
+  createSku: (input: CreateSkuInput) => StockSku;
+  updateSku: (
+    skuId: string,
+    patch: Partial<Pick<StockSku, 'name' | 'category' | 'partGrade' | 'unitCostIdr' | 'retailPriceIdr' | 'reorderPoint' | 'supplierId'>>
+  ) => void;
+  archiveSku: (skuId: string, reason: string) => void;
+  createSupplier: (input: Omit<Supplier, 'id'>) => Supplier;
+  updateSupplier: (supplierId: string, patch: Partial<Omit<Supplier, 'id'>>) => void;
+  archiveSupplier: (supplierId: string, reason: string) => void;
+  submitStockOpname: (skuId: string, countedQty: number, reason: string) => StockOpnameRecord;
   reservePart: (ticketId: string, skuId: string, qty: number) => GateResult;
   consumePart: (ticketId: string, skuId: string, partInstanceId?: string) => void;
   transferStock: (skuId: string, fromBranch: BranchId, toBranch: BranchId, qty: number) => GateResult;
@@ -225,19 +366,40 @@ export interface ShopStoreContextValue extends PersistedState {
     skuId: string,
     qty: number
   ) => PurchaseOrder | null;
+  editPurchaseOrder: (poId: string, qty: number) => void;
+  cancelPurchaseOrder: (poId: string, reason: string) => void;
   receiveGrn: (poId: string) => void;
+  createVendorRma: (supplierId: string, skuId: string, reason: string, ticketId?: string) => VendorRma;
   advanceVendorRma: (rmaId: string, nextStatus: VendorRma['status']) => void;
   logTestJigUse: (jigId: string) => void;
   harvestDonorPart: (donorId: string, icName: string, targetTicketId: string) => GateResult;
 
-  // TKMS, Channels & Admin
+  // TKMS, Channels, Approvals & Admin
   promoteTicketToKbClaim: (ticketId: string, summary: string) => KbClaim;
+  updateKbClaim: (claimId: string, claimTextEn: string, claimTextId: string) => void;
+  deleteKbClaim: (claimId: string) => void;
   sendChannelNotification: (
     ticketId: string,
     channel: NotificationOutboxItem['channel'],
     message: string
   ) => void;
+  createChannelOrder: (input: Omit<ChannelOrder, 'id'>) => ChannelOrder;
+  updateChannelOrder: (orderId: string, patch: Partial<Pick<ChannelOrder, 'title' | 'status' | 'referenceCode'>>) => void;
+  archiveChannelOrder: (orderId: string, reason: string) => void;
   updateChannelOrderStatus: (orderId: string, status: string) => void;
+  requestApproval: (input: {
+    kind: ApprovalKind;
+    targetId: string;
+    title: string;
+    approverRoles: UserRole[];
+    amountIdr?: number;
+    notes: string;
+  }) => ApprovalRequest;
+  decideApproval: (
+    approvalId: string,
+    decision: 'approved' | 'rejected',
+    reason: string
+  ) => GateResult;
   eraseCustomerPiiDsr: (customerId: string) => void;
   queueOfflineAction: (label: string, payload: Record<string, unknown>) => void;
   syncOfflineQueue: () => void;
@@ -326,6 +488,36 @@ function checkStageGate(ticket: RepairTicket, nextStage: TicketStage, policy: Po
 
 export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<PersistedState>(loadInitialState);
+  const [dbStatus, setDbStatus] = useState<'booting' | 'ready' | 'error'>('booting');
+  const [sqliteTables, setSqliteTables] = useState<TableSummary[]>([]);
+  const sqliteReadyRef = useRef(false);
+
+  const currentUser = useMemo(
+    () => state.users.find((u) => u.id === state.currentUserId && u.active) ?? null,
+    [state.users, state.currentUserId]
+  );
+
+  const effectiveRole: UserRole =
+    state.impersonatedRole ?? currentUser?.role ?? state.role;
+
+  useEffect(() => {
+    let cancelled = false;
+    initSqliteDb(() => toSqlitePayload(state))
+      .then(() => {
+        if (cancelled) return;
+        sqliteReadyRef.current = true;
+        setDbStatus('ready');
+        setSqliteTables(getTableSummaries());
+      })
+      .catch(() => {
+        if (!cancelled) setDbStatus('error');
+      });
+    return () => {
+      cancelled = true;
+    };
+    // Run once on mount to initialize WASM SQLite
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     try {
@@ -333,6 +525,13 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {
       // Ignore quota errors in prototype mode
     }
+    if (!sqliteReadyRef.current) return;
+    const timer = window.setTimeout(() => {
+      syncStateToSqlite(toSqlitePayload(state))
+        .then(() => setSqliteTables(getTableSummaries()))
+        .catch(() => {});
+    }, 120);
+    return () => window.clearTimeout(timer);
   }, [state]);
 
   const selectedTicket = state.tickets.find((t) => t.id === state.selectedTicketId) ?? state.tickets[0];
@@ -342,12 +541,203 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const setLang = (lang: Lang) => setState((prev) => ({ ...prev, lang }));
 
-  const setRole = (role: UserRole) => setState((prev) => ({ ...prev, role }));
+  const setRole = (role: UserRole) =>
+    setState((prev) => ({
+      ...prev,
+      role,
+      impersonatedRole: prev.currentUserId ? role : null,
+    }));
 
   const setBranchId = (branchId: BranchId) => setState((prev) => ({ ...prev, branchId }));
 
   const setSelectedTicketId = (selectedTicketId: string) =>
     setState((prev) => ({ ...prev, selectedTicketId }));
+
+  const login = (username: string, password: string): GateResult => {
+    const user = state.users.find(
+      (u) => u.username.toLowerCase() === username.trim().toLowerCase()
+    );
+    if (!user) return { ok: false, error: 'User account not found.' };
+    if (!user.active) return { ok: false, error: 'Account is deactivated. Contact Superadmin.' };
+    if (!verifyPassword(password, user)) {
+      return { ok: false, error: 'Invalid password (demo password: budi123).' };
+    }
+    const shell = ACTOR_SHELLS[user.role];
+    setState((prev) => ({
+      ...prev,
+      currentUserId: user.id,
+      impersonatedRole: null,
+      role: user.role,
+      branchId: user.branchIds[0] ?? prev.branchId,
+      activeModule: shell.defaultModule,
+      selectedTicketId:
+        user.role === 'customer_portal' ? 'TKT-2026-003' : prev.selectedTicketId,
+      auditLogs: appendAudit(
+        prev.auditLogs,
+        user.role,
+        'AUTH_LOGIN',
+        user.id,
+        `Signed in as ${user.displayName} (${user.role})`
+      ),
+    }));
+    return { ok: true };
+  };
+
+  const demoLogin = (userId: string): GateResult => {
+    const user = state.users.find((u) => u.id === userId && u.active);
+    if (!user) return { ok: false, error: 'Demo account unavailable or deactivated.' };
+    const shell = ACTOR_SHELLS[user.role];
+    setState((prev) => ({
+      ...prev,
+      currentUserId: user.id,
+      impersonatedRole: null,
+      role: user.role,
+      branchId: user.branchIds[0] ?? prev.branchId,
+      activeModule: shell.defaultModule,
+      selectedTicketId:
+        user.role === 'customer_portal' ? 'TKT-2026-003' : prev.selectedTicketId,
+      auditLogs: appendAudit(
+        prev.auditLogs,
+        user.role,
+        'AUTH_DEMO_LOGIN',
+        user.id,
+        `Quick demo sign-in as ${user.displayName} (${user.role})`
+      ),
+    }));
+    return { ok: true };
+  };
+
+  const logout = () => {
+    setState((prev) => ({
+      ...prev,
+      currentUserId: null,
+      impersonatedRole: null,
+      role: 'owner',
+      auditLogs: appendAudit(
+        prev.auditLogs,
+        prev.impersonatedRole ?? prev.role,
+        'AUTH_LOGOUT',
+        prev.currentUserId ?? 'session',
+        'Signed out of session'
+      ),
+    }));
+  };
+
+  const setImpersonatedRole = (nextRole: UserRole | null) => {
+    const baseRole = currentUser?.role ?? state.role;
+    if (baseRole !== 'superadmin') return;
+    const targetRole = nextRole ?? 'superadmin';
+    const shell = ACTOR_SHELLS[targetRole];
+    setState((prev) => ({
+      ...prev,
+      impersonatedRole: nextRole,
+      activeModule:
+        nextRole && nextRole !== 'customer_portal' ? shell.defaultModule : prev.activeModule,
+      selectedTicketId:
+        nextRole === 'customer_portal' ? 'TKT-2026-003' : prev.selectedTicketId,
+    }));
+  };
+
+  const createUser = (input: CreateUserInput): GateResult => {
+    if (!input.username.trim() || !input.displayName.trim()) {
+      return { ok: false, error: 'Username and display name are required.' };
+    }
+    if (state.users.some((u) => u.username.toLowerCase() === input.username.trim().toLowerCase())) {
+      return { ok: false, error: 'Username already exists.' };
+    }
+    if (effectiveRole !== 'superadmin' && input.role === 'superadmin') {
+      return { ok: false, error: 'Only Superadmin can create Superadmin accounts.' };
+    }
+    const salt = `salt-${input.username.trim()}-${Date.now()}`;
+    const newUser: UserAccount = {
+      id: `USR-${Date.now().toString().slice(-5)}`,
+      username: input.username.trim(),
+      displayName: input.displayName.trim(),
+      email: input.email.trim(),
+      role: input.role,
+      branchIds: input.branchIds.length > 0 ? input.branchIds : ['jkt-pusat'],
+      active: true,
+      salt,
+      passwordHash: hashPasswordSync(input.password || 'budi123', salt),
+      linkedCustomerId: input.linkedCustomerId,
+      createdAt: new Date().toISOString(),
+    };
+    setState((prev) => ({
+      ...prev,
+      users: [...prev.users, newUser],
+      auditLogs: appendAudit(
+        prev.auditLogs,
+        effectiveRole,
+        'USER_CREATED',
+        newUser.id,
+        `Created user ${newUser.username} (${newUser.role})`
+      ),
+    }));
+    return { ok: true };
+  };
+
+  const updateUser = (
+    userId: string,
+    patch: Partial<Pick<UserAccount, 'displayName' | 'email' | 'role' | 'branchIds' | 'active'>> & {
+      newPassword?: string;
+    }
+  ): GateResult => {
+    if (effectiveRole !== 'superadmin' && patch.role === 'superadmin') {
+      return { ok: false, error: 'Only Superadmin can assign Superadmin role.' };
+    }
+    setState((prev) => ({
+      ...prev,
+      users: prev.users.map((u) => {
+        if (u.id !== userId) return u;
+        const nextPassHash = patch.newPassword
+          ? hashPasswordSync(patch.newPassword, u.salt)
+          : u.passwordHash;
+        return {
+          ...u,
+          displayName: patch.displayName ?? u.displayName,
+          email: patch.email ?? u.email,
+          role: patch.role ?? u.role,
+          branchIds: patch.branchIds ?? u.branchIds,
+          active: patch.active ?? u.active,
+          passwordHash: nextPassHash,
+        };
+      }),
+      auditLogs: appendAudit(
+        prev.auditLogs,
+        effectiveRole,
+        'USER_UPDATED',
+        userId,
+        `Updated user ${userId}`
+      ),
+    }));
+    return { ok: true };
+  };
+
+  const toggleUserActive = (userId: string) => {
+    setState((prev) => ({
+      ...prev,
+      users: prev.users.map((u) =>
+        u.id === userId && u.id !== 'USR-SUPER' ? { ...u, active: !u.active } : u
+      ),
+      auditLogs: appendAudit(
+        prev.auditLogs,
+        effectiveRole,
+        'USER_TOGGLE_ACTIVE',
+        userId,
+        `Toggled active status for ${userId}`
+      ),
+    }));
+  };
+
+  const runSqlQuery = (sql: string): SqlQueryResult => runReadOnlyQuery(sql);
+  const exportSqlite = (): Uint8Array | null => exportDatabaseBytes();
+  const importSqlite = async (bytes: Uint8Array): Promise<GateResult> => {
+    const res = await importDatabaseBytes(bytes);
+    if (res.ok) {
+      setSqliteTables(getTableSummaries());
+    }
+    return res;
+  };
 
   const updatePolicy = <K extends ContestingPolicyKey>(key: K, value: PolicyConfig[K]) => {
     setState((prev) => ({
@@ -365,12 +755,19 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const resetDemoData = () => {
     const fresh = createDefaultState();
-    setState(fresh);
+    setState((prev) => ({
+      ...fresh,
+      currentUserId: prev.currentUserId,
+      role: prev.role,
+    }));
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
     } catch {
       // ignore
     }
+    resetSqliteDatabase(() => toSqlitePayload(fresh))
+      .then(() => setSqliteTables(getTableSummaries()))
+      .catch(() => {});
   };
 
   const createIntakeTicket = (input: CreateIntakeInput): RepairTicket => {
@@ -1615,10 +2012,474 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { ok: true };
   };
 
+  const updateTicket: ShopStoreContextValue['updateTicket'] = (ticketId, patch) => {
+    const now = new Date().toISOString();
+    setState((prev) => ({
+      ...prev,
+      tickets: prev.tickets.map((t) =>
+        t.id !== ticketId
+          ? t
+          : {
+              ...t,
+              priority: patch.priority ?? t.priority,
+              assignedTechId: patch.assignedTechId ?? t.assignedTechId,
+              custody: {
+                ...t.custody,
+                cosmeticNotes: patch.cosmeticNotes ?? t.custody.cosmeticNotes,
+              },
+              customer: {
+                ...t.customer,
+                name: patch.customerName ?? t.customer.name,
+                phone: patch.customerPhone ?? t.customer.phone,
+              },
+              issues: t.issues.map((iss, idx) =>
+                idx === 0 && patch.symptomSummary !== undefined
+                  ? { ...iss, symptomSummary: patch.symptomSummary }
+                  : iss
+              ),
+              updatedAt: now,
+            }
+      ),
+      auditLogs: appendAudit(
+        prev.auditLogs,
+        effectiveRole,
+        'TICKET_UPDATED',
+        ticketId,
+        `Updated ticket details for ${ticketId}`
+      ),
+    }));
+  };
+
+  const archiveTicket = (ticketId: string, reason: string): GateResult => {
+    if (!reason.trim()) return { ok: false, error: 'Archive reason is required.' };
+    const now = new Date().toISOString();
+    setState((prev) => ({
+      ...prev,
+      tickets: prev.tickets.map((t) =>
+        t.id === ticketId
+          ? { ...t, stage: 'closed', archivedAt: now, archiveReason: reason.trim(), updatedAt: now }
+          : t
+      ),
+      auditLogs: appendAudit(
+        prev.auditLogs,
+        effectiveRole,
+        'TICKET_ARCHIVED',
+        ticketId,
+        `Voided/Archived ${ticketId}: ${reason.trim()}`
+      ),
+    }));
+    return { ok: true };
+  };
+
+  const reassignTicket = (ticketId: string, techId: string, skillTier?: SkillTier) => {
+    const now = new Date().toISOString();
+    setState((prev) => ({
+      ...prev,
+      tickets: prev.tickets.map((t) =>
+        t.id !== ticketId
+          ? t
+          : {
+              ...t,
+              assignedTechId: techId,
+              issues: skillTier
+                ? t.issues.map((iss, idx) => (idx === 0 ? { ...iss, requiredSkill: skillTier } : iss))
+                : t.issues,
+              updatedAt: now,
+            }
+      ),
+      auditLogs: appendAudit(
+        prev.auditLogs,
+        effectiveRole,
+        'TICKET_REASSIGNED',
+        ticketId,
+        `Assigned ${ticketId} -> ${techId}${skillTier ? ` (${skillTier})` : ''}`
+      ),
+    }));
+  };
+
+  const rejectQuotation = (ticketId: string, reason: string) => {
+    const now = new Date().toISOString();
+    setState((prev) => ({
+      ...prev,
+      tickets: prev.tickets.map((t) =>
+        t.id !== ticketId || !t.quotation
+          ? t
+          : {
+              ...t,
+              stage: 'ready_for_pickup',
+              quotation: { ...t.quotation, status: 'declined' },
+              updatedAt: now,
+            }
+      ),
+      auditLogs: appendAudit(
+        prev.auditLogs,
+        effectiveRole,
+        'QUOTATION_REJECTED',
+        ticketId,
+        `Quotation rejected: ${reason}`
+      ),
+    }));
+  };
+
+  const deleteDraftQuotation = (ticketId: string) => {
+    setState((prev) => ({
+      ...prev,
+      tickets: prev.tickets.map((t) =>
+        t.id === ticketId && t.quotation && t.quotation.status !== 'approved'
+          ? { ...t, quotation: undefined, updatedAt: new Date().toISOString() }
+          : t
+      ),
+      auditLogs: appendAudit(
+        prev.auditLogs,
+        effectiveRole,
+        'QUOTATION_DELETED',
+        ticketId,
+        `Removed unapproved quotation from ${ticketId}`
+      ),
+    }));
+  };
+
+  const createSku = (input: CreateSkuInput): StockSku => {
+    const sku: StockSku = {
+      id: input.id?.trim() || `SKU-${Date.now().toString().slice(-5)}`,
+      name: input.name,
+      category: input.category,
+      compatibleModels: input.compatibleModels,
+      partGrade: input.partGrade,
+      unitCostIdr: input.unitCostIdr,
+      retailPriceIdr: input.retailPriceIdr,
+      onHandByBranch: {
+        'jkt-pusat': state.branchId === 'jkt-pusat' ? input.onHandQty : 0,
+        'jkt-selatan': state.branchId === 'jkt-selatan' ? input.onHandQty : 0,
+        'bdg-dago': state.branchId === 'bdg-dago' ? input.onHandQty : 0,
+      },
+      reservedByBranch: { 'jkt-pusat': 0, 'jkt-selatan': 0, 'bdg-dago': 0 },
+      reorderPoint: input.reorderPoint,
+      supplierId: input.supplierId,
+    };
+    setState((prev) => ({
+      ...prev,
+      skus: [sku, ...prev.skus],
+      auditLogs: appendAudit(prev.auditLogs, effectiveRole, 'SKU_CREATED', sku.id, `Created SKU ${sku.name}`),
+    }));
+    return sku;
+  };
+
+  const updateSku: ShopStoreContextValue['updateSku'] = (skuId, patch) => {
+    setState((prev) => ({
+      ...prev,
+      skus: prev.skus.map((s) => (s.id === skuId ? { ...s, ...patch } : s)),
+      auditLogs: appendAudit(prev.auditLogs, effectiveRole, 'SKU_UPDATED', skuId, `Updated SKU ${skuId}`),
+    }));
+  };
+
+  const archiveSku = (skuId: string, reason: string) => {
+    const now = new Date().toISOString();
+    setState((prev) => ({
+      ...prev,
+      skus: prev.skus.map((s) =>
+        s.id === skuId ? { ...s, archivedAt: now, archiveReason: reason } : s
+      ),
+      auditLogs: appendAudit(prev.auditLogs, effectiveRole, 'SKU_ARCHIVED', skuId, `Archived SKU ${skuId}: ${reason}`),
+    }));
+  };
+
+  const createSupplier = (input: Omit<Supplier, 'id'>): Supplier => {
+    const sup: Supplier = { ...input, id: `SUP-${Date.now().toString().slice(-4)}` };
+    setState((prev) => ({
+      ...prev,
+      suppliers: [sup, ...prev.suppliers],
+      auditLogs: appendAudit(prev.auditLogs, effectiveRole, 'SUPPLIER_CREATED', sup.id, `Added supplier ${sup.name}`),
+    }));
+    return sup;
+  };
+
+  const updateSupplier: ShopStoreContextValue['updateSupplier'] = (supplierId, patch) => {
+    setState((prev) => ({
+      ...prev,
+      suppliers: prev.suppliers.map((s) => (s.id === supplierId ? { ...s, ...patch } : s)),
+    }));
+  };
+
+  const archiveSupplier = (supplierId: string, reason: string) => {
+    setState((prev) => ({
+      ...prev,
+      suppliers: prev.suppliers.map((s) =>
+        s.id === supplierId ? { ...s, archivedAt: new Date().toISOString(), archiveReason: reason } : s
+      ),
+    }));
+  };
+
+  const submitStockOpname = (skuId: string, countedQty: number, reason: string): StockOpnameRecord => {
+    const sku = state.skus.find((s) => s.id === skuId);
+    const systemQty = sku?.onHandByBranch[state.branchId] ?? 0;
+    const opname: StockOpnameRecord = {
+      id: `OPN-${Date.now().toString().slice(-5)}`,
+      branchId: state.branchId,
+      skuId,
+      systemQty,
+      countedQty,
+      varianceQty: countedQty - systemQty,
+      reason,
+      status: 'pending',
+      submittedBy: currentUser?.displayName ?? effectiveRole,
+      createdAt: new Date().toISOString(),
+    };
+    const apr: ApprovalRequest = {
+      id: `APR-${Date.now().toString().slice(-5)}`,
+      kind: 'stock_opname',
+      targetId: opname.id,
+      title: `Stock Opname Variance: ${skuId} (${opname.varianceQty >= 0 ? '+' : ''}${opname.varianceQty})`,
+      requestedByRole: effectiveRole,
+      requestedByName: currentUser?.displayName ?? effectiveRole,
+      approverRoles: ['owner', 'superadmin'],
+      status: 'pending',
+      amountIdr: Math.abs(opname.varianceQty) * (sku?.unitCostIdr ?? 0),
+      notes: reason,
+      createdAt: opname.createdAt,
+    };
+    setState((prev) => ({
+      ...prev,
+      stockOpnames: [opname, ...prev.stockOpnames],
+      approvalRequests: [apr, ...prev.approvalRequests],
+      auditLogs: appendAudit(
+        prev.auditLogs,
+        effectiveRole,
+        'OPNAME_SUBMITTED',
+        opname.id,
+        `Submitted Stock Opname for ${skuId} (variance ${opname.varianceQty})`
+      ),
+    }));
+    return opname;
+  };
+
+  const createVendorRma = (
+    supplierId: string,
+    skuId: string,
+    reason: string,
+    ticketId?: string
+  ): VendorRma => {
+    const rma: VendorRma = {
+      id: `RMA-${Date.now().toString().slice(-5)}`,
+      supplierId,
+      skuId,
+      ticketId,
+      reason,
+      status: 'Pending_Return',
+      createdAt: new Date().toISOString(),
+    };
+    setState((prev) => ({
+      ...prev,
+      vendorRmas: [rma, ...prev.vendorRmas],
+      auditLogs: appendAudit(prev.auditLogs, effectiveRole, 'VENDOR_RMA_CREATED', rma.id, `Created RMA for ${skuId}: ${reason}`),
+    }));
+    return rma;
+  };
+
+  const editPurchaseOrder = (poId: string, qty: number) => {
+    setState((prev) => ({
+      ...prev,
+      purchaseOrders: prev.purchaseOrders.map((po) => {
+        if (po.id !== poId) return po;
+        const sku = prev.skus.find((s) => s.id === po.skuId);
+        const totalCostIdr = (sku?.unitCostIdr ?? 0) * qty;
+        return { ...po, qty, totalCostIdr };
+      }),
+    }));
+  };
+
+  const cancelPurchaseOrder = (poId: string, reason: string) => {
+    setState((prev) => ({
+      ...prev,
+      purchaseOrders: prev.purchaseOrders.filter((po) => po.id !== poId),
+      auditLogs: appendAudit(prev.auditLogs, effectiveRole, 'PO_CANCELLED', poId, `Cancelled ${poId}: ${reason}`),
+    }));
+  };
+
+  const createChannelOrder = (input: Omit<ChannelOrder, 'id'>): ChannelOrder => {
+    const order: ChannelOrder = { ...input, id: `CHN-${Date.now().toString().slice(-5)}` };
+    setState((prev) => ({
+      ...prev,
+      channelOrders: [order, ...prev.channelOrders],
+      auditLogs: appendAudit(prev.auditLogs, effectiveRole, 'CHANNEL_ORDER_CREATED', order.id, `Created ${order.type} order ${order.referenceCode}`),
+    }));
+    return order;
+  };
+
+  const updateChannelOrder: ShopStoreContextValue['updateChannelOrder'] = (orderId, patch) => {
+    setState((prev) => ({
+      ...prev,
+      channelOrders: prev.channelOrders.map((o) => (o.id === orderId ? { ...o, ...patch } : o)),
+    }));
+  };
+
+  const archiveChannelOrder = (orderId: string, reason: string) => {
+    setState((prev) => ({
+      ...prev,
+      channelOrders: prev.channelOrders.map((o) =>
+        o.id === orderId ? { ...o, archivedAt: new Date().toISOString(), archiveReason: reason } : o
+      ),
+    }));
+  };
+
+  const updateKbClaim = (claimId: string, claimTextEn: string, claimTextId: string) => {
+    setState((prev) => ({
+      ...prev,
+      kbClaims: prev.kbClaims.map((c) =>
+        c.id === claimId ? { ...c, claimTextEn, claimTextId } : c
+      ),
+    }));
+  };
+
+  const deleteKbClaim = (claimId: string) => {
+    setState((prev) => ({
+      ...prev,
+      kbClaims: prev.kbClaims.filter((c) => c.id !== claimId),
+      auditLogs: appendAudit(prev.auditLogs, effectiveRole, 'KB_CLAIM_DELETED', claimId, `Deleted KB Claim ${claimId}`),
+    }));
+  };
+
+  const requestApproval: ShopStoreContextValue['requestApproval'] = (input) => {
+    const req: ApprovalRequest = {
+      id: `APR-${Date.now().toString().slice(-5)}`,
+      kind: input.kind,
+      targetId: input.targetId,
+      title: input.title,
+      requestedByRole: effectiveRole,
+      requestedByName: currentUser?.displayName ?? effectiveRole,
+      approverRoles: input.approverRoles,
+      status: 'pending',
+      amountIdr: input.amountIdr,
+      notes: input.notes,
+      createdAt: new Date().toISOString(),
+    };
+    setState((prev) => ({
+      ...prev,
+      approvalRequests: [req, ...prev.approvalRequests],
+      auditLogs: appendAudit(prev.auditLogs, effectiveRole, 'APPROVAL_REQUESTED', req.id, `Requested ${req.kind} approval: ${req.title}`),
+    }));
+    return req;
+  };
+
+  const decideApproval = (
+    approvalId: string,
+    decision: 'approved' | 'rejected',
+    reason: string
+  ): GateResult => {
+    const req = state.approvalRequests.find((a) => a.id === approvalId);
+    if (!req) return { ok: false, error: 'Approval request not found.' };
+    if (effectiveRole !== 'superadmin' && !req.approverRoles.includes(effectiveRole)) {
+      return { ok: false, error: `Role ${effectiveRole} is not authorized to decide ${req.kind}.` };
+    }
+    if (decision === 'rejected' && !reason.trim()) {
+      return { ok: false, error: 'Rejection reason is required.' };
+    }
+    const now = new Date().toISOString();
+    const decider = currentUser?.displayName ?? effectiveRole;
+
+    setState((prev) => {
+      let nextSkus = prev.skus;
+      let nextMovements = prev.movements;
+      let nextOpnames = prev.stockOpnames;
+      let nextTickets = prev.tickets;
+      let nextClaims = prev.kbClaims;
+      let nextPos = prev.purchaseOrders;
+
+      if (req.kind === 'stock_opname') {
+        const op = prev.stockOpnames.find((o) => o.id === req.targetId);
+        nextOpnames = prev.stockOpnames.map((o) =>
+          o.id === req.targetId ? { ...o, status: decision } : o
+        );
+        if (decision === 'approved' && op) {
+          nextSkus = prev.skus.map((s) =>
+            s.id === op.skuId
+              ? {
+                  ...s,
+                  onHandByBranch: { ...s.onHandByBranch, [op.branchId]: op.countedQty },
+                }
+              : s
+          );
+          nextMovements = [
+            ...prev.movements,
+            {
+              id: `MOV-OPN-${Date.now()}`,
+              timestamp: now,
+              type: 'ADJUST',
+              skuId: op.skuId,
+              branchId: op.branchId,
+              qty: Math.abs(op.varianceQty),
+              notes: `Approved Opname ${op.id}: ${op.systemQty} -> ${op.countedQty} (${reason})`,
+            },
+          ];
+        }
+      } else if (req.kind === 'purchase_order') {
+        nextPos = prev.purchaseOrders.map((po) =>
+          po.id === req.targetId
+            ? { ...po, status: decision === 'approved' ? 'ordered' : 'draft' }
+            : po
+        );
+      } else if (req.kind === 'qa_exception') {
+        nextTickets = prev.tickets.map((t) => {
+          if (t.id !== req.targetId) return t;
+          if (decision === 'approved') {
+            return {
+              ...t,
+              stage: 'ready_for_pickup',
+              qaSignoff: {
+                ...(t.qaSignoff ?? {}),
+                qc2By: decider,
+                managerExceptionNote: reason || 'Approved pre-existing exception',
+              },
+              updatedAt: now,
+            };
+          }
+          return { ...t, stage: 'in_repair', updatedAt: now };
+        });
+      } else if (req.kind === 'kb_claim') {
+        nextClaims = prev.kbClaims.map((c) =>
+          c.id === req.targetId ? { ...c, approvalStatus: decision } : c
+        );
+      }
+
+      return {
+        ...prev,
+        skus: nextSkus,
+        movements: nextMovements,
+        stockOpnames: nextOpnames,
+        tickets: nextTickets,
+        kbClaims: nextClaims,
+        purchaseOrders: nextPos,
+        approvalRequests: prev.approvalRequests.map((a) =>
+          a.id === approvalId
+            ? {
+                ...a,
+                status: decision,
+                decisionReason: reason,
+                decidedBy: decider,
+                decidedAt: now,
+              }
+            : a
+        ),
+        auditLogs: appendAudit(
+          prev.auditLogs,
+          effectiveRole,
+          decision === 'approved' ? 'APPROVAL_GRANTED' : 'APPROVAL_REJECTED',
+          req.id,
+          `${decision.toUpperCase()} ${req.kind} (${req.targetId}): ${reason}`
+        ),
+      };
+    });
+    return { ok: true };
+  };
+
   const value: ShopStoreContextValue = {
     ...state,
     branches: INITIAL_BRANCHES,
     selectedTicket,
+    currentUser,
+    effectiveRole,
+    dbStatus,
+    sqliteTables,
     setActiveModule,
     setLang,
     setRole,
@@ -1626,7 +2487,20 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setSelectedTicketId,
     updatePolicy,
     resetDemoData,
+    login,
+    demoLogin,
+    logout,
+    setImpersonatedRole,
+    createUser,
+    updateUser,
+    toggleUserActive,
+    runSqlQuery,
+    exportSqlite,
+    importSqlite,
     createIntakeTicket,
+    updateTicket,
+    archiveTicket,
+    reassignTicket,
     updateTriageStep,
     mitigateSafetyHold,
     verifyOwnershipLockGate,
@@ -1639,6 +2513,8 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     completeCalibration,
     createOrReviseQuotation,
     approveQuotation,
+    rejectQuotation,
+    deleteDraftQuotation,
     declineQuotation,
     processPosCheckout,
     completeHandover,
@@ -1647,17 +2523,34 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setQualityCheckOutcome,
     submitQaSignoff,
     sendToInternalRework,
+    createSku,
+    updateSku,
+    archiveSku,
+    createSupplier,
+    updateSupplier,
+    archiveSupplier,
+    submitStockOpname,
     reservePart,
     consumePart,
     transferStock,
     createPurchaseOrder,
+    editPurchaseOrder,
+    cancelPurchaseOrder,
     receiveGrn,
+    createVendorRma,
     advanceVendorRma,
     logTestJigUse,
     harvestDonorPart,
     promoteTicketToKbClaim,
+    updateKbClaim,
+    deleteKbClaim,
     sendChannelNotification,
+    createChannelOrder,
+    updateChannelOrder,
+    archiveChannelOrder,
     updateChannelOrderStatus,
+    requestApproval,
+    decideApproval,
     eraseCustomerPiiDsr,
     queueOfflineAction,
     syncOfflineQueue,

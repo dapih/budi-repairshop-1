@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   Building2,
   CheckCircle2,
+  CheckSquare,
   Database,
   EyeOff,
   FileWarning,
@@ -12,9 +13,11 @@ import {
   ShieldCheck,
   Sliders,
   Trash2,
+  Users,
   Wifi,
   WifiOff,
 } from 'lucide-react';
+import { ACTOR_SHELLS } from '../../auth/rbac';
 import {
   Badge,
   Card,
@@ -31,6 +34,11 @@ import type {
   UserRole,
 } from '../../types/domain';
 import type { AuditChainVerification } from '../../store/shopStore';
+import { AdminApprovalsTab } from './AdminApprovalsTab';
+import { AdminSqliteTab } from './AdminSqliteTab';
+import { AdminUsersTab } from './AdminUsersTab';
+
+type AdminTab = 'overview' | 'users' | 'approvals' | 'sqlite';
 
 interface PolicyOptionMeta<V extends string> {
   value: V;
@@ -354,7 +362,7 @@ const RBAC_MATRIX: RbacRow[] = [
 export const AdminModule: React.FC = () => {
   const {
     lang,
-    role,
+    effectiveRole,
     branchId,
     branches,
     policy,
@@ -363,6 +371,9 @@ export const AdminModule: React.FC = () => {
     invoices,
     auditLogs,
     offlineQueue,
+    users,
+    approvalRequests,
+    dbStatus,
     setBranchId,
     updatePolicy,
     verifyAuditChain,
@@ -371,10 +382,11 @@ export const AdminModule: React.FC = () => {
     eraseCustomerPiiDsr,
   } = useShopStore();
 
+  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [chainStatus, setChainStatus] = useState<AuditChainVerification | null>(null);
   const [isOfflineSim, setIsOfflineSim] = useState(false);
   const [customOfflineLabel, setCustomOfflineLabel] = useState('');
-  const [maskPreviewRole, setMaskPreviewRole] = useState<UserRole>(role);
+  const [maskPreviewRole, setMaskPreviewRole] = useState<UserRole>(effectiveRole);
 
   const uniqueCustomers = useMemo(() => {
     const map = new Map<
@@ -428,27 +440,29 @@ export const AdminModule: React.FC = () => {
     e.preventDefault();
     const trimmed = customOfflineLabel.trim();
     if (!trimmed) return;
-    queueOfflineAction(trimmed, { branchId, role, offlineSimulated: isOfflineSim });
+    queueOfflineAction(trimmed, { branchId, role: effectiveRole, offlineSimulated: isOfflineSim });
     setCustomOfflineLabel('');
   };
 
   const sampleSku = skus[0];
-  const isMaskPreviewOwner = maskPreviewRole === 'owner';
+  const isMaskPreviewFinancial =
+    policy.shopMode === 'solo_counter' || ACTOR_SHELLS[maskPreviewRole].canSeeCostsAndMargins;
+  const pendingApprovalsCount = approvalRequests.filter((a) => a.status === 'pending').length;
 
   return (
     <div className="space-y-6">
       <RoleGateBanner
-        allowedRoles={['owner']}
-        messageEn="Admin, Audit & Policy Lab is restricted to Owner / Manager in Multi-Role mode."
-        messageId="Lab Admin, Audit & Kebijakan dibatasi untuk Pemilik / Manajer pada mode Multi-Peran."
+        allowedRoles={['owner', 'superadmin']}
+        messageEn="Admin, Audit & Policy Lab is restricted to Owner / Manager or Superadmin in Multi-Role mode."
+        messageId="Lab Admin, Audit & Kebijakan dibatasi untuk Pemilik / Manajer atau Superadmin pada mode Multi-Peran."
       />
 
       <SectionHeader
         title={lang === 'en' ? 'Admin, Audit & Policy Lab' : 'Admin, Audit & Lab Kebijakan'}
         subtitle={
           lang === 'en'
-            ? 'Live contesting policy switcher, multi-branch RBAC matrix, tamper-evident audit chain, offline PWA sync & UU PDP DSR erasure.'
-            : 'Pengalih kebijakan peneliti aktif, matriks RBAC multi-cabang, rantai audit anti-rusak, sinkronisasi PWA luring & penghapusan DSR UU PDP.'
+            ? 'Live contesting policy switcher, users & RBAC, approvals console, tamper-evident audit chain, SQLite WASM DB, offline PWA sync & UU PDP DSR erasure.'
+            : 'Pengalih kebijakan peneliti aktif, pengguna & RBAC, konsol persetujuan, rantai audit anti-rusak, SQLite WASM DB, sinkronisasi PWA luring & penghapusan DSR UU PDP.'
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -463,6 +477,87 @@ export const AdminModule: React.FC = () => {
           </div>
         }
       />
+
+      {/* Mobile-first Admin Navigation Tabs */}
+      <div
+        className="flex gap-1.5 overflow-x-auto rounded-xl border border-slate-200 bg-slate-100/80 p-1.5"
+        role="tablist"
+        aria-label="Admin Console Sections"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'overview'}
+          onClick={() => setActiveTab('overview')}
+          className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+            activeTab === 'overview'
+              ? 'bg-white text-slate-900 shadow-xs'
+              : 'text-slate-600 hover:bg-white/60 hover:text-slate-900'
+          }`}
+        >
+          <Sliders className="h-3.5 w-3.5" />
+          {lang === 'en' ? 'Policies, Audit & Sync' : 'Kebijakan, Audit & Sinkron'}
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'users'}
+          onClick={() => setActiveTab('users')}
+          className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+            activeTab === 'users'
+              ? 'bg-white text-slate-900 shadow-xs'
+              : 'text-slate-600 hover:bg-white/60 hover:text-slate-900'
+          }`}
+        >
+          <Users className="h-3.5 w-3.5" />
+          {lang === 'en' ? 'Users & Roles' : 'Pengguna & Peran'}
+          <Badge variant="neutral">{users.length}</Badge>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'approvals'}
+          onClick={() => setActiveTab('approvals')}
+          className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+            activeTab === 'approvals'
+              ? 'bg-white text-slate-900 shadow-xs'
+              : 'text-slate-600 hover:bg-white/60 hover:text-slate-900'
+          }`}
+        >
+          <CheckSquare className="h-3.5 w-3.5" />
+          {lang === 'en' ? 'Approvals' : 'Persetujuan'}
+          <Badge variant={pendingApprovalsCount > 0 ? 'amber' : 'green'}>
+            {pendingApprovalsCount}
+          </Badge>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'sqlite'}
+          onClick={() => setActiveTab('sqlite')}
+          className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+            activeTab === 'sqlite'
+              ? 'bg-white text-slate-900 shadow-xs'
+              : 'text-slate-600 hover:bg-white/60 hover:text-slate-900'
+          }`}
+        >
+          <Database className="h-3.5 w-3.5" />
+          {lang === 'en' ? 'SQLite DB' : 'SQLite DB'}
+          <Badge variant={effectiveRole === 'superadmin' ? 'purple' : 'neutral'}>
+            {effectiveRole === 'superadmin' ? dbStatus : 'Superadmin'}
+          </Badge>
+        </button>
+      </div>
+
+      {activeTab === 'users' && <AdminUsersTab />}
+      {activeTab === 'approvals' && <AdminApprovalsTab />}
+      {activeTab === 'sqlite' && <AdminSqliteTab />}
+
+      {activeTab === 'overview' && (
+        <div className="space-y-6">
 
       {/* 1. Contesting Policy & Mode Switcher */}
       <Card className="p-5">
@@ -637,7 +732,7 @@ export const AdminModule: React.FC = () => {
                     {lang === 'en' ? 'Unit Cost (COGS)' : 'Harga Modal'}
                   </div>
                   <div className="font-mono font-semibold text-slate-800">
-                    {isMaskPreviewOwner ? formatIdr(sampleSku.unitCostIdr) : 'Rp ••••••'}
+                    {isMaskPreviewFinancial ? formatIdr(sampleSku.unitCostIdr) : 'Rp ••••••'}
                   </div>
                 </div>
                 <div className="rounded bg-white p-2 border border-slate-200">
@@ -645,7 +740,7 @@ export const AdminModule: React.FC = () => {
                     {lang === 'en' ? 'Gross Margin' : 'Margin Kotor'}
                   </div>
                   <div className="font-mono font-semibold text-emerald-700">
-                    {isMaskPreviewOwner
+                    {isMaskPreviewFinancial
                       ? formatIdr(sampleSku.retailPriceIdr - sampleSku.unitCostIdr)
                       : '•••% (Masked)'}
                   </div>
@@ -689,11 +784,11 @@ export const AdminModule: React.FC = () => {
                 {RBAC_MATRIX.map((row) => (
                   <tr
                     key={row.role}
-                    className={row.role === role ? 'bg-blue-50/50' : undefined}
+                    className={row.role === effectiveRole ? 'bg-blue-50/50' : undefined}
                   >
                     <td className="py-2 pr-3 font-medium text-slate-900 whitespace-nowrap">
                       {ROLE_LABELS[row.role][lang]}
-                      {row.role === role && (
+                      {row.role === effectiveRole && (
                         <Badge variant="blue" className="ml-1.5">
                           {lang === 'en' ? 'You' : 'Anda'}
                         </Badge>
@@ -763,8 +858,8 @@ export const AdminModule: React.FC = () => {
           </div>
         </div>
 
-        <div className="max-h-72 overflow-y-auto rounded-lg border border-slate-200">
-          <table className="w-full text-left text-xs">
+        <div className="max-h-72 overflow-auto rounded-lg border border-slate-200">
+          <table className="w-full min-w-[600px] text-left text-xs">
             <thead className="sticky top-0 bg-slate-50 text-slate-500 border-b border-slate-200">
               <tr>
                 <th className="px-3 py-2 font-semibold">#</th>
@@ -866,7 +961,7 @@ export const AdminModule: React.FC = () => {
             </button>
           </div>
 
-          <form onSubmit={handleQueueCustom} className="mb-4 flex gap-2">
+          <form onSubmit={handleQueueCustom} className="mb-4 flex flex-col gap-2 sm:flex-row">
             <input
               type="text"
               value={customOfflineLabel}
@@ -874,22 +969,24 @@ export const AdminModule: React.FC = () => {
               placeholder={
                 lang === 'en' ? 'Custom offline action label...' : 'Label aksi luring kustom...'
               }
-              className="flex-1 rounded-md border border-slate-300 px-2.5 py-1.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
+              className="min-h-[38px] flex-1 rounded-md border border-slate-300 px-2.5 py-1.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
             />
-            <button
-              type="submit"
-              className="rounded-md border border-slate-300 bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-200"
-            >
-              {lang === 'en' ? 'Queue' : 'Antrekan'}
-            </button>
-            <button
-              type="button"
-              onClick={syncOfflineQueue}
-              className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              {lang === 'en' ? 'Sync Queue' : 'Sinkronkan Antrean'}
-            </button>
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                className="min-h-[38px] flex-1 rounded-md border border-slate-300 bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-200 sm:flex-none"
+              >
+                {lang === 'en' ? 'Queue' : 'Antrekan'}
+              </button>
+              <button
+                type="button"
+                onClick={syncOfflineQueue}
+                className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 sm:flex-none"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                {lang === 'en' ? 'Sync Queue' : 'Sinkronkan Antrean'}
+              </button>
+            </div>
           </form>
 
           <div className="space-y-2 max-h-56 overflow-y-auto">
@@ -1043,6 +1140,8 @@ export const AdminModule: React.FC = () => {
           )}
         </Card>
       </div>
+        </div>
+      )}
     </div>
   );
 };

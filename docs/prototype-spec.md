@@ -5,7 +5,8 @@ Build a modular, stateful frontend web prototype in `prototype/` showcasing **al
 
 - **Brand & Locale**: **Budi Repair Shop** (Indonesia), integer **IDR (`Rp`)** currency formatting, Indonesian market compliance (WhatsApp Business notifications, QRIS / Cash / Bank Transfer split checkout, B3 hazmat Li-ion disposal, Kemenperin original-IMEI check, UU PDP No. 27/2022 PII masking/erasure).
 - **Bilingual UI**: Live `EN / ID` toggle in the global topbar (defaults to `EN`, switching both UI chrome and SRO v2.1.0 bilingual content).
-- **Persistence**: Reactive in-memory React Context store (`useShopStore()`) synced to `localStorage`, plus a 1-click **Reset Demo Data** action. No live database or external network APIs required.
+- **Persistence & Database**: Browser-only **WASM SQLite (`sql.js` + `public/sql-wasm.wasm`)** persisted to **IndexedDB** (`budi-repair-sqlite-v2`) with 24 normalized SQLite tables + reactive React Context store (`useShopStore()`), 1-click **Reset Demo DB**, and `.sqlite` export/import. Built for zero-backend deployment to **GitHub Pages** (`.github/workflows/deploy-pages.yml` with hash routing `#/login`, `#/portal`, `#/<module>`).
+- **Mobile-First & 9-Actor Auth**: Responsive `375px` mobile-first layout (compact topbar, sticky bottom tab bar, slide-over drawer, `FormSheet` bottom-sheet CRUD/approval dialogs) with real SQLite-backed SHA-256 salted login + 1-click Demo Login cards for **9 actors** (`superadmin`, `owner`, `front_desk`, `lead_tech`, `tech_l1..l4`, `qc_tester`, `warehouse`, `procurement`, and standalone `customer_portal`), plus Superadmin View-As impersonation.
 
 ---
 

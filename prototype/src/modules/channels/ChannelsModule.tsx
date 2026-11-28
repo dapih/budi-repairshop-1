@@ -1,17 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Archive,
   Award,
   Building2,
   CheckCircle2,
   Clock,
   CreditCard,
+  Edit3,
   FileText,
   Laptop,
   Mail,
   MapPin,
   MessageSquare,
   PackageCheck,
+  Plus,
   QrCode,
   RefreshCw,
   Send,
@@ -23,7 +26,9 @@ import {
 import {
   Badge,
   Card,
+  ConfirmActionModal,
   EmptyState,
+  FormSheet,
   Modal,
   RoleGateBanner,
   SectionHeader,
@@ -47,6 +52,26 @@ type ChannelTab =
   | 'trade_in_refurb'
   | 'b2b_batch'
   | 'loaner_outsource';
+
+type ChannelOrderType = ChannelOrder['type'];
+
+const DEFAULT_STATUS_BY_TYPE: Record<ChannelOrderType, string> = {
+  mail_in: 'inbound_scanned',
+  on_site: 'dispatched',
+  trade_in_refurb: '80pt_checked',
+  b2b_batch: 'batch_received',
+  loaner: 'checked_out',
+  outsource: 'dispatched_to_vendor',
+};
+
+const CHANNEL_TYPE_LABELS: Record<ChannelOrderType, { en: string; id: string }> = {
+  mail_in: { en: 'Mail-In Repair', id: 'Servis Kirim (Mail-In)' },
+  on_site: { en: 'On-Site Dispatch', id: 'Kunjungan Teknisi (On-Site)' },
+  trade_in_refurb: { en: 'Trade-In & Refurb', id: 'Tukar Tambah & Refurb' },
+  b2b_batch: { en: 'B2B Fleet & Insurance', id: 'Armada B2B & Asuransi' },
+  loaner: { en: 'Loaner Unit', id: 'Unit Pinjaman (Loaner)' },
+  outsource: { en: 'L3/L4 Outsource', id: 'Outsource L3/L4' },
+};
 
 const TIMELINE_STAGES: TicketStage[] = [
   'intake',
@@ -154,6 +179,7 @@ function buildDefaultMessage(
 export const ChannelsModule: React.FC = () => {
   const {
     lang,
+    branchId,
     policy,
     tickets,
     selectedTicketId,
@@ -164,10 +190,33 @@ export const ChannelsModule: React.FC = () => {
     declineQuotation,
     processPosCheckout,
     sendChannelNotification,
+    createChannelOrder,
+    updateChannelOrder,
+    archiveChannelOrder,
     updateChannelOrderStatus,
   } = useShopStore();
 
   const [activeTab, setActiveTab] = useState<ChannelTab>('portal');
+  const [showArchived, setShowArchived] = useState(false);
+
+  // Channel Order CRUD modal states
+  const [createOrderOpen, setCreateOrderOpen] = useState(false);
+  const [createType, setCreateType] = useState<ChannelOrderType>('mail_in');
+  const [createRef, setCreateRef] = useState('');
+  const [createTitle, setCreateTitle] = useState('');
+  const [createStatus, setCreateStatus] = useState('inbound_scanned');
+  const [createLinkedTicket, setCreateLinkedTicket] = useState('');
+  const [createMetaField1, setCreateMetaField1] = useState('');
+  const [createMetaField2, setCreateMetaField2] = useState('');
+  const [createErr, setCreateErr] = useState('');
+
+  const [editingOrder, setEditingOrder] = useState<ChannelOrder | null>(null);
+  const [editRef, setEditRef] = useState('');
+  const [editTitle, setEditTitle] = useState('');
+  const [editStatus, setEditStatus] = useState('');
+  const [editErr, setEditErr] = useState('');
+
+  const [archivingOrder, setArchivingOrder] = useState<ChannelOrder | null>(null);
 
   // Default Customer Portal preview cleanly to TKT-2026-003 if store is still on initial TKT-2026-001
   const [portalTicketId, setPortalTicketId] = useState<string>(() =>
@@ -285,6 +334,122 @@ export const ChannelsModule: React.FC = () => {
     sendChannelNotification(portalTicket.id, outboxChannel, outboxMessage.trim());
   };
 
+  const openCreateOrderModal = (presetType?: ChannelOrderType) => {
+    const defaultType: ChannelOrderType =
+      presetType ??
+      (activeTab === 'portal'
+        ? 'mail_in'
+        : activeTab === 'loaner_outsource'
+          ? 'loaner'
+          : activeTab);
+    setCreateType(defaultType);
+    setCreateRef('');
+    setCreateTitle('');
+    setCreateStatus(DEFAULT_STATUS_BY_TYPE[defaultType]);
+    setCreateLinkedTicket('');
+    setCreateMetaField1('');
+    setCreateMetaField2('');
+    setCreateErr('');
+    setCreateOrderOpen(true);
+  };
+
+  const handleCreateOrderSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!createRef.trim() || !createTitle.trim()) {
+      setCreateErr('Reference code and order title are required.');
+      return;
+    }
+    const ref = createRef.trim();
+    const meta: Record<string, string | number | boolean> =
+      createType === 'mail_in'
+        ? { courier: createMetaField1.trim() || 'JNE YES', resi: createMetaField2.trim() || ref, unboxingVideoOk: true }
+        : createType === 'on_site'
+          ? { tech: createMetaField1.trim() || 'Andi (L2)', otp: createMetaField2.trim() || '4821', vanStockVerified: true }
+          : createType === 'trade_in_refurb'
+            ? {
+                checksPassed: 80,
+                grade: createMetaField1.trim() || 'A',
+                nist80088Cert: createMetaField2.trim() || `CERT-NIST-${Date.now().toString().slice(-4)}`,
+                buybackIdr: 3500000,
+              }
+            : createType === 'b2b_batch'
+              ? {
+                  org: createMetaField1.trim() || 'PT Partner Fleet',
+                  units: Number(createMetaField2) || 5,
+                  invoiceTerms: 'NET-30',
+                  totalIdr: 4500000,
+                }
+              : createType === 'loaner'
+                ? { imei: createMetaField1.trim() || '351112223339999', returned: false, depositIdr: 0 }
+                : {
+                    vendor: createMetaField1.trim() || 'Bandung MicroLab L4',
+                    slaHours: Number(createMetaField2) || 48,
+                    costIdr: 1200000,
+                  };
+
+    createChannelOrder({
+      type: createType,
+      referenceCode: ref,
+      title: createTitle.trim(),
+      status: createStatus.trim() || DEFAULT_STATUS_BY_TYPE[createType],
+      branchId,
+      linkedTicketId: createLinkedTicket.trim() || undefined,
+      meta,
+    });
+    setCreateOrderOpen(false);
+    setActiveTab(
+      createType === 'loaner' || createType === 'outsource' ? 'loaner_outsource' : createType
+    );
+  };
+
+  const openEditOrderModal = (order: ChannelOrder) => {
+    setEditingOrder(order);
+    setEditRef(order.referenceCode);
+    setEditTitle(order.title);
+    setEditStatus(order.status);
+    setEditErr('');
+  };
+
+  const handleEditOrderSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingOrder) return;
+    if (!editRef.trim() || !editTitle.trim()) {
+      setEditErr('Reference code and title are required.');
+      return;
+    }
+    updateChannelOrder(editingOrder.id, {
+      referenceCode: editRef.trim(),
+      title: editTitle.trim(),
+      status: editStatus.trim() || editingOrder.status,
+    });
+    setEditingOrder(null);
+  };
+
+  const renderOrderCrudActions = (order: ChannelOrder) => (
+    <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+      <button
+        type="button"
+        onClick={() => openEditOrderModal(order)}
+        aria-label={`Edit ${order.referenceCode}`}
+        className="inline-flex min-h-[40px] items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+      >
+        <Edit3 className="h-3.5 w-3.5" />
+        {lang === 'en' ? 'Edit' : 'Ubah'}
+      </button>
+      {!order.archivedAt && (
+        <button
+          type="button"
+          onClick={() => setArchivingOrder(order)}
+          aria-label={`Archive ${order.referenceCode}`}
+          className="inline-flex min-h-[40px] items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
+        >
+          <Archive className="h-3.5 w-3.5" />
+          {lang === 'en' ? 'Archive' : 'Arsipkan'}
+        </button>
+      )}
+    </div>
+  );
+
   const tabs: { id: ChannelTab; labelEn: string; labelId: string; icon: React.ReactNode }[] = [
     {
       id: 'portal',
@@ -324,12 +489,17 @@ export const ChannelsModule: React.FC = () => {
     },
   ];
 
-  const mailInOrders = channelOrders.filter((o) => o.type === 'mail_in');
-  const onSiteOrders = channelOrders.filter((o) => o.type === 'on_site');
-  const refurbOrders = channelOrders.filter((o) => o.type === 'trade_in_refurb');
-  const b2bOrders = channelOrders.filter((o) => o.type === 'b2b_batch');
-  const loanerOrders = channelOrders.filter((o) => o.type === 'loaner');
-  const outsourceOrders = channelOrders.filter((o) => o.type === 'outsource');
+  const archivedCount = channelOrders.filter((o) => Boolean(o.archivedAt)).length;
+  const visibleChannelOrders = showArchived
+    ? channelOrders
+    : channelOrders.filter((o) => !o.archivedAt);
+
+  const mailInOrders = visibleChannelOrders.filter((o) => o.type === 'mail_in');
+  const onSiteOrders = visibleChannelOrders.filter((o) => o.type === 'on_site');
+  const refurbOrders = visibleChannelOrders.filter((o) => o.type === 'trade_in_refurb');
+  const b2bOrders = visibleChannelOrders.filter((o) => o.type === 'b2b_batch');
+  const loanerOrders = visibleChannelOrders.filter((o) => o.type === 'loaner');
+  const outsourceOrders = visibleChannelOrders.filter((o) => o.type === 'outsource');
 
   return (
     <div className="space-y-4">
@@ -347,14 +517,41 @@ export const ChannelsModule: React.FC = () => {
             : 'Pelacakan & persetujuan seluler langsung, notifikasi omnikanal, Mail-In, On-Site, Trade-In sertifikat NIST, Armada B2B, Pinjaman & Outsource.'
         }
         actions={
-          <Badge variant="blue">
-            {lang === 'en' ? 'Comms Policy:' : 'Kebijakan Kanal:'} {policy.commsChannel}
-          </Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="blue">
+              {lang === 'en' ? 'Comms Policy:' : 'Kebijakan Kanal:'} {policy.commsChannel}
+            </Badge>
+            <button
+              type="button"
+              onClick={() => setShowArchived((v) => !v)}
+              className={`min-h-[40px] rounded-md border px-3 py-1.5 text-xs font-medium ${
+                showArchived
+                  ? 'border-slate-900 bg-slate-900 text-white'
+                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              {showArchived
+                ? lang === 'en'
+                  ? `Hide Archived (${archivedCount})`
+                  : `Sembunyikan Arsip (${archivedCount})`
+                : lang === 'en'
+                  ? `Show Archived (${archivedCount})`
+                  : `Tampilkan Arsip (${archivedCount})`}
+            </button>
+            <button
+              type="button"
+              onClick={() => openCreateOrderModal()}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {lang === 'en' ? 'New Channel Order' : 'Order Kanal Baru'}
+            </button>
+          </div>
         }
       />
 
-      {/* Sub-navigation tabs */}
-      <div className="flex flex-wrap gap-1.5 rounded-lg border border-slate-200 bg-white p-1.5 shadow-xs">
+      {/* Sub-navigation tabs (horizontally scrollable pill bar on mobile) */}
+      <div className="flex gap-1.5 overflow-x-auto rounded-lg border border-slate-200 bg-white p-1.5 shadow-xs">
         {tabs.map((tab) => {
           const active = activeTab === tab.id;
           return (
@@ -362,7 +559,7 @@ export const ChannelsModule: React.FC = () => {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
                 active
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -380,9 +577,9 @@ export const ChannelsModule: React.FC = () => {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Left: Mobile-Frame Customer Portal */}
           <div className="lg:col-span-5">
-            <Card className="overflow-hidden border-2 border-slate-800 bg-slate-900 p-3">
+            <Card className="mx-auto w-full max-w-sm overflow-hidden border-2 border-slate-800 bg-slate-900 p-3">
               {/* Mobile Top Notch / Selector */}
-              <div className="mb-2.5 flex items-center justify-between px-1 text-xs text-slate-300">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-300">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-white">
                   <Smartphone className="h-3.5 w-3.5 text-blue-400" />
                   {lang === 'en' ? 'Customer Portal Preview' : 'Pratinjau Portal Pelanggan'}
@@ -391,7 +588,7 @@ export const ChannelsModule: React.FC = () => {
                   aria-label={lang === 'en' ? 'Portal Ticket' : 'Tiket Portal'}
                   value={portalTicket.id}
                   onChange={(e) => handlePortalTicketChange(e.target.value)}
-                  className="rounded border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs text-white"
+                  className="min-h-[36px] max-w-full rounded border border-slate-700 bg-slate-800 px-2 py-1 text-xs text-white"
                 >
                   {tickets.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -404,7 +601,7 @@ export const ChannelsModule: React.FC = () => {
               {/* Mobile Screen Surface */}
               <div className="space-y-3 rounded-xl bg-slate-50 p-3.5 text-slate-900">
                 {/* Brand + Tokenized QR Header */}
-                <div className="flex items-start justify-between border-b border-slate-200 pb-3">
+                <div className="flex items-start justify-between gap-2 border-b border-slate-200 pb-3">
                   <div>
                     <div className="text-xs font-bold uppercase tracking-wider text-blue-700">
                       Budi Repair Shop
@@ -431,7 +628,7 @@ export const ChannelsModule: React.FC = () => {
                   const hold = getHoldReason(portalTicket, lang);
                   return (
                     <div className="rounded-lg border border-slate-200 bg-white p-2.5">
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-slate-700">
                           {lang === 'en' ? 'Current Status' : 'Status Saat Ini'}
                         </span>
@@ -567,15 +764,15 @@ export const ChannelsModule: React.FC = () => {
                               type="text"
                               value={signatureInput}
                               onChange={(e) => setSignatureInput(e.target.value)}
-                              className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1 text-xs"
+                              className="mt-1 min-h-[40px] w-full rounded border border-slate-300 px-2.5 py-1 text-xs"
                             />
                           </div>
-                          <div className="flex gap-2">
+                          <div className="flex flex-wrap gap-2">
                             <button
                               type="button"
                               onClick={handleApprovePortalQuote}
                               disabled={!selectedOptionId || !signatureInput.trim()}
-                              className="flex-1 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                              className="min-h-[40px] flex-1 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
                             >
                               {lang === 'en' ? 'Approve & E-Sign' : 'Setujui & Tanda Tangan'}
                             </button>
@@ -587,7 +784,7 @@ export const ChannelsModule: React.FC = () => {
                                   portalTicket.quotation?.diagnosticFeeIdr ?? 100000
                                 )
                               }
-                              className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                              className="min-h-[40px] rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
                             >
                               {lang === 'en' ? 'Decline' : 'Tolak'}
                             </button>
@@ -624,7 +821,7 @@ export const ChannelsModule: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleSimulateQrisPayment}
-                      className="mt-2 w-full rounded-md border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                      className="mt-2 min-h-[40px] w-full rounded-md border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
                     >
                       {lang === 'en' ? 'Simulate QRIS Payment' : 'Simulasikan Bayar QRIS'}
                     </button>
@@ -705,7 +902,7 @@ export const ChannelsModule: React.FC = () => {
                       key={ch}
                       type="button"
                       onClick={() => setOutboxChannel(ch)}
-                      className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium ${
+                      className={`inline-flex min-h-[40px] items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium ${
                         outboxChannel === ch
                           ? 'border-blue-600 bg-blue-50 text-blue-700'
                           : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
@@ -733,7 +930,7 @@ export const ChannelsModule: React.FC = () => {
                   />
                 </div>
 
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() =>
@@ -741,13 +938,13 @@ export const ChannelsModule: React.FC = () => {
                         buildDefaultMessage(portalTicket, policy.commsChannel, lang)
                       )
                     }
-                    className="text-xs font-medium text-blue-600 hover:underline"
+                    className="min-h-[40px] text-xs font-medium text-blue-600 hover:underline"
                   >
                     {lang === 'en' ? 'Reset Policy Template' : 'Reset Template Kebijakan'}
                   </button>
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
                   >
                     <Send className="h-3.5 w-3.5" />
                     {lang === 'en' ? 'Send Notification' : 'Kirim Notifikasi'}
@@ -770,7 +967,7 @@ export const ChannelsModule: React.FC = () => {
                     className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Badge
                           variant={
                             item.channel === 'whatsapp'
@@ -808,23 +1005,36 @@ export const ChannelsModule: React.FC = () => {
             <EmptyState
               title={lang === 'en' ? 'No Mail-In Orders' : 'Tidak Ada Order Mail-In'}
               description="No mail-in shipments recorded."
+              action={
+                <button
+                  type="button"
+                  onClick={() => openCreateOrderModal('mail_in')}
+                  className="min-h-[40px] rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white"
+                >
+                  {lang === 'en' ? 'Create Mail-In Order' : 'Buat Order Mail-In'}
+                </button>
+              }
             />
           ) : (
             mailInOrders.map((order) => (
               <Card key={order.id} className="p-4">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="blue">{order.referenceCode}</Badge>
                       <Badge variant="green">{order.status}</Badge>
+                      {order.archivedAt && <Badge variant="red">Archived</Badge>}
                     </div>
                     <h3 className="mt-2 text-sm font-semibold text-slate-900">{order.title}</h3>
                     <p className="mt-0.5 text-xs text-slate-500">
-                      {lang === 'en' ? 'Courier:' : 'Kurir:'} {String(order.meta.courier)} •{' '}
-                      {lang === 'en' ? 'Resi:' : 'No. Resi:'} {String(order.meta.resi)}
+                      {lang === 'en' ? 'Courier:' : 'Kurir:'} {String(order.meta.courier ?? '-')} •{' '}
+                      {lang === 'en' ? 'Resi:' : 'No. Resi:'} {String(order.meta.resi ?? order.referenceCode)}
                     </p>
+                    {order.archiveReason && (
+                      <p className="mt-1 text-xs text-red-600">Archive reason: {order.archiveReason}</p>
+                    )}
                   </div>
-                  <Truck className="h-5 w-5 text-slate-400" />
+                  <Truck className="h-5 w-5 shrink-0 text-slate-400" />
                 </div>
 
                 {/* Mandatory Unboxing Video & Discrepancy Checklist */}
@@ -885,7 +1095,7 @@ export const ChannelsModule: React.FC = () => {
                       key={st}
                       type="button"
                       onClick={() => updateChannelOrderStatus(order.id, st)}
-                      className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
+                      className={`min-h-[40px] rounded-md border px-2.5 py-1.5 text-xs font-medium ${
                         order.status === st
                           ? 'border-slate-900 bg-slate-900 text-white'
                           : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
@@ -895,6 +1105,8 @@ export const ChannelsModule: React.FC = () => {
                     </button>
                   ))}
                 </div>
+
+                {renderOrderCrudActions(order)}
               </Card>
             ))
           )}
@@ -904,233 +1116,290 @@ export const ChannelsModule: React.FC = () => {
       {/* TAB 3: ON-SITE DISPATCH */}
       {activeTab === 'on_site' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {onSiteOrders.map((order) => (
-            <Card key={order.id} className="p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant="blue">{order.referenceCode}</Badge>
-                    <Badge variant="amber">{order.status}</Badge>
+          {onSiteOrders.length === 0 ? (
+            <EmptyState
+              title={lang === 'en' ? 'No On-Site Dispatches' : 'Tidak Ada Kunjungan Teknisi'}
+              description="No on-site dispatch orders recorded."
+              action={
+                <button
+                  type="button"
+                  onClick={() => openCreateOrderModal('on_site')}
+                  className="min-h-[40px] rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white"
+                >
+                  {lang === 'en' ? 'Create On-Site Dispatch' : 'Buat Kunjungan Teknisi'}
+                </button>
+              }
+            />
+          ) : (
+            onSiteOrders.map((order) => (
+              <Card key={order.id} className="p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="blue">{order.referenceCode}</Badge>
+                      <Badge variant="amber">{order.status}</Badge>
+                      {order.archivedAt && <Badge variant="red">Archived</Badge>}
+                    </div>
+                    <h3 className="mt-2 text-sm font-semibold text-slate-900">{order.title}</h3>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {lang === 'en' ? 'Assigned Tech:' : 'Teknisi:'} {String(order.meta.tech ?? '-')} •
+                      Handover OTP: <span className="font-mono font-semibold">{String(order.meta.otp ?? '-')}</span>
+                    </p>
                   </div>
-                  <h3 className="mt-2 text-sm font-semibold text-slate-900">{order.title}</h3>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    {lang === 'en' ? 'Assigned Tech:' : 'Teknisi:'} {String(order.meta.tech)} •
-                    Handover OTP: <span className="font-mono font-semibold">{String(order.meta.otp)}</span>
-                  </p>
+                  <MapPin className="h-5 w-5 shrink-0 text-blue-600" />
                 </div>
-                <MapPin className="h-5 w-5 text-blue-600" />
-              </div>
 
-              <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                <div className="mb-2 text-xs font-semibold text-slate-800">
-                  {lang === 'en'
-                    ? 'Mobile Van Inventory & GPS/OTP Handover'
-                    : 'Inventaris Van & Serah Terima GPS/OTP'}
+                <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <div className="mb-2 text-xs font-semibold text-slate-800">
+                    {lang === 'en'
+                      ? 'Mobile Van Inventory & GPS/OTP Handover'
+                      : 'Inventaris Van & Serah Terima GPS/OTP'}
+                  </div>
+                  <div className="space-y-1.5 text-xs">
+                    {Object.keys(vanStockChecked).map((item) => (
+                      <label key={item} className="flex items-center gap-2 text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={vanStockChecked[item]}
+                          onChange={(e) =>
+                            setVanStockChecked((prev) => ({
+                              ...prev,
+                              [item]: e.target.checked,
+                            }))
+                          }
+                        />
+                        <span>{item}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <div className="mt-2 text-[11px] text-slate-500">
+                    GPS: -6.225014, 106.809645 (SCBD Jakarta) • OTP Gate: {String(order.meta.otp ?? '-')}
+                  </div>
                 </div>
-                <div className="space-y-1.5 text-xs">
-                  {Object.keys(vanStockChecked).map((item) => (
-                    <label key={item} className="flex items-center gap-2 text-slate-700">
-                      <input
-                        type="checkbox"
-                        checked={vanStockChecked[item]}
-                        onChange={(e) =>
-                          setVanStockChecked((prev) => ({
-                            ...prev,
-                            [item]: e.target.checked,
-                          }))
-                        }
-                      />
-                      <span>{item}</span>
-                    </label>
+
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {['dispatched', 'en_route', 'on_site_repair', 'otp_handover_done'].map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => updateChannelOrderStatus(order.id, st)}
+                      className={`min-h-[40px] rounded-md border px-2.5 py-1.5 text-xs font-medium ${
+                        order.status === st
+                          ? 'border-slate-900 bg-slate-900 text-white'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      {st}
+                    </button>
                   ))}
                 </div>
-                <div className="mt-2 text-[11px] text-slate-500">
-                  GPS: -6.225014, 106.809645 (SCBD Jakarta) • OTP Gate: {String(order.meta.otp)}
-                </div>
-              </div>
 
-              <div className="mt-3 flex flex-wrap gap-2">
-                {['dispatched', 'en_route', 'on_site_repair', 'otp_handover_done'].map((st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => updateChannelOrderStatus(order.id, st)}
-                    className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
-                      order.status === st
-                        ? 'border-slate-900 bg-slate-900 text-white'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    {st}
-                  </button>
-                ))}
-              </div>
-            </Card>
-          ))}
+                {renderOrderCrudActions(order)}
+              </Card>
+            ))
+          )}
         </div>
       )}
 
       {/* TAB 4: TRADE-IN & REFURBISHMENT */}
       {activeTab === 'trade_in_refurb' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {refurbOrders.map((order) => (
-            <Card key={order.id} className="p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant="purple">{order.referenceCode}</Badge>
-                    <Badge variant="green">{order.status}</Badge>
+          {refurbOrders.length === 0 ? (
+            <EmptyState
+              title={lang === 'en' ? 'No Trade-In Orders' : 'Tidak Ada Order Trade-In'}
+              description="No trade-in or refurbish units recorded."
+              action={
+                <button
+                  type="button"
+                  onClick={() => openCreateOrderModal('trade_in_refurb')}
+                  className="min-h-[40px] rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white"
+                >
+                  {lang === 'en' ? 'Create Trade-In Order' : 'Buat Order Trade-In'}
+                </button>
+              }
+            />
+          ) : (
+            refurbOrders.map((order) => (
+              <Card key={order.id} className="p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="purple">{order.referenceCode}</Badge>
+                      <Badge variant="green">{order.status}</Badge>
+                      {order.archivedAt && <Badge variant="red">Archived</Badge>}
+                    </div>
+                    <h3 className="mt-2 text-sm font-semibold text-slate-900">{order.title}</h3>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      80-Pt Diagnostic: {String(order.meta.checksPassed ?? 80)}/80 Passed • Grade{' '}
+                      <strong>{String(order.meta.grade ?? 'A')}</strong> •{' '}
+                      {formatIdr(Number(order.meta.buybackIdr ?? 0))}
+                    </p>
                   </div>
-                  <h3 className="mt-2 text-sm font-semibold text-slate-900">{order.title}</h3>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    80-Pt Diagnostic: {String(order.meta.checksPassed)}/80 Passed • Grade{' '}
-                    <strong>{String(order.meta.grade)}</strong> •{' '}
-                    {formatIdr(Number(order.meta.buybackIdr ?? 0))}
+                  <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-600" />
+                </div>
+
+                {/* NIST SP 800-88 Wipe Certificate Preview */}
+                <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-emerald-900">
+                      NIST SP 800-88 Wipe Certificate: {String(order.meta.nist80088Cert ?? 'PENDING')}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowNistCertModal(order)}
+                      className="min-h-[40px] font-semibold text-emerald-700 underline"
+                    >
+                      {lang === 'en' ? 'Preview Certificate' : 'Pratinjau Sertifikat'}
+                    </button>
+                  </div>
+                  <p className="mt-1 text-emerald-800">
+                    {lang === 'en'
+                      ? 'Cryptographic Erase + Verification Pass completed. Zero PII residual.'
+                      : 'Cryptographic Erase + Verifikasi selesai. Nol sisa data PII.'}
                   </p>
                 </div>
-                <ShieldCheck className="h-5 w-5 text-emerald-600" />
-              </div>
 
-              {/* NIST SP 800-88 Wipe Certificate Preview */}
-              <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-emerald-900">
-                    NIST SP 800-88 Wipe Certificate: {String(order.meta.nist80088Cert)}
+                {/* Routing Decision */}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs">
+                  <span className="font-medium text-slate-700">
+                    {lang === 'en' ? 'Disposition Route:' : 'Rute Disposisi:'}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setShowNistCertModal(order)}
-                    className="font-semibold text-emerald-700 underline"
-                  >
-                    {lang === 'en' ? 'Preview Certificate' : 'Pratinjau Sertifikat'}
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setRefurbRoute('retail_sku')}
+                      className={`min-h-[40px] rounded px-2.5 py-1.5 font-medium ${
+                        refurbRoute === 'retail_sku'
+                          ? 'bg-blue-600 text-white'
+                          : 'border border-slate-200 bg-white text-slate-700'
+                      }`}
+                    >
+                      {lang === 'en' ? 'Refurbish Retail SKU' : 'SKU Ritel Refurbish'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRefurbRoute('donor_harvest')}
+                      className={`min-h-[40px] rounded px-2.5 py-1.5 font-medium ${
+                        refurbRoute === 'donor_harvest'
+                          ? 'bg-amber-600 text-white'
+                          : 'border border-slate-200 bg-white text-slate-700'
+                      }`}
+                    >
+                      {lang === 'en' ? 'Donor Part Harvesting' : 'Panen Suku Cadang Donor'}
+                    </button>
+                  </div>
                 </div>
-                <p className="mt-1 text-emerald-800">
-                  {lang === 'en'
-                    ? 'Cryptographic Erase + Verification Pass completed. Zero PII residual.'
-                    : 'Cryptographic Erase + Verifikasi selesai. Nol sisa data PII.'}
-                </p>
-              </div>
 
-              {/* Routing Decision */}
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs">
-                <span className="font-medium text-slate-700">
-                  {lang === 'en' ? 'Disposition Route:' : 'Rute Disposisi:'}
-                </span>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setRefurbRoute('retail_sku')}
-                    className={`rounded px-2.5 py-1 font-medium ${
-                      refurbRoute === 'retail_sku'
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-white text-slate-700 border border-slate-200'
-                    }`}
-                  >
-                    {lang === 'en' ? 'Refurbish Retail SKU' : 'SKU Ritel Refurbish'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRefurbRoute('donor_harvest')}
-                    className={`rounded px-2.5 py-1 font-medium ${
-                      refurbRoute === 'donor_harvest'
-                        ? 'bg-amber-600 text-white'
-                        : 'bg-white text-slate-700 border border-slate-200'
-                    }`}
-                  >
-                    {lang === 'en' ? 'Donor Part Harvesting' : 'Panen Suku Cadang Donor'}
-                  </button>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {[
+                    '80pt_checked',
+                    'wiped_certified',
+                    'refurb_retail_listed',
+                    'donor_harvested',
+                  ].map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => updateChannelOrderStatus(order.id, st)}
+                      className={`min-h-[40px] rounded-md border px-2.5 py-1.5 text-xs font-medium ${
+                        order.status === st
+                          ? 'border-slate-900 bg-slate-900 text-white'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ))}
                 </div>
-              </div>
 
-              <div className="mt-3 flex flex-wrap gap-2">
-                {[
-                  '80pt_checked',
-                  'wiped_certified',
-                  'refurb_retail_listed',
-                  'donor_harvested',
-                ].map((st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => updateChannelOrderStatus(order.id, st)}
-                    className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
-                      order.status === st
-                        ? 'border-slate-900 bg-slate-900 text-white'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    {st}
-                  </button>
-                ))}
-              </div>
-            </Card>
-          ))}
+                {renderOrderCrudActions(order)}
+              </Card>
+            ))
+          )}
         </div>
       )}
 
       {/* TAB 5: B2B FLEET & INSURANCE */}
       {activeTab === 'b2b_batch' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {b2bOrders.map((order) => (
-            <Card key={order.id} className="p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant="blue">{order.referenceCode}</Badge>
-                    <Badge variant="amber">{order.status}</Badge>
-                  </div>
-                  <h3 className="mt-2 text-sm font-semibold text-slate-900">{order.title}</h3>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    {String(order.meta.org)} • {String(order.meta.units)} units •{' '}
-                    {String(order.meta.invoiceTerms)} •{' '}
-                    <strong>{formatIdr(Number(order.meta.totalIdr ?? 0))}</strong>
-                  </p>
-                </div>
-                <Building2 className="h-5 w-5 text-slate-400" />
-              </div>
-
-              <div className="mt-4 flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
-                <div>
-                  <div className="font-semibold text-slate-800">
-                    {lang === 'en'
-                      ? 'NET-30 Consolidated Invoice & Evidence Pack'
-                      : 'Faktur Konsolidasi NET-30 & Paket Bukti'}
-                  </div>
-                  <div className="text-slate-500">
-                    {lang === 'en'
-                      ? 'Includes IMEI manifest, before/after QC logs, and tax invoice.'
-                      : 'Mencakup manifes IMEI, log QC sebelum/sesudah, dan faktur pajak.'}
-                  </div>
-                </div>
+          {b2bOrders.length === 0 ? (
+            <EmptyState
+              title={lang === 'en' ? 'No B2B Fleet Orders' : 'Tidak Ada Order B2B'}
+              description="No B2B fleet batches recorded."
+              action={
                 <button
                   type="button"
-                  onClick={() => setShowB2bPackModal(order)}
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-100"
+                  onClick={() => openCreateOrderModal('b2b_batch')}
+                  className="min-h-[40px] rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white"
                 >
-                  <FileText className="h-3.5 w-3.5" />
-                  PDF Preview
+                  {lang === 'en' ? 'Create B2B Batch' : 'Buat Batch B2B'}
                 </button>
-              </div>
+              }
+            />
+          ) : (
+            b2bOrders.map((order) => (
+              <Card key={order.id} className="p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="blue">{order.referenceCode}</Badge>
+                      <Badge variant="amber">{order.status}</Badge>
+                      {order.archivedAt && <Badge variant="red">Archived</Badge>}
+                    </div>
+                    <h3 className="mt-2 text-sm font-semibold text-slate-900">{order.title}</h3>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {String(order.meta.org ?? '-')} • {String(order.meta.units ?? 1)} units •{' '}
+                      {String(order.meta.invoiceTerms ?? 'NET-30')} •{' '}
+                      <strong>{formatIdr(Number(order.meta.totalIdr ?? 0))}</strong>
+                    </p>
+                  </div>
+                  <Building2 className="h-5 w-5 shrink-0 text-slate-400" />
+                </div>
 
-              <div className="mt-3 flex flex-wrap gap-2">
-                {['batch_received', 'in_progress', 'net30_invoiced', 'settled'].map((st) => (
+                <div className="mt-4 flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <div className="font-semibold text-slate-800">
+                      {lang === 'en'
+                        ? 'NET-30 Consolidated Invoice & Evidence Pack'
+                        : 'Faktur Konsolidasi NET-30 & Paket Bukti'}
+                    </div>
+                    <div className="text-slate-500">
+                      {lang === 'en'
+                        ? 'Includes IMEI manifest, before/after QC logs, and tax invoice.'
+                        : 'Mencakup manifes IMEI, log QC sebelum/sesudah, dan faktur pajak.'}
+                    </div>
+                  </div>
                   <button
-                    key={st}
                     type="button"
-                    onClick={() => updateChannelOrderStatus(order.id, st)}
-                    className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
-                      order.status === st
-                        ? 'border-slate-900 bg-slate-900 text-white'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                    }`}
+                    onClick={() => setShowB2bPackModal(order)}
+                    className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-100"
                   >
-                    {st}
+                    <FileText className="h-3.5 w-3.5" />
+                    PDF Preview
                   </button>
-                ))}
-              </div>
-            </Card>
-          ))}
+                </div>
+
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {['batch_received', 'in_progress', 'net30_invoiced', 'settled'].map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => updateChannelOrderStatus(order.id, st)}
+                      className={`min-h-[40px] rounded-md border px-2.5 py-1.5 text-xs font-medium ${
+                        order.status === st
+                          ? 'border-slate-900 bg-slate-900 text-white'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
+
+                {renderOrderCrudActions(order)}
+              </Card>
+            ))
+          )}
         </div>
       )}
 
@@ -1142,20 +1411,21 @@ export const ChannelsModule: React.FC = () => {
             <Card key={order.id} className="p-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="purple">{order.referenceCode}</Badge>
                     <Badge variant={order.status === 'returned' ? 'green' : 'amber'}>
                       {order.status}
                     </Badge>
+                    {order.archivedAt && <Badge variant="red">Archived</Badge>}
                   </div>
                   <h3 className="mt-2 text-sm font-semibold text-slate-900">{order.title}</h3>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    IMEI: <span className="font-mono">{String(order.meta.imei)}</span> •{' '}
+                    IMEI: <span className="font-mono">{String(order.meta.imei ?? '-')}</span> •{' '}
                     {lang === 'en' ? 'Linked Ticket:' : 'Tiket Terkait:'}{' '}
                     {order.linkedTicketId ?? '-'}
                   </p>
                 </div>
-                <Laptop className="h-5 w-5 text-purple-600" />
+                <Laptop className="h-5 w-5 shrink-0 text-purple-600" />
               </div>
 
               <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
@@ -1180,7 +1450,7 @@ export const ChannelsModule: React.FC = () => {
                     key={st}
                     type="button"
                     onClick={() => updateChannelOrderStatus(order.id, st)}
-                    className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
+                    className={`min-h-[40px] rounded-md border px-2.5 py-1.5 text-xs font-medium ${
                       order.status === st
                         ? 'border-slate-900 bg-slate-900 text-white'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
@@ -1190,6 +1460,8 @@ export const ChannelsModule: React.FC = () => {
                   </button>
                 ))}
               </div>
+
+              {renderOrderCrudActions(order)}
             </Card>
           ))}
 
@@ -1198,20 +1470,21 @@ export const ChannelsModule: React.FC = () => {
             <Card key={order.id} className="p-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="blue">{order.referenceCode}</Badge>
                     <Badge variant={order.status === 'returned_from_vendor' ? 'green' : 'amber'}>
                       {order.status}
                     </Badge>
+                    {order.archivedAt && <Badge variant="red">Archived</Badge>}
                   </div>
                   <h3 className="mt-2 text-sm font-semibold text-slate-900">{order.title}</h3>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    {lang === 'en' ? 'Vendor:' : 'Vendor:'} {String(order.meta.vendor)} • SLA:{' '}
-                    {String(order.meta.slaHours)}h •{' '}
+                    {lang === 'en' ? 'Vendor:' : 'Vendor:'} {String(order.meta.vendor ?? '-')} • SLA:{' '}
+                    {String(order.meta.slaHours ?? 48)}h •{' '}
                     {formatIdr(Number(order.meta.costIdr ?? 0))}
                   </p>
                 </div>
-                <PackageCheck className="h-5 w-5 text-blue-600" />
+                <PackageCheck className="h-5 w-5 shrink-0 text-blue-600" />
               </div>
 
               <div className="mt-3 flex flex-wrap gap-2">
@@ -1220,7 +1493,7 @@ export const ChannelsModule: React.FC = () => {
                     key={st}
                     type="button"
                     onClick={() => updateChannelOrderStatus(order.id, st)}
-                    className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
+                    className={`min-h-[40px] rounded-md border px-2.5 py-1.5 text-xs font-medium ${
                       order.status === st
                         ? 'border-slate-900 bg-slate-900 text-white'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
@@ -1230,10 +1503,207 @@ export const ChannelsModule: React.FC = () => {
                   </button>
                 ))}
               </div>
+
+              {renderOrderCrudActions(order)}
             </Card>
           ))}
         </div>
       )}
+
+      {/* Create Channel Order FormSheet */}
+      <FormSheet
+        open={createOrderOpen}
+        onClose={() => setCreateOrderOpen(false)}
+        title={lang === 'en' ? 'Create Channel Order' : 'Buat Order Kanal Baru'}
+        subtitle={
+          lang === 'en'
+            ? 'Mail-In, On-Site, Trade-In, B2B Fleet, Loaner, or Outsource order'
+            : 'Order Mail-In, On-Site, Trade-In, Armada B2B, Loaner, atau Outsource'
+        }
+        onSubmit={handleCreateOrderSubmit}
+        submitLabel={lang === 'en' ? 'Create Order' : 'Buat Order'}
+      >
+        {createErr && (
+          <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            {createErr}
+          </div>
+        )}
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-700">
+            Channel Type
+          </label>
+          <select
+            aria-label="Channel order type"
+            value={createType}
+            onChange={(e) => {
+              const nextType = e.target.value as ChannelOrderType;
+              setCreateType(nextType);
+              setCreateStatus(DEFAULT_STATUS_BY_TYPE[nextType]);
+            }}
+            className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          >
+            {(Object.keys(CHANNEL_TYPE_LABELS) as ChannelOrderType[]).map((t) => (
+              <option key={t} value={t}>
+                {CHANNEL_TYPE_LABELS[t][lang]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-700">
+              Reference Code
+            </label>
+            <input
+              type="text"
+              value={createRef}
+              onChange={(e) => setCreateRef(e.target.value)}
+              placeholder="e.g. JNE-991002"
+              aria-label="Order reference code"
+              className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-700">
+              Initial Status
+            </label>
+            <input
+              type="text"
+              value={createStatus}
+              onChange={(e) => setCreateStatus(e.target.value)}
+              aria-label="Order initial status"
+              className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-700">
+            Order Title
+          </label>
+          <input
+            type="text"
+            value={createTitle}
+            onChange={(e) => setCreateTitle(e.target.value)}
+            placeholder="e.g. Mail-In: iPhone 15 Pro (Bandung -> JKT Pusat)"
+            aria-label="Order title"
+            className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          />
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-700">
+              {createType === 'mail_in'
+                ? 'Courier'
+                : createType === 'on_site'
+                  ? 'Assigned Tech'
+                  : createType === 'trade_in_refurb'
+                    ? 'Grade'
+                    : createType === 'b2b_batch'
+                      ? 'Organization'
+                      : createType === 'loaner'
+                        ? 'Loaner IMEI'
+                        : 'Vendor Name'}
+            </label>
+            <input
+              type="text"
+              value={createMetaField1}
+              onChange={(e) => setCreateMetaField1(e.target.value)}
+              aria-label="Order detail primary"
+              className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-700">
+              Linked Ticket (Optional)
+            </label>
+            <select
+              aria-label="Linked ticket"
+              value={createLinkedTicket}
+              onChange={(e) => setCreateLinkedTicket(e.target.value)}
+              className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="">None</option>
+              {tickets.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.id} — {t.device.model}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </FormSheet>
+
+      {/* Edit Channel Order FormSheet */}
+      <FormSheet
+        open={Boolean(editingOrder)}
+        onClose={() => setEditingOrder(null)}
+        title={lang === 'en' ? 'Edit Channel Order' : 'Ubah Order Kanal'}
+        subtitle={editingOrder ? `${editingOrder.id} (${editingOrder.type})` : ''}
+        onSubmit={handleEditOrderSubmit}
+        submitLabel={lang === 'en' ? 'Save Changes' : 'Simpan Perubahan'}
+      >
+        {editErr && (
+          <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            {editErr}
+          </div>
+        )}
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-700">
+            Reference Code
+          </label>
+          <input
+            type="text"
+            value={editRef}
+            onChange={(e) => setEditRef(e.target.value)}
+            aria-label="Edit reference code"
+            className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          />
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-700">
+            Order Title
+          </label>
+          <input
+            type="text"
+            value={editTitle}
+            onChange={(e) => setEditTitle(e.target.value)}
+            aria-label="Edit order title"
+            className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          />
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-700">
+            Status
+          </label>
+          <input
+            type="text"
+            value={editStatus}
+            onChange={(e) => setEditStatus(e.target.value)}
+            aria-label="Edit order status"
+            className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          />
+        </div>
+      </FormSheet>
+
+      {/* Archive Channel Order ConfirmActionModal */}
+      <ConfirmActionModal
+        open={Boolean(archivingOrder)}
+        onClose={() => setArchivingOrder(null)}
+        title={lang === 'en' ? 'Archive Channel Order' : 'Arsipkan Order Kanal'}
+        description={
+          archivingOrder
+            ? `Archive ${archivingOrder.referenceCode} (${archivingOrder.title})? Archived orders are hidden by default.`
+            : ''
+        }
+        confirmLabel={lang === 'en' ? 'Archive Order' : 'Arsipkan Order'}
+        requireReason={true}
+        reasonLabel={lang === 'en' ? 'Archive Reason' : 'Alasan Arsip'}
+        onConfirm={(reason) => {
+          if (archivingOrder) {
+            archiveChannelOrder(archivingOrder.id, reason);
+          }
+        }}
+      />
 
       {/* NIST SP 800-88 Certificate Modal */}
       <Modal
@@ -1244,7 +1714,7 @@ export const ChannelsModule: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowNistCertModal(null)}
-            className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
+            className="min-h-[40px] rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
           >
             {lang === 'en' ? 'Close' : 'Tutup'}
           </button>
@@ -1273,7 +1743,7 @@ export const ChannelsModule: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowB2bPackModal(null)}
-            className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
+            className="min-h-[40px] rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
           >
             {lang === 'en' ? 'Close' : 'Tutup'}
           </button>

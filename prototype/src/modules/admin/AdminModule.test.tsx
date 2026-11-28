@@ -1,13 +1,22 @@
 import React from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ShopProvider, useShopStore } from '../../store/shopStore';
 import { AdminModule, moduleDescriptor } from './AdminModule';
 
 const StoreInspector: React.FC = () => {
-  const { policy, invoices, tickets } = useShopStore();
+  const { policy, invoices, tickets, setRole } = useShopStore();
   return (
     <div data-testid="store-inspector">
+      <button type="button" onClick={() => setRole('superadmin')}>
+        Act As Superadmin
+      </button>
+      <button type="button" onClick={() => setRole('owner')}>
+        Act As Owner
+      </button>
+      <button type="button" onClick={() => setRole('front_desk')}>
+        Act As Front Desk
+      </button>
       <span data-testid="policy-shopMode">{policy.shopMode}</span>
       <span data-testid="policy-passcodePolicy">{policy.passcodePolicy}</span>
       <span data-testid="invoice-count">{invoices.length}</span>
@@ -104,5 +113,133 @@ describe('AdminModule', () => {
     expect(screen.getByTestId('invoice-count')).toHaveTextContent(initialInvoiceCount!);
     expect(screen.getByTestId('invoice-total')).toHaveTextContent(initialInvoiceTotal!);
     expect(screen.getByTestId('ticket-count')).toHaveTextContent(initialTicketCount!);
+  });
+
+  it('supports Users & Roles CRUD while preventing owner from creating or elevating superadmin', () => {
+    renderAdmin();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Users & Roles/i }));
+    expect(screen.getByTestId('admin-users-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('user-row-superadmin')).toBeInTheDocument();
+    expect(screen.getByTestId('user-row-owner')).toBeInTheDocument();
+
+    // Owner cannot select superadmin role when creating a user
+    fireEvent.click(screen.getByRole('button', { name: /Insert User/i }));
+    const roleSelect = screen.getByLabelText(/^Role$/i) as HTMLSelectElement;
+    const roleOptions = Array.from(roleSelect.options).map((o) => o.value);
+    expect(roleOptions).not.toContain('superadmin');
+
+    fireEvent.change(screen.getByLabelText(/Username/i), { target: { value: 'tech_dewi' } });
+    fireEvent.change(screen.getByLabelText(/Display Name/i), { target: { value: 'Dewi Test' } });
+    fireEvent.change(screen.getByLabelText(/Email/i), { target: { value: 'dewi@budirepair.id' } });
+    fireEvent.change(roleSelect, { target: { value: 'tech_l2' } });
+    fireEvent.click(screen.getByRole('button', { name: /Create User/i }));
+
+    const createdRow = screen.getByTestId('user-row-tech_dewi');
+    expect(within(createdRow).getByText('Dewi Test')).toBeInTheDocument();
+    expect(within(createdRow).getByText('Active')).toBeInTheDocument();
+
+    // Edit user
+    fireEvent.click(within(createdRow).getByRole('button', { name: /Edit/i }));
+    fireEvent.change(screen.getByLabelText(/Display Name/i), { target: { value: 'Dewi Updated' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
+    expect(within(screen.getByTestId('user-row-tech_dewi')).getByText('Dewi Updated')).toBeInTheDocument();
+
+    // Deactivate user via ConfirmActionModal
+    fireEvent.click(within(screen.getByTestId('user-row-tech_dewi')).getByRole('button', { name: /Deactivate/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Confirm Deactivate/i }));
+    expect(within(screen.getByTestId('user-row-tech_dewi')).getByText('Inactive')).toBeInTheDocument();
+
+    // Superadmin can select superadmin role
+    fireEvent.click(screen.getByRole('button', { name: /Act As Superadmin/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Insert User/i }));
+    const superRoleOptions = Array.from(
+      (screen.getByLabelText(/^Role$/i) as HTMLSelectElement).options
+    ).map((o) => o.value);
+    expect(superRoleOptions).toContain('superadmin');
+  });
+
+  it('filters and decides approval requests via ApprovalDecisionModal in Approvals Console', () => {
+    renderAdmin();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Approvals/i }));
+    expect(screen.getByTestId('admin-approvals-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('approval-card-APR-2026-001')).toBeInTheDocument();
+
+    // Approve APR-2026-001
+    fireEvent.click(
+      within(screen.getByTestId('approval-card-APR-2026-001')).getByRole('button', {
+        name: /Review & Decide/i,
+      })
+    );
+    fireEvent.change(screen.getByPlaceholderText(/Required when rejecting/i), {
+      target: { value: 'PO budget cleared by owner' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Approve$/i }));
+
+    // Reject APR-2026-002
+    fireEvent.click(
+      within(screen.getByTestId('approval-card-APR-2026-002')).getByRole('button', {
+        name: /Review & Decide/i,
+      })
+    );
+    fireEvent.change(screen.getByPlaceholderText(/Required when rejecting/i), {
+      target: { value: 'Recount bin B2 before adjusting' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Reject$/i }));
+
+    const filterGroup = screen.getByRole('group', { name: /Filter Approvals/i });
+    fireEvent.click(within(filterGroup).getByRole('button', { name: /Approved/i }));
+    expect(screen.getByTestId('approval-card-APR-2026-001')).toBeInTheDocument();
+    expect(screen.queryByTestId('approval-card-APR-2026-002')).not.toBeInTheDocument();
+
+    fireEvent.click(within(filterGroup).getByRole('button', { name: /Rejected/i }));
+    expect(screen.getByTestId('approval-card-APR-2026-002')).toBeInTheDocument();
+    expect(screen.queryByTestId('approval-card-APR-2026-001')).not.toBeInTheDocument();
+
+    // Unauthorized role cannot decide pending items
+    fireEvent.click(within(filterGroup).getByRole('button', { name: /Pending/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Act As Front Desk/i }));
+    expect(
+      within(screen.getByTestId('approval-card-APR-2026-003')).queryByRole('button', {
+        name: /Review & Decide/i,
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('gates SQLite WASM DB Inspector to superadmin and runs read-only SQL queries while blocking writes', async () => {
+    renderAdmin();
+
+    fireEvent.click(screen.getByRole('tab', { name: /SQLite DB/i }));
+    expect(screen.getByTestId('sqlite-gated-notice')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/SQL Query/i)).not.toBeInTheDocument();
+
+    // Switch to superadmin
+    fireEvent.click(screen.getByRole('button', { name: /Act As Superadmin/i }));
+    expect(screen.getByTestId('admin-sqlite-panel')).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(screen.getByText(/DB: ready/i)).toBeInTheDocument();
+    });
+
+    // Run default SELECT query
+    const sqlInput = screen.getByLabelText(/SQL Query/i) as HTMLTextAreaElement;
+    expect(sqlInput.value).toBe('SELECT id, stage, branch_id FROM tickets;');
+    fireEvent.click(screen.getByRole('button', { name: /Run Query/i }));
+
+    const resultsBox = screen.getByTestId('sql-results');
+    expect(within(resultsBox).getByText('TKT-2026-001')).toBeInTheDocument();
+
+    // Read-only guard blocks write queries
+    fireEvent.change(sqlInput, { target: { value: 'DELETE FROM tickets;' } });
+    fireEvent.click(screen.getByRole('button', { name: /Run Query/i }));
+    expect(screen.getByTestId('sql-error')).toHaveTextContent(/Read-only guard/i);
+
+    // Export and Reset Demo DB work cleanly
+    fireEvent.click(screen.getByRole('button', { name: /Export \.sqlite/i }));
+    expect(screen.getByText(/Exported \.sqlite snapshot/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Reset Demo DB/i }));
+    expect(screen.getByText(/Demo database reset/i)).toBeInTheDocument();
   });
 });

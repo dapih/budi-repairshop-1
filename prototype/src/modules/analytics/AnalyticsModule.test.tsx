@@ -11,6 +11,24 @@ const Harness: React.FC = () => {
       <button type="button" onClick={() => setRole('front_desk')}>
         Switch Front Desk
       </button>
+      <button type="button" onClick={() => setRole('lead_tech')}>
+        Switch Lead Tech
+      </button>
+      <button type="button" onClick={() => setRole('tech_l3')}>
+        Switch Tech L3
+      </button>
+      <button type="button" onClick={() => setRole('qc_tester')}>
+        Switch QC Tester
+      </button>
+      <button type="button" onClick={() => setRole('warehouse')}>
+        Switch Warehouse
+      </button>
+      <button type="button" onClick={() => setRole('procurement')}>
+        Switch Procurement
+      </button>
+      <button type="button" onClick={() => setRole('superadmin')}>
+        Switch Superadmin
+      </button>
       <button type="button" onClick={() => setRole('owner')}>
         Switch Owner
       </button>
@@ -127,5 +145,42 @@ describe('AnalyticsModule', () => {
     expect(screen.getByTestId('csv-preview').textContent).toContain(
       'FK,KD_JENIS_TRANSAKSI,FG_PENGGANTI,NOMOR_FAKTUR,MASA_PAJAK,TAHUN_PAJAK,TANGGAL_FAKTUR,NPWP,NAMA,JUMLAH_DPP,JUMLAH_PPN,REFERENSI'
     );
+  });
+
+  it('masks financial COGS/margin/breakage for lead_tech, tech_l3, qc_tester, and warehouse while keeping operational KPIs visible, and reveals them for procurement and superadmin', () => {
+    renderAnalytics();
+
+    const nonFinancialRoles = [
+      'Switch Lead Tech',
+      'Switch Tech L3',
+      'Switch QC Tester',
+      'Switch Warehouse',
+    ];
+
+    for (const btnLabel of nonFinancialRoles) {
+      fireEvent.click(screen.getByRole('button', { name: btnLabel }));
+      expect(screen.getByText('Turnaround Time (TAT)')).toBeInTheDocument();
+      expect(screen.getByText('First-Pass Yield (FPY)')).toBeInTheDocument();
+      expect(screen.getByTestId('rework-pareto-card')).toBeInTheDocument();
+      expect(screen.getByTestId('fin-cogs').textContent).toBe('Rp ••••••');
+      expect(screen.getByTestId('fin-breakage').textContent).toBe('Rp ••••••');
+      expect(screen.getByTestId('fin-margin').textContent).toBe('Rp ••••••');
+    }
+
+    // solo_counter overrides masking for lead_tech
+    fireEvent.click(screen.getByRole('button', { name: 'Switch Lead Tech' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Enable Solo Counter' }));
+    expect(screen.getByTestId('fin-cogs').textContent).not.toBe('Rp ••••••');
+    expect(screen.getByTestId('fin-margin').textContent).not.toBe('Rp ••••••');
+
+    // Back to multi_role_branch: procurement and superadmin see full financials
+    fireEvent.click(screen.getByRole('button', { name: 'Enable Multi Role' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Switch Procurement' }));
+    expect(screen.getByTestId('fin-cogs').textContent).not.toBe('Rp ••••••');
+    expect(screen.getByTestId('fin-margin').textContent).not.toBe('Rp ••••••');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Switch Superadmin' }));
+    expect(screen.getByTestId('fin-cogs').textContent).not.toBe('Rp ••••••');
+    expect(screen.getByTestId('fin-margin').textContent).not.toBe('Rp ••••••');
   });
 });

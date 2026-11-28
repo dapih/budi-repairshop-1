@@ -5,8 +5,11 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
+  Edit3,
+  EyeOff,
   FileText,
   KeyRound,
+  Plus,
   Printer,
   QrCode,
   Receipt,
@@ -15,12 +18,17 @@ import {
   ShieldCheck,
   ShoppingBag,
   Sparkles,
+  Trash2,
   XCircle,
 } from 'lucide-react';
+import { ACTOR_SHELLS } from '../../auth/rbac';
 import {
+  ApprovalDecisionModal,
   Badge,
   Card,
+  ConfirmActionModal,
   EmptyState,
+  FormSheet,
   Modal,
   RoleGateBanner,
   SectionHeader,
@@ -29,6 +37,7 @@ import {
 import { STAGE_LABELS } from '../../i18n/translations';
 import { useShopStore } from '../../store/shopStore';
 import type {
+  ApprovalRequest,
   ModuleDescriptor,
   PartGrade,
   PosInvoice,
@@ -139,7 +148,7 @@ function createDefaultTierOptions(ticket: RepairTicket, secondaryFaultFee: numbe
 export const PosModule: React.FC = () => {
   const {
     lang,
-    role,
+    effectiveRole,
     branchId,
     policy,
     tickets,
@@ -147,14 +156,19 @@ export const PosModule: React.FC = () => {
     setSelectedTicketId,
     invoices,
     cashUps,
+    approvalRequests,
     createOrReviseQuotation,
     approveQuotation,
+    rejectQuotation,
+    deleteDraftQuotation,
     declineQuotation,
     processPosCheckout,
     completeHandover,
     createWarrantyReturn,
     recordShiftCashUp,
     sendChannelNotification,
+    requestApproval,
+    decideApproval,
   } = useShopStore();
 
   const [activeTab, setActiveTab] = useState<PosTab>('quoting');
@@ -173,6 +187,14 @@ export const PosModule: React.FC = () => {
   const [singleWarrantyDays, setSingleWarrantyDays] = useState(90);
   const [showEuQuoteModal, setShowEuQuoteModal] = useState(false);
   const [berNotice, setBerNotice] = useState<string | null>(null);
+
+  // Quote CRUD modal states
+  const [quoteSheetOpen, setQuoteSheetOpen] = useState(false);
+  const [draftQuoteOptions, setDraftQuoteOptions] = useState<QuotationOption[]>([]);
+  const [quoteFormError, setQuoteFormError] = useState('');
+  const [rejectQuoteOpen, setRejectQuoteOpen] = useState(false);
+  const [deleteQuoteOpen, setDeleteQuoteOpen] = useState(false);
+  const [quoteActionNotice, setQuoteActionNotice] = useState<string | null>(null);
 
   // POS & Shift Cash-Up states
   const [retailCart, setRetailCart] = useState<{ id: string; label: string; qty: number; priceIdr: number }[]>([]);
@@ -202,12 +224,48 @@ export const PosModule: React.FC = () => {
   const [otpInput, setOtpInput] = useState('');
   const [handoverFeedback, setHandoverFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [warrantyReason, setWarrantyReason] = useState('Intermittent touch response after repair');
+  const [activeWarrantyApproval, setActiveWarrantyApproval] = useState<ApprovalRequest | null>(null);
+  const [warrantyApprovalNotice, setWarrantyApprovalNotice] = useState<string | null>(null);
 
   // Abandoned aging simulation
   const [simulatedAgingBoostDays, setSimulatedAgingBoostDays] = useState(0);
   const [agingNotice, setAgingNotice] = useState<string | null>(null);
 
   const ticket = selectedTicket ?? tickets[0];
+
+  const canSeeCosts =
+    ACTOR_SHELLS[effectiveRole].canSeeCostsAndMargins || policy.shopMode === 'solo_counter';
+
+  const currentOptions: QuotationOption[] = useMemo(() => {
+    if (!ticket) return [];
+    if (ticket.quotation && ticket.quotation.options.length > 0) {
+      return ticket.quotation.options;
+    }
+    return createDefaultTierOptions(ticket, includeSecondaryFault ? secondaryFaultFee : 0);
+  }, [ticket, includeSecondaryFault, secondaryFaultFee]);
+
+  // Aging calculation
+  const agingRows = useMemo(() => {
+    const nowMs = Date.now();
+    return tickets.map((t) => {
+      const baseDays = Math.max(
+        0,
+        Math.floor((nowMs - new Date(t.updatedAt).getTime()) / (1000 * 60 * 60 * 24))
+      );
+      const effectiveDays = baseDays + simulatedAgingBoostDays;
+      let bucket: 'current' | '30d' | '60d' | '90d' = 'current';
+      if (effectiveDays >= 90) bucket = '90d';
+      else if (effectiveDays >= 60) bucket = '60d';
+      else if (effectiveDays >= 30) bucket = '30d';
+      return { ticket: t, effectiveDays, bucket };
+    });
+  }, [tickets, simulatedAgingBoostDays]);
+
+  const warrantyApprovals = useMemo(
+    () => approvalRequests.filter((a) => a.kind === 'warranty_claim'),
+    [approvalRequests]
+  );
+
   if (!ticket) {
     return (
       <EmptyState
@@ -230,21 +288,17 @@ export const PosModule: React.FC = () => {
       : 0;
   const isBer = berRatioPct > 65;
 
-  const currentOptions: QuotationOption[] = useMemo(() => {
-    if (ticket.quotation && ticket.quotation.options.length > 0) {
-      return ticket.quotation.options;
-    }
-    return createDefaultTierOptions(ticket, includeSecondaryFault ? secondaryFaultFee : 0);
-  }, [ticket, includeSecondaryFault, secondaryFaultFee]);
-
   // POS totals
   const retailSubtotal = retailCart.reduce((sum, item) => sum + item.qty * item.priceIdr, 0);
   const canApplyDiscount =
-    policy.shopMode === 'solo_counter' || role === 'owner' || role === 'front_desk';
+    policy.shopMode === 'solo_counter' ||
+    effectiveRole === 'superadmin' ||
+    effectiveRole === 'owner' ||
+    effectiveRole === 'front_desk';
   const maxDiscountAllowed =
-    policy.shopMode === 'solo_counter' || role === 'owner'
+    policy.shopMode === 'solo_counter' || effectiveRole === 'owner' || effectiveRole === 'superadmin'
       ? repairBaseCost + retailSubtotal
-      : role === 'front_desk'
+      : effectiveRole === 'front_desk'
       ? Math.round((repairBaseCost + retailSubtotal) * 0.15)
       : 0;
   const effectiveDiscount = canApplyDiscount
@@ -259,6 +313,77 @@ export const PosModule: React.FC = () => {
     lastInvoice?.ticketId === ticket.id
       ? lastInvoice
       : invoices.find((inv) => inv.id === ticket.posInvoiceId || inv.ticketId === ticket.id) ?? null;
+
+  const openQuoteSheet = () => {
+    const seed = currentOptions.map((o) => ({ ...o }));
+    setDraftQuoteOptions(
+      seed.length > 0 ? seed : createDefaultTierOptions(ticket, includeSecondaryFault ? secondaryFaultFee : 0)
+    );
+    setQuoteFormError('');
+    setQuoteSheetOpen(true);
+  };
+
+  const handleUpdateDraftOption = (
+    idx: number,
+    patch: Partial<QuotationOption>
+  ) => {
+    setDraftQuoteOptions((prev) =>
+      prev.map((opt, i) => {
+        if (i !== idx) return opt;
+        const next = { ...opt, ...patch };
+        if (patch.partsCostIdr !== undefined || patch.laborFeeIdr !== undefined) {
+          next.totalIdr = Math.max(0, next.partsCostIdr) + Math.max(0, next.laborFeeIdr);
+        } else if (patch.totalIdr !== undefined) {
+          const total = Math.max(0, patch.totalIdr);
+          next.partsCostIdr = Math.round(total * 0.7);
+          next.laborFeeIdr = total - next.partsCostIdr;
+        }
+        return next;
+      })
+    );
+  };
+
+  const handleAddDraftTier = () => {
+    const idx = draftQuoteOptions.length + 1;
+    setDraftQuoteOptions((prev) => [
+      ...prev,
+      {
+        id: `OPT-${ticket.id}-T${idx}-${Date.now().toString().slice(-3)}`,
+        labelEn: `Custom Tier ${idx}`,
+        labelId: `Opsi Kustom ${idx}`,
+        partGrade: 'oem_refurbished',
+        partsCostIdr: 500000,
+        laborFeeIdr: 250000,
+        totalIdr: 750000,
+        warrantyDays: 60,
+        etaHours: 4,
+      },
+    ]);
+  };
+
+  const handleRemoveDraftTier = (idx: number) => {
+    setDraftQuoteOptions((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev));
+  };
+
+  const handleSubmitQuoteSheet = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (draftQuoteOptions.length === 0) {
+      setQuoteFormError('At least one quotation option is required.');
+      return;
+    }
+    const invalid = draftQuoteOptions.some((o) => !o.labelEn.trim() || o.totalIdr <= 0);
+    if (invalid) {
+      setQuoteFormError('Every option needs a label and total greater than Rp 0.');
+      return;
+    }
+    createOrReviseQuotation(ticket.id, draftQuoteOptions);
+    setQuoteSheetOpen(false);
+    setQuoteActionNotice(
+      lang === 'en'
+        ? `Saved quotation for ${ticket.id} (${draftQuoteOptions.length} option(s)).`
+        : `Penawaran untuk ${ticket.id} disimpan (${draftQuoteOptions.length} opsi).`
+    );
+  };
 
   const handleAddRetail = (acc: RetailAccessory) => {
     setRetailCart((prev) => {
@@ -404,6 +529,14 @@ export const PosModule: React.FC = () => {
   const handleCreateWarrantyReturn = () => {
     const created = createWarrantyReturn(ticket.id, warrantyReason);
     if (created) {
+      requestApproval({
+        kind: 'warranty_claim',
+        targetId: created.id,
+        title: `Warranty Return Rp 0 Coverage: ${created.id} (prior ${ticket.id})`,
+        approverRoles: ['owner', 'superadmin'],
+        amountIdr: 0,
+        notes: warrantyReason,
+      });
       setHandoverFeedback({
         ok: true,
         message:
@@ -414,22 +547,19 @@ export const PosModule: React.FC = () => {
     }
   };
 
-  // Aging calculation
-  const agingRows = useMemo(() => {
-    const nowMs = Date.now();
-    return tickets.map((t) => {
-      const baseDays = Math.max(
-        0,
-        Math.floor((nowMs - new Date(t.updatedAt).getTime()) / (1000 * 60 * 60 * 24))
-      );
-      const effectiveDays = baseDays + simulatedAgingBoostDays;
-      let bucket: 'current' | '30d' | '60d' | '90d' = 'current';
-      if (effectiveDays >= 90) bucket = '90d';
-      else if (effectiveDays >= 60) bucket = '60d';
-      else if (effectiveDays >= 30) bucket = '30d';
-      return { ticket: t, effectiveDays, bucket };
-    });
-  }, [tickets, simulatedAgingBoostDays]);
+  const handleDecideWarrantyApproval = (decision: 'approved' | 'rejected', reason: string) => {
+    if (!activeWarrantyApproval) return;
+    const res = decideApproval(activeWarrantyApproval.id, decision, reason);
+    if (!res.ok) {
+      setWarrantyApprovalNotice(res.error ?? 'Approval decision failed.');
+      return;
+    }
+    setWarrantyApprovalNotice(
+      lang === 'en'
+        ? `Warranty claim ${activeWarrantyApproval.targetId} ${decision}.`
+        : `Klaim garansi ${activeWarrantyApproval.targetId} ${decision === 'approved' ? 'disetujui' : 'ditolak'}.`
+    );
+  };
 
   return (
     <div className="space-y-4">
@@ -454,7 +584,7 @@ export const PosModule: React.FC = () => {
                   key={id}
                   type="button"
                   onClick={() => setSelectedTicketId(id)}
-                  className={`rounded-md border px-2.5 py-1 text-xs font-medium transition ${
+                  className={`min-h-[40px] rounded-md border px-2.5 py-1.5 text-xs font-medium transition ${
                     ticket.id === id
                       ? 'border-blue-600 bg-blue-600 text-white'
                       : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
@@ -468,8 +598,8 @@ export const PosModule: React.FC = () => {
         }
       />
 
-      {/* Sub-tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
+      {/* Sub-tabs (horizontally scrollable on 375px mobile) */}
+      <div className="flex gap-2 overflow-x-auto border-b border-slate-200 pb-2">
         {(
           [
             {
@@ -505,10 +635,10 @@ export const PosModule: React.FC = () => {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+              className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
                 active
                   ? 'bg-slate-900 text-white'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                  : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -523,9 +653,9 @@ export const PosModule: React.FC = () => {
         <div className="space-y-4">
           {/* BER EconomicDeath Warning Banner */}
           <Card className={`p-4 ${isBer ? 'border-red-300 bg-red-50/70' : 'border-slate-200'}`}>
-            <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
               <div className="space-y-1">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Calculator className={`h-5 w-5 ${isBer ? 'text-red-600' : 'text-slate-600'}`} />
                   <h3 className="text-sm font-semibold text-slate-900">
                     EconomicDeath (BER) Check — {ticket.device.brand} {ticket.device.model}
@@ -555,7 +685,7 @@ export const PosModule: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleOfferTradeIn}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700"
+                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700"
                 >
                   <Sparkles className="h-4 w-4" />
                   {lang === 'en' ? 'Offer Trade-In / Refurbish' : 'Tawarkan Tukar Tambah / Rekondisi'}
@@ -564,9 +694,9 @@ export const PosModule: React.FC = () => {
             </div>
           </Card>
 
-          {/* Policy & Quotation Header */}
+          {/* Policy & Quotation Header + CRUD Actions */}
           <Card className="p-4">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="blue">
                   {policy.pricingPolicy === 'multi_tier_quote'
@@ -594,10 +724,16 @@ export const PosModule: React.FC = () => {
                     {lang === 'en' ? 'Estimate Only (Non-Binding)' : 'Hanya Estimasi'}
                   </Badge>
                 )}
+                {!canSeeCosts && (
+                  <Badge variant="neutral">
+                    <EyeOff className="h-3 w-3" />
+                    {lang === 'en' ? 'Cost/Margin Hidden' : 'Biaya/Margin Disembunyikan'}
+                  </Badge>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700">
+                <label className="inline-flex min-h-[40px] items-center gap-1.5 text-xs font-medium text-slate-700">
                   <input
                     type="checkbox"
                     checked={includeSecondaryFault}
@@ -611,13 +747,58 @@ export const PosModule: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowEuQuoteModal(true)}
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  className="inline-flex min-h-[40px] items-center gap-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                 >
                   <FileText className="h-3.5 w-3.5" />
                   {lang === 'en' ? 'EU Quote Form Preview' : 'Pratinjau Form Penawaran EU'}
                 </button>
+                <button
+                  type="button"
+                  onClick={openQuoteSheet}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                >
+                  <Edit3 className="h-3.5 w-3.5" />
+                  {ticket.quotation
+                    ? lang === 'en'
+                      ? 'Create / Revise Quote'
+                      : 'Buat / Revisi Penawaran'
+                    : lang === 'en'
+                    ? 'Create Quote'
+                    : 'Buat Penawaran'}
+                </button>
+                {ticket.quotation &&
+                  ticket.quotation.status !== 'approved' &&
+                  ticket.quotation.status !== 'declined' && (
+                    <button
+                      type="button"
+                      onClick={() => setRejectQuoteOpen(true)}
+                      className="inline-flex min-h-[40px] items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                    >
+                      <XCircle className="h-3.5 w-3.5" />
+                      {lang === 'en' ? 'Reject Quote' : 'Tolak Penawaran'}
+                    </button>
+                  )}
+                {ticket.quotation && ticket.quotation.status !== 'approved' && (
+                  <button
+                    type="button"
+                    onClick={() => setDeleteQuoteOpen(true)}
+                    className="inline-flex min-h-[40px] items-center gap-1 rounded-md border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {lang === 'en' ? 'Delete Quote' : 'Hapus Penawaran'}
+                  </button>
+                )}
               </div>
             </div>
+
+            {quoteActionNotice && (
+              <div
+                role="status"
+                className="mb-4 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-800"
+              >
+                {quoteActionNotice}
+              </div>
+            )}
 
             {/* Pre-Approved Cost Ceiling */}
             <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
@@ -628,7 +809,7 @@ export const PosModule: React.FC = () => {
                 type="number"
                 value={preApprovedCeiling}
                 onChange={(e) => setPreApprovedCeiling(Number(e.target.value) || 0)}
-                className="w-36 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-mono"
+                className="min-h-[40px] w-36 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono"
                 aria-label="Pre-approved cost ceiling"
               />
               <span className="text-xs text-slate-600">{formatIdr(preApprovedCeiling)}</span>
@@ -645,13 +826,10 @@ export const PosModule: React.FC = () => {
 
             {/* Multi-Tier vs Single Itemized */}
             {policy.pricingPolicy === 'multi_tier_quote' ? (
-              <div className="grid gap-3 md:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
                 {currentOptions.map((opt) => {
                   const isSelected = ticket.quotation?.selectedOptionId === opt.id;
-                  const effectiveTotal =
-                    ticket.quotation && ticket.quotation.options.length > 0
-                      ? opt.totalIdr
-                      : opt.totalIdr;
+                  const effectiveTotal = opt.totalIdr;
                   return (
                     <div
                       key={opt.id}
@@ -662,7 +840,7 @@ export const PosModule: React.FC = () => {
                       }`}
                     >
                       <div>
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <h4 className="text-sm font-semibold text-slate-900">
                             {lang === 'en' ? opt.labelEn : opt.labelId}
                           </h4>
@@ -674,14 +852,24 @@ export const PosModule: React.FC = () => {
                           {formatIdr(effectiveTotal)}
                         </div>
                         <div className="mt-2 space-y-1 text-xs text-slate-600">
-                          <div className="flex justify-between">
-                            <span>{lang === 'en' ? 'Parts' : 'Suku Cadang'}:</span>
-                            <span>{formatIdr(opt.partsCostIdr)}</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span>{lang === 'en' ? 'Labor' : 'Jasa'}:</span>
-                            <span>{formatIdr(opt.laborFeeIdr)}</span>
-                          </div>
+                          {canSeeCosts ? (
+                            <>
+                              <div className="flex justify-between">
+                                <span>{lang === 'en' ? 'Parts Cost' : 'Biaya Suku Cadang'}:</span>
+                                <span>{formatIdr(opt.partsCostIdr)}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span>{lang === 'en' ? 'Labor / Margin' : 'Jasa / Margin'}:</span>
+                                <span>{formatIdr(opt.laborFeeIdr)}</span>
+                              </div>
+                            </>
+                          ) : (
+                            <div className="text-[11px] italic text-slate-400">
+                              {lang === 'en'
+                                ? 'Internal cost & margin breakdown restricted'
+                                : 'Rincian biaya & margin dibatasi'}
+                            </div>
+                          )}
                           <div className="flex justify-between">
                             <span>{lang === 'en' ? 'Warranty' : 'Garansi'}:</span>
                             <span>{opt.warrantyDays} {lang === 'en' ? 'days' : 'hari'}</span>
@@ -701,7 +889,7 @@ export const PosModule: React.FC = () => {
                           }
                           approveQuotation(ticket.id, opt.id, policy.commsChannel);
                         }}
-                        className={`mt-4 w-full rounded-md px-3 py-2 text-xs font-semibold transition ${
+                        className={`mt-4 min-h-[40px] w-full rounded-md px-3 py-2 text-xs font-semibold transition ${
                           isSelected
                             ? 'bg-emerald-600 text-white'
                             : 'bg-blue-600 text-white hover:bg-blue-700'
@@ -720,33 +908,54 @@ export const PosModule: React.FC = () => {
                 })}
               </div>
             ) : (
-              <div className="rounded-lg border border-slate-200 p-4 space-y-3">
+              <div className="space-y-3 rounded-lg border border-slate-200 p-4">
                 <h4 className="text-sm font-semibold text-slate-900">
                   {lang === 'en' ? 'Single Itemized Quotation Builder' : 'Pembuat Penawaran Rincian Tunggal'}
                 </h4>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600">
-                      {lang === 'en' ? 'Parts Cost (IDR)' : 'Biaya Suku Cadang (IDR)'}
-                    </label>
-                    <input
-                      type="number"
-                      value={singlePartsIdr}
-                      onChange={(e) => setSinglePartsIdr(Number(e.target.value) || 0)}
-                      className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600">
-                      {lang === 'en' ? 'Labor Fee (IDR)' : 'Biaya Jasa (IDR)'}
-                    </label>
-                    <input
-                      type="number"
-                      value={singleLaborIdr}
-                      onChange={(e) => setSingleLaborIdr(Number(e.target.value) || 0)}
-                      className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
-                    />
-                  </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  {canSeeCosts ? (
+                    <>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600">
+                          {lang === 'en' ? 'Parts Cost (IDR)' : 'Biaya Suku Cadang (IDR)'}
+                        </label>
+                        <input
+                          type="number"
+                          value={singlePartsIdr}
+                          onChange={(e) => setSinglePartsIdr(Number(e.target.value) || 0)}
+                          className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600">
+                          {lang === 'en' ? 'Labor Fee (IDR)' : 'Biaya Jasa (IDR)'}
+                        </label>
+                        <input
+                          type="number"
+                          value={singleLaborIdr}
+                          onChange={(e) => setSingleLaborIdr(Number(e.target.value) || 0)}
+                          className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-medium text-slate-600">
+                        {lang === 'en' ? 'Total Quote Price (IDR)' : 'Total Harga Penawaran (IDR)'}
+                      </label>
+                      <input
+                        type="number"
+                        value={singlePartsIdr + singleLaborIdr}
+                        onChange={(e) => {
+                          const total = Number(e.target.value) || 0;
+                          const parts = Math.round(total * 0.7);
+                          setSinglePartsIdr(parts);
+                          setSingleLaborIdr(total - parts);
+                        }}
+                        className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+                      />
+                    </div>
+                  )}
                   <div>
                     <label className="block text-xs font-medium text-slate-600">
                       {lang === 'en' ? 'Warranty (Days)' : 'Garansi (Hari)'}
@@ -755,7 +964,7 @@ export const PosModule: React.FC = () => {
                       type="number"
                       value={singleWarrantyDays}
                       onChange={(e) => setSingleWarrantyDays(Number(e.target.value) || 0)}
-                      className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+                      className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
                     />
                   </div>
                 </div>
@@ -768,11 +977,11 @@ export const PosModule: React.FC = () => {
                         (includeSecondaryFault ? secondaryFaultFee : 0)
                     )}
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={handleSendSingleQuote}
-                      className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                      className="min-h-[40px] rounded-md bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
                     >
                       {lang === 'en' ? 'Send Itemized Quote' : 'Kirim Penawaran Rincian'}
                     </button>
@@ -786,7 +995,7 @@ export const PosModule: React.FC = () => {
                             policy.commsChannel
                           )
                         }
-                        className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                        className="min-h-[40px] rounded-md bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
                       >
                         {lang === 'en' ? 'Approve Quote' : 'Setujui Penawaran'}
                       </button>
@@ -798,9 +1007,9 @@ export const PosModule: React.FC = () => {
           </Card>
 
           {/* Mid-Repair Photo Re-Consent & Declined Path */}
-          <div className="grid gap-4 md:grid-cols-2">
-            <Card className="p-4 space-y-3">
-              <div className="flex items-center justify-between">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Card className="space-y-3 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-sm font-semibold text-slate-900">
                   {lang === 'en' ? 'Mid-Repair Photo Re-Consent' : 'Persetujuan Ulang Foto Tengah Perbaikan'}
                 </h4>
@@ -815,21 +1024,21 @@ export const PosModule: React.FC = () => {
                 type="text"
                 value={reconsentNote}
                 onChange={(e) => setReconsentNote(e.target.value)}
-                className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+                className="min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
                 aria-label="Mid-repair finding note"
               />
-              <div className="flex items-center gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <input
                   type="number"
                   value={reconsentExtraIdr}
                   onChange={(e) => setReconsentExtraIdr(Number(e.target.value) || 0)}
-                  className="w-32 rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+                  className="min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs sm:w-32"
                   aria-label="Additional cost IDR"
                 />
                 <button
                   type="button"
                   onClick={handleMidRepairReconsent}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-purple-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-purple-700"
+                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md bg-purple-600 px-3 py-2 text-xs font-semibold text-white hover:bg-purple-700"
                 >
                   <Send className="h-3.5 w-3.5" />
                   {lang === 'en' ? 'Send Re-Consent (v+1)' : 'Kirim Persetujuan Ulang'}
@@ -837,8 +1046,8 @@ export const PosModule: React.FC = () => {
               </div>
             </Card>
 
-            <Card className="p-4 space-y-3">
-              <div className="flex items-center justify-between">
+            <Card className="space-y-3 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-sm font-semibold text-slate-900">
                   {lang === 'en' ? 'Declined / Unrepairable Path' : 'Jalur Ditolak / Tidak Dapat Diperbaiki'}
                 </h4>
@@ -849,18 +1058,18 @@ export const PosModule: React.FC = () => {
                   ? 'Logs customer decline, charges diagnostic fee, releases reserved parts, and moves ticket to Ready for Pickup.'
                   : 'Mencatat penolakan pelanggan, mengenakan biaya diagnosis, melepas suku cadang, dan memindahkan tiket ke Siap Diambil.'}
               </p>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <input
                   type="number"
                   value={diagFeeInput}
                   onChange={(e) => setDiagFeeInput(Number(e.target.value) || 0)}
-                  className="w-32 rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+                  className="min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs sm:w-32"
                   aria-label="Diagnostic fee IDR"
                 />
                 <button
                   type="button"
                   onClick={() => declineQuotation(ticket.id, diagFeeInput)}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
+                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700"
                 >
                   <XCircle className="h-3.5 w-3.5" />
                   {lang === 'en' ? 'Decline & Charge Diag Fee' : 'Tolak & Kenakan Biaya Cek'}
@@ -873,9 +1082,9 @@ export const PosModule: React.FC = () => {
 
       {/* TAB 2: UNIFIED POS & SHIFT CASH-UP */}
       {activeTab === 'pos' && (
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <div className="space-y-4 lg:col-span-2">
-            <Card className="p-4 space-y-4">
+            <Card className="space-y-4 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold text-slate-900">
                   {lang === 'en'
@@ -887,7 +1096,7 @@ export const PosModule: React.FC = () => {
 
               {/* Ticket Repair Line */}
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <div>
                     <div className="font-medium text-slate-900">
                       {ticket.issues[0]?.titleEn ?? 'Repair Service'}
@@ -916,7 +1125,7 @@ export const PosModule: React.FC = () => {
                       key={acc.id}
                       type="button"
                       onClick={() => handleAddRetail(acc)}
-                      className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      className="min-h-[40px] rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                     >
                       + {lang === 'en' ? acc.labelEn : acc.labelId} ({formatIdr(acc.priceIdr)})
                     </button>
@@ -937,20 +1146,20 @@ export const PosModule: React.FC = () => {
               </div>
 
               {/* Permissioned Discount & Deposit Credit */}
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="rounded-md border border-slate-200 p-3">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-semibold text-slate-700">
                       {lang === 'en' ? 'Discount (IDR)' : 'Diskon (IDR)'}
                     </label>
-                    {!canApplyDiscount && <Badge variant="amber">Blocked for {role}</Badge>}
+                    {!canApplyDiscount && <Badge variant="amber">Blocked for {effectiveRole}</Badge>}
                   </div>
                   <input
                     type="number"
                     disabled={!canApplyDiscount}
                     value={canApplyDiscount ? discountIdr : 0}
                     onChange={(e) => setDiscountIdr(Number(e.target.value) || 0)}
-                    className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs disabled:bg-slate-100"
+                    className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs disabled:bg-slate-100"
                     aria-label="Discount IDR"
                   />
                 </div>
@@ -962,7 +1171,7 @@ export const PosModule: React.FC = () => {
                     type="number"
                     value={depositCreditIdr}
                     onChange={(e) => setDepositCreditIdr(Number(e.target.value) || 0)}
-                    className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+                    className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
                     aria-label="Deposit credit IDR"
                   />
                 </div>
@@ -986,11 +1195,11 @@ export const PosModule: React.FC = () => {
 
               {/* Split Payment Inputs */}
               <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                   <span className="text-xs font-semibold text-slate-700">
                     {lang === 'en' ? 'Split Payment Methods' : 'Metode Pembayaran Terpisah'}
                   </span>
-                  <div className="flex gap-1.5">
+                  <div className="flex flex-wrap gap-1.5">
                     <button
                       type="button"
                       onClick={() => {
@@ -1000,7 +1209,7 @@ export const PosModule: React.FC = () => {
                         setTransferAmount(0);
                         setMidtransAmount(0);
                       }}
-                      className="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-50"
+                      className="min-h-[40px] rounded border border-slate-300 px-2.5 py-1.5 text-xs font-medium hover:bg-slate-50"
                     >
                       50% Cash + 50% QRIS
                     </button>
@@ -1012,14 +1221,14 @@ export const PosModule: React.FC = () => {
                         setTransferAmount(0);
                         setMidtransAmount(0);
                       }}
-                      className="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-50"
+                      className="min-h-[40px] rounded border border-slate-300 px-2.5 py-1.5 text-xs font-medium hover:bg-slate-50"
                     >
                       Full Cash
                     </button>
                   </div>
                 </div>
 
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                   <div>
                     <label className="block text-xs text-slate-600">
                       {PAYMENT_METHOD_LABELS.cash[lang]} (IDR)
@@ -1028,7 +1237,7 @@ export const PosModule: React.FC = () => {
                       type="number"
                       value={cashAmount}
                       onChange={(e) => setCashAmount(Number(e.target.value) || 0)}
-                      className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+                      className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
                       aria-label="Cash payment IDR"
                     />
                   </div>
@@ -1040,7 +1249,7 @@ export const PosModule: React.FC = () => {
                       type="number"
                       value={qrisAmount}
                       onChange={(e) => setQrisAmount(Number(e.target.value) || 0)}
-                      className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+                      className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
                       aria-label="QRIS payment IDR"
                     />
                   </div>
@@ -1052,7 +1261,7 @@ export const PosModule: React.FC = () => {
                       type="number"
                       value={transferAmount}
                       onChange={(e) => setTransferAmount(Number(e.target.value) || 0)}
-                      className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+                      className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
                       aria-label="Bank transfer payment IDR"
                     />
                   </div>
@@ -1064,7 +1273,7 @@ export const PosModule: React.FC = () => {
                       type="number"
                       value={midtransAmount}
                       onChange={(e) => setMidtransAmount(Number(e.target.value) || 0)}
-                      className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+                      className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
                       aria-label="Midtrans Xendit payment IDR"
                     />
                   </div>
@@ -1076,22 +1285,22 @@ export const PosModule: React.FC = () => {
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                   <button
                     type="button"
                     onClick={handleSplitCheckout}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
                   >
                     <CreditCard className="h-4 w-4" />
                     {lang === 'en' ? 'Process Split Checkout' : 'Proses Pembayaran Terpisah'}
                   </button>
 
                   {ticketInvoice && (
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
                         onClick={() => setShowThermalModal(true)}
-                        className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        className="inline-flex min-h-[40px] items-center gap-1 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       >
                         <Printer className="h-3.5 w-3.5" />
                         {lang === 'en' ? 'Thermal Receipt (80mm)' : 'Struk Termal (80mm)'}
@@ -1099,7 +1308,7 @@ export const PosModule: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setShowFormalInvoiceModal(true)}
-                        className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        className="inline-flex min-h-[40px] items-center gap-1 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       >
                         <FileText className="h-3.5 w-3.5" />
                         {lang === 'en' ? 'Formal Invoice PDF' : 'Faktur Resmi PDF'}
@@ -1112,7 +1321,7 @@ export const PosModule: React.FC = () => {
           </div>
 
           {/* Blind Shift Cash-Up */}
-          <Card className="p-4 space-y-3 h-fit">
+          <Card className="h-fit space-y-3 p-4">
             <div className="flex items-center gap-2">
               <Banknote className="h-5 w-5 text-emerald-600" />
               <h3 className="text-sm font-semibold text-slate-900">
@@ -1135,7 +1344,7 @@ export const PosModule: React.FC = () => {
                   value={countedCashInput}
                   onChange={(e) => setCountedCashInput(e.target.value)}
                   placeholder="e.g. 1500000"
-                  className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+                  className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
                   aria-label="Counted cash IDR"
                 />
               </div>
@@ -1148,20 +1357,20 @@ export const PosModule: React.FC = () => {
                   value={cashUpNotes}
                   onChange={(e) => setCashUpNotes(e.target.value)}
                   placeholder="Evening shift close"
-                  className="mt-1 w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+                  className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
                   aria-label="Shift notes"
                 />
               </div>
               <button
                 type="submit"
-                className="w-full rounded-md bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                className="min-h-[40px] w-full rounded-md bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
               >
                 {lang === 'en' ? 'Submit Blind Cash-Up' : 'Kirim Tutup Shift'}
               </button>
             </form>
 
             {latestCashUp && (
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs space-y-1">
+              <div className="space-y-1 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
                 <div className="font-semibold text-slate-900">Latest: {latestCashUp.id}</div>
                 <div className="flex justify-between">
                   <span>Expected Cash:</span>
@@ -1189,9 +1398,9 @@ export const PosModule: React.FC = () => {
 
       {/* TAB 3: VERIFIED HANDOVER & WARRANTY */}
       {activeTab === 'handover' && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card className="p-4 space-y-4">
-            <div className="flex items-center justify-between">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Card className="space-y-4 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <QrCode className="h-5 w-5 text-blue-600" />
                 <h3 className="text-sm font-semibold text-slate-900">
@@ -1218,7 +1427,7 @@ export const PosModule: React.FC = () => {
                   { key: 'biometricsCamera', labelEn: 'Biometrics & Camera Verified', labelId: 'Biometrik & Kamera Terverifikasi' },
                 ] as const
               ).map((item) => (
-                <label key={item.key} className="flex items-center gap-2 text-xs text-slate-700">
+                <label key={item.key} className="flex min-h-[32px] items-center gap-2 text-xs text-slate-700">
                   <input
                     type="checkbox"
                     checked={coTests[item.key]}
@@ -1232,7 +1441,7 @@ export const PosModule: React.FC = () => {
             </div>
 
             {/* Passcode Vault Status */}
-            <div className="flex items-center justify-between rounded-md border border-slate-200 px-3 py-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 px-3 py-2 text-xs">
               <span className="font-medium text-slate-700">
                 {lang === 'en' ? 'DeviceAccess Passcode Vault:' : 'Brankas Sandi DeviceAccess:'}
               </span>
@@ -1244,7 +1453,7 @@ export const PosModule: React.FC = () => {
             </div>
 
             {/* OTP Verification Input */}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <input
                 type="text"
                 value={otpInput}
@@ -1254,13 +1463,13 @@ export const PosModule: React.FC = () => {
                     ? `Enter OTP (e.g. ${ticket.handoverOtp})`
                     : 'Enter 6-digit Pickup OTP'
                 }
-                className="flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm"
+                className="min-h-[40px] flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm"
                 aria-label="Handover OTP code"
               />
               <button
                 type="button"
                 onClick={handleCompleteHandover}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
               >
                 <CheckCircle2 className="h-4 w-4" />
                 {lang === 'en' ? 'Complete Handover' : 'Selesaikan Serah Terima'}
@@ -1280,10 +1489,10 @@ export const PosModule: React.FC = () => {
             )}
           </Card>
 
-          {/* Digital Warranty Card + Linked Warranty Return */}
+          {/* Digital Warranty Card + Linked Warranty Return + Approvals */}
           <div className="space-y-4">
-            <Card className="p-4 space-y-3 border-blue-200 bg-gradient-to-br from-white to-blue-50/40">
-              <div className="flex items-center justify-between">
+            <Card className="space-y-3 border-blue-200 bg-gradient-to-br from-white to-blue-50/40 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="h-5 w-5 text-blue-600" />
                   <h3 className="text-sm font-semibold text-slate-900">
@@ -1294,7 +1503,7 @@ export const PosModule: React.FC = () => {
                   {ticket.handoverCompletedAt ? 'ISSUED / ACTIVE' : 'PREVIEW'}
                 </Badge>
               </div>
-              <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
                 <div>
                   <span className="text-slate-500">Ticket:</span>{' '}
                   <span className="font-semibold">{ticket.id}</span>
@@ -1331,7 +1540,7 @@ export const PosModule: React.FC = () => {
               </div>
             </Card>
 
-            <Card className="p-4 space-y-3">
+            <Card className="space-y-3 p-4">
               <div className="flex items-center gap-2">
                 <RotateCcw className="h-4 w-4 text-slate-700" />
                 <h4 className="text-sm font-semibold text-slate-900">
@@ -1342,24 +1551,100 @@ export const PosModule: React.FC = () => {
               </div>
               <p className="text-xs text-slate-500">
                 {lang === 'en'
-                  ? 'Never mutates the closed ticket; creates a new RepairTicket linked via priorTicketId at Rp 0.'
-                  : 'Tidak pernah mengubah tiket selesai; membuat RepairTicket baru yang terhubung melalui priorTicketId dengan biaya Rp 0.'}
+                  ? 'Never mutates the closed ticket; creates a new RepairTicket linked via priorTicketId at Rp 0 and requests Owner/Superadmin approval.'
+                  : 'Tidak pernah mengubah tiket selesai; membuat RepairTicket baru yang terhubung melalui priorTicketId dengan biaya Rp 0 serta meminta persetujuan Pemilik.'}
               </p>
               <input
                 type="text"
                 value={warrantyReason}
                 onChange={(e) => setWarrantyReason(e.target.value)}
-                className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+                className="min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
                 aria-label="Warranty return reason"
               />
               <button
                 type="button"
                 onClick={handleCreateWarrantyReturn}
-                className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 {lang === 'en' ? 'Open Linked Warranty Return (Rp 0)' : 'Buka Klaim Garansi (Rp 0)'}
               </button>
+            </Card>
+
+            {/* Warranty Rp 0 Coverage Approvals */}
+            <Card className="space-y-3 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-sm font-semibold text-slate-900">
+                  {lang === 'en'
+                    ? 'Rp 0 Warranty Coverage Approvals'
+                    : 'Persetujuan Garansi Rp 0'}
+                </h4>
+                <Badge variant="amber">
+                  {warrantyApprovals.filter((a) => a.status === 'pending').length}{' '}
+                  {lang === 'en' ? 'Pending' : 'Menunggu'}
+                </Badge>
+              </div>
+              {warrantyApprovalNotice && (
+                <div
+                  role="status"
+                  className="rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800"
+                >
+                  {warrantyApprovalNotice}
+                </div>
+              )}
+              {warrantyApprovals.length === 0 ? (
+                <p className="text-xs text-slate-500">
+                  {lang === 'en'
+                    ? 'No warranty claim approval requests yet.'
+                    : 'Belum ada permintaan persetujuan klaim garansi.'}
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {warrantyApprovals.map((req) => {
+                    const canDecide =
+                      effectiveRole === 'superadmin' ||
+                      req.approverRoles.includes(effectiveRole);
+                    return (
+                      <div
+                        key={req.id}
+                        className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-slate-900">{req.title}</span>
+                            <Badge
+                              variant={
+                                req.status === 'approved'
+                                  ? 'green'
+                                  : req.status === 'rejected'
+                                  ? 'red'
+                                  : 'amber'
+                              }
+                            >
+                              {req.status.toUpperCase()}
+                            </Badge>
+                          </div>
+                          <p className="text-slate-600">{req.notes}</p>
+                          {req.decidedBy && (
+                            <p className="text-[11px] text-slate-500">
+                              Decided by {req.decidedBy}: {req.decisionReason}
+                            </p>
+                          )}
+                        </div>
+                        {req.status === 'pending' && canDecide && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveWarrantyApproval(req)}
+                            className="min-h-[40px] shrink-0 rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                          >
+                            {lang === 'en' ? 'Review Rp 0 Warranty' : 'Tinjau Garansi Rp 0'}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </Card>
           </div>
         </div>
@@ -1367,8 +1652,8 @@ export const PosModule: React.FC = () => {
 
       {/* TAB 4: ABANDONED DEVICE AGING */}
       {activeTab === 'aging' && (
-        <Card className="p-4 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <Card className="space-y-4 p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <div>
               <h3 className="text-sm font-semibold text-slate-900">
                 {lang === 'en'
@@ -1381,13 +1666,13 @@ export const PosModule: React.FC = () => {
                   : 'Memantau perangkat belum diambil untuk status EOL Hibernation & pengingat biaya simpan.'}
               </p>
             </div>
-            <div className="flex gap-1.5">
+            <div className="flex flex-wrap gap-1.5">
               {[0, 35, 65, 95].map((days) => (
                 <button
                   key={days}
                   type="button"
                   onClick={() => setSimulatedAgingBoostDays(days)}
-                  className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
+                  className={`min-h-[40px] rounded-md border px-2.5 py-1.5 text-xs font-medium ${
                     simulatedAgingBoostDays === days
                       ? 'border-blue-600 bg-blue-600 text-white'
                       : 'border-slate-200 bg-white text-slate-700'
@@ -1406,7 +1691,7 @@ export const PosModule: React.FC = () => {
           )}
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full min-w-[600px] text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500">
                   <th className="py-2 pr-3">Ticket</th>
@@ -1448,7 +1733,7 @@ export const PosModule: React.FC = () => {
                           );
                           setAgingNotice(`Sent WhatsApp aging notice for ${t.id} (${effectiveDays}d).`);
                         }}
-                        className="rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        className="min-h-[40px] whitespace-nowrap rounded border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       >
                         Send Notice
                       </button>
@@ -1461,6 +1746,248 @@ export const PosModule: React.FC = () => {
         </Card>
       )}
 
+      {/* Create / Revise Quotation FormSheet */}
+      <FormSheet
+        open={quoteSheetOpen}
+        onClose={() => setQuoteSheetOpen(false)}
+        title={
+          lang === 'en'
+            ? `Create / Revise Quotation (${ticket.id})`
+            : `Buat / Revisi Penawaran (${ticket.id})`
+        }
+        subtitle={
+          lang === 'en'
+            ? `Version ${(ticket.quotation?.version ?? 0) + 1} • ${ticket.device.brand} ${ticket.device.model}`
+            : `Versi ${(ticket.quotation?.version ?? 0) + 1} • ${ticket.device.brand} ${ticket.device.model}`
+        }
+        onSubmit={handleSubmitQuoteSheet}
+        submitLabel={lang === 'en' ? 'Save Quotation' : 'Simpan Penawaran'}
+      >
+        {quoteFormError && (
+          <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            {quoteFormError}
+          </div>
+        )}
+        <div className="space-y-3">
+          {draftQuoteOptions.map((opt, idx) => (
+            <div
+              key={opt.id}
+              className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-800">
+                  Option #{idx + 1} ({formatIdr(opt.totalIdr)})
+                </span>
+                {draftQuoteOptions.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveDraftTier(idx)}
+                    className="min-h-[36px] rounded px-2 text-xs font-medium text-red-600 hover:bg-red-50"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600">
+                    Tier Label
+                  </label>
+                  <input
+                    type="text"
+                    value={opt.labelEn}
+                    onChange={(e) =>
+                      handleUpdateDraftOption(idx, {
+                        labelEn: e.target.value,
+                        labelId: e.target.value,
+                      })
+                    }
+                    aria-label={`Tier ${idx + 1} label`}
+                    className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600">
+                    Part Grade
+                  </label>
+                  <select
+                    value={opt.partGrade}
+                    onChange={(e) =>
+                      handleUpdateDraftOption(idx, {
+                        partGrade: e.target.value as PartGrade,
+                      })
+                    }
+                    aria-label={`Tier ${idx + 1} grade`}
+                    className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                  >
+                    {(Object.keys(PART_GRADE_LABELS) as PartGrade[]).map((grade) => (
+                      <option key={grade} value={grade}>
+                        {PART_GRADE_LABELS[grade][lang]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {canSeeCosts ? (
+                  <>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600">
+                        Parts Cost (IDR)
+                      </label>
+                      <input
+                        type="number"
+                        value={opt.partsCostIdr}
+                        onChange={(e) =>
+                          handleUpdateDraftOption(idx, {
+                            partsCostIdr: Number(e.target.value) || 0,
+                          })
+                        }
+                        aria-label={`Tier ${idx + 1} parts cost IDR`}
+                        className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600">
+                        Labor Fee (IDR)
+                      </label>
+                      <input
+                        type="number"
+                        value={opt.laborFeeIdr}
+                        onChange={(e) =>
+                          handleUpdateDraftOption(idx, {
+                            laborFeeIdr: Number(e.target.value) || 0,
+                          })
+                        }
+                        aria-label={`Tier ${idx + 1} labor fee IDR`}
+                        className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-medium text-slate-600">
+                      Total Price (IDR)
+                    </label>
+                    <input
+                      type="number"
+                      value={opt.totalIdr}
+                      onChange={(e) =>
+                        handleUpdateDraftOption(idx, {
+                          totalIdr: Number(e.target.value) || 0,
+                        })
+                      }
+                      aria-label={`Tier ${idx + 1} total IDR`}
+                      className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+                )}
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600">
+                    Warranty (Days)
+                  </label>
+                  <input
+                    type="number"
+                    value={opt.warrantyDays}
+                    onChange={(e) =>
+                      handleUpdateDraftOption(idx, {
+                        warrantyDays: Number(e.target.value) || 0,
+                      })
+                    }
+                    aria-label={`Tier ${idx + 1} warranty days`}
+                    className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600">
+                    ETA (Hours)
+                  </label>
+                  <input
+                    type="number"
+                    value={opt.etaHours}
+                    onChange={(e) =>
+                      handleUpdateDraftOption(idx, {
+                        etaHours: Number(e.target.value) || 0,
+                      })
+                    }
+                    aria-label={`Tier ${idx + 1} ETA hours`}
+                    className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={handleAddDraftTier}
+            className="inline-flex min-h-[40px] items-center gap-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            {lang === 'en' ? 'Add Quotation Tier' : 'Tambah Tingkat Penawaran'}
+          </button>
+        </div>
+      </FormSheet>
+
+      {/* Reject Quotation ConfirmActionModal */}
+      <ConfirmActionModal
+        open={rejectQuoteOpen}
+        onClose={() => setRejectQuoteOpen(false)}
+        title={lang === 'en' ? 'Reject Quotation' : 'Tolak Penawaran'}
+        description={
+          lang === 'en'
+            ? `Reject active quotation v${ticket.quotation?.version ?? 1} for ${ticket.id} and move ticket to Ready for Pickup.`
+            : `Tolak penawaran v${ticket.quotation?.version ?? 1} untuk ${ticket.id} dan pindahkan tiket ke Siap Diambil.`
+        }
+        confirmLabel={lang === 'en' ? 'Confirm Reject' : 'Konfirmasi Tolak'}
+        requireReason={true}
+        reasonLabel={lang === 'en' ? 'Rejection Reason' : 'Alasan Penolakan'}
+        onConfirm={(reason) => {
+          rejectQuotation(ticket.id, reason);
+          setQuoteActionNotice(
+            lang === 'en'
+              ? `Quotation rejected for ${ticket.id}: ${reason}`
+              : `Penawaran ditolak untuk ${ticket.id}: ${reason}`
+          );
+        }}
+      />
+
+      {/* Delete Unapproved Quotation ConfirmActionModal */}
+      <ConfirmActionModal
+        open={deleteQuoteOpen}
+        onClose={() => setDeleteQuoteOpen(false)}
+        title={lang === 'en' ? 'Delete Unapproved Quotation' : 'Hapus Penawaran Belum Disetujui'}
+        description={
+          lang === 'en'
+            ? `Remove the unapproved quotation from ${ticket.id}? Approved quotations cannot be deleted.`
+            : `Hapus penawaran yang belum disetujui dari ${ticket.id}? Penawaran yang disetujui tidak dapat dihapus.`
+        }
+        confirmLabel={lang === 'en' ? 'Delete Quote' : 'Hapus Penawaran'}
+        requireReason={false}
+        onConfirm={() => {
+          deleteDraftQuotation(ticket.id);
+          setQuoteActionNotice(
+            lang === 'en'
+              ? `Deleted unapproved quotation from ${ticket.id}.`
+              : `Penawaran yang belum disetujui dihapus dari ${ticket.id}.`
+          );
+        }}
+      />
+
+      {/* Warranty Coverage ApprovalDecisionModal */}
+      <ApprovalDecisionModal
+        open={Boolean(activeWarrantyApproval)}
+        onClose={() => setActiveWarrantyApproval(null)}
+        title={
+          lang === 'en'
+            ? 'Approve / Reject Rp 0 Warranty Coverage'
+            : 'Setujui / Tolak Garansi Rp 0'
+        }
+        summary={
+          activeWarrantyApproval
+            ? `${activeWarrantyApproval.title} — ${activeWarrantyApproval.notes}`
+            : ''
+        }
+        onDecide={handleDecideWarrantyApproval}
+      />
+
       {/* EU-Style Standardized Quote Form Modal */}
       <Modal
         open={showEuQuoteModal}
@@ -1470,14 +1997,14 @@ export const PosModule: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowEuQuoteModal(false)}
-            className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
+            className="min-h-[40px] rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
           >
             Close
           </button>
         }
       >
         <div className="space-y-3 text-xs text-slate-700">
-          <div className="grid grid-cols-2 gap-2 rounded border border-slate-200 bg-slate-50 p-3">
+          <div className="grid grid-cols-1 gap-2 rounded border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2">
             <div>
               <strong>Repairer:</strong> Budi Repair Shop ({branchId})
             </div>
@@ -1491,28 +2018,30 @@ export const PosModule: React.FC = () => {
               <strong>IMEI:</strong> {ticket.device.imei1}
             </div>
           </div>
-          <table className="w-full border-collapse text-left">
-            <thead>
-              <tr className="border-b border-slate-200">
-                <th className="py-1.5">Option / Grade</th>
-                <th className="py-1.5">Parts</th>
-                <th className="py-1.5">Labor</th>
-                <th className="py-1.5">Total</th>
-                <th className="py-1.5">Warranty</th>
-              </tr>
-            </thead>
-            <tbody>
-              {currentOptions.map((o) => (
-                <tr key={o.id} className="border-b border-slate-100">
-                  <td className="py-1.5 font-medium">{o.labelEn}</td>
-                  <td className="py-1.5">{formatIdr(o.partsCostIdr)}</td>
-                  <td className="py-1.5">{formatIdr(o.laborFeeIdr)}</td>
-                  <td className="py-1.5 font-semibold">{formatIdr(o.totalIdr)}</td>
-                  <td className="py-1.5">{o.warrantyDays}d</td>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[420px] border-collapse text-left">
+              <thead>
+                <tr className="border-b border-slate-200">
+                  <th className="py-1.5">Option / Grade</th>
+                  {canSeeCosts && <th className="py-1.5">Parts</th>}
+                  {canSeeCosts && <th className="py-1.5">Labor</th>}
+                  <th className="py-1.5">Total</th>
+                  <th className="py-1.5">Warranty</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {currentOptions.map((o) => (
+                  <tr key={o.id} className="border-b border-slate-100">
+                    <td className="py-1.5 font-medium">{o.labelEn}</td>
+                    {canSeeCosts && <td className="py-1.5">{formatIdr(o.partsCostIdr)}</td>}
+                    {canSeeCosts && <td className="py-1.5">{formatIdr(o.laborFeeIdr)}</td>}
+                    <td className="py-1.5 font-semibold">{formatIdr(o.totalIdr)}</td>
+                    <td className="py-1.5">{o.warrantyDays}d</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <p className="text-slate-500">
             Diagnostic fee if declined: {formatIdr(ticket.quotation?.diagnosticFeeIdr ?? diagFeeInput)}.
             Customer retains full right to decline prior to binding approval.
@@ -1529,14 +2058,14 @@ export const PosModule: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowThermalModal(false)}
-            className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
+            className="min-h-[40px] rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
           >
             Close
           </button>
         }
       >
         {ticketInvoice && (
-          <pre className="mx-auto max-w-xs rounded border border-slate-300 bg-slate-50 p-3 font-mono text-[11px] leading-relaxed text-slate-900">
+          <pre className="mx-auto w-full max-w-xs overflow-x-auto rounded border border-slate-300 bg-slate-50 p-3 font-mono text-[11px] leading-relaxed text-slate-900">
 {`================================
        BUDI REPAIR SHOP
     Branch: ${branchId}
@@ -1568,7 +2097,7 @@ ${ticketInvoice.payments
           <button
             type="button"
             onClick={() => setShowFormalInvoiceModal(false)}
-            className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
+            className="min-h-[40px] rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
           >
             Close
           </button>
@@ -1576,12 +2105,12 @@ ${ticketInvoice.payments
       >
         {ticketInvoice && (
           <div className="space-y-3 text-xs text-slate-700">
-            <div className="flex justify-between border-b border-slate-200 pb-2">
+            <div className="flex flex-col gap-2 border-b border-slate-200 pb-2 sm:flex-row sm:justify-between">
               <div>
                 <div className="text-sm font-bold text-slate-900">PT Budi Repair Indonesia</div>
                 <div>Invoice #{ticketInvoice.id}</div>
               </div>
-              <div className="text-right">
+              <div className="sm:text-right">
                 <div>Customer: {ticket.customer.name}</div>
                 <div>Ticket: {ticket.id}</div>
               </div>
@@ -1594,7 +2123,7 @@ ${ticketInvoice.payments
                 </div>
               ))}
             </div>
-            <div className="border-t border-slate-200 pt-2 flex justify-between font-bold text-slate-900">
+            <div className="flex justify-between border-t border-slate-200 pt-2 font-bold text-slate-900">
               <span>Total Paid (incl. PPN 11%)</span>
               <span>{formatIdr(ticketInvoice.totalIdr)}</span>
             </div>

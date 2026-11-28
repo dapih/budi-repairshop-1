@@ -29,6 +29,18 @@ Canonical vocabulary for the **Budi Repair Shop** prototype, aligned with **SRO 
 - **`L4` (`L4_MASTER_BOARD_DATA` / `tier_4_board_data`)**: Master BGA reballing (CPU/SoC, UFS/eMMC, PMIC, Baseband), multi-layer sandwich trace/pad reconstruction, and encrypted FBE / Cryptographic Quartet data recovery.
 - **`Outsource`**: Escalation to an external L3/L4 specialist vendor with SLA and pass-through costing.
 
+## 9-Actor RBAC Roles
+
+- **`Superadmin`**: Root platform access across all branches, all 10 modules, User/Role CRUD, Contesting Policy Lab, SQLite WASM DB Inspector, and View-As role impersonation.
+- **`Owner / Manager`**: Multi-branch oversight, financial margins, analytics, commissions, cash-up, and commercial approvals (Purchase Orders, Stock Opname variances, `Rp 0` Warranty Return coverage).
+- **`Front Desk / Cashier (CS)`**: Counter intake, Layer 0.5 triage, quoting, split POS checkout, handover, and customer comms (cost/margin fields masked).
+- **`Lead Technician`**: Supervises `L1`–`L4` technicians and `QC / Tester`s, assigns/reassigns bench queue, reviews timebox escalations & `SHOP_DAMAGE` breakage, and approves QA pre-existing exceptions & KB claim promotions.
+- **`Technician` (`L1`–`L4`)**: Skill-tier-scoped bench workbench (queue, diagnosis/telemetry, SOP/screw map, `QC-1` self-check, TKMS).
+- **`QC / Tester`**: Independent Four-Eyes `QC-2` workstation running 4-valued checks, enforcing the Intake-vs-QA Regression Hard Block, and rejecting failures into `Internal Rework`.
+- **`Warehouse (Gudang)`**: Physical stock custody (serials, reservations, branch transfers, Stock Opname submissions, GRN receiving, donor boards, test jigs).
+- **`Procurement (Purchasing)`**: Commercial sourcing (suppliers & defect scorecards, POs, special-order deposits, Vendor RMA credit tracking).
+- **`Customer Portal`**: Standalone consumer mobile view for tracking live timelines, approving/rejecting multi-tier quotes, simulated QRIS payment, and digital warranty cards.
+
 ## Standardized Part Grades
 
 - **`Genuine OEM`** (`oem_new`): Factory-new original manufacturer component.

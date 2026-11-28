@@ -2,29 +2,36 @@ import React, { useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  ArrowUpRight,
   Camera,
   CheckCircle2,
   Clock,
   Cpu,
   Flame,
+  Lock,
   PackageX,
+  PlusCircle,
   RotateCcw,
   ShieldAlert,
   Sliders,
   SplitSquareHorizontal,
   Stethoscope,
   Terminal,
+  Unlock,
+  Wrench,
   Zap,
 } from 'lucide-react';
+import { ACTOR_SHELLS } from '../../auth/rbac';
 import {
   Badge,
   Card,
+  FormSheet,
   RoleGateBanner,
   SectionHeader,
   formatIdr,
 } from '../../components/UiPrimitives';
 import { useShopStore } from '../../store/shopStore';
-import type { DiagnosticTelemetry, ModuleDescriptor } from '../../types/domain';
+import type { DiagnosticTelemetry, ModuleDescriptor, SkillTier } from '../../types/domain';
 import {
   DCPS_STAGES,
   SCREW_MAP_POINTS,
@@ -41,10 +48,67 @@ const DEFAULT_PANIC_LOG = `panic(cpu 0 caller 0xfffffff012a4): I2C0 PMIC_U3300 N
 IMEI: 356789101234567 | Contact: +6281234567890 | owner@budirepair.id
 thermal_state: nominal | reset_reason: 0x04_VDD_MAIN_OVP`;
 
+const SKILL_TIERS: {
+  level: 1 | 2 | 3 | 4;
+  code: SkillTier;
+  labelEn: string;
+  labelId: string;
+  toolsEn: string;
+  toolsId: string;
+}[] = [
+  {
+    level: 1,
+    code: 'L1',
+    labelEn: 'L1 Software/Triage',
+    labelId: 'L1 Triase/Software',
+    toolsEn: 'OS recovery, Panic/ADB log parser, USB-PD ammeter',
+    toolsId: 'Pemulihan OS, parser log Panic/ADB, ammeter USB-PD',
+  },
+  {
+    level: 2,
+    code: 'L2',
+    labelEn: 'L2 Modular Swap',
+    labelId: 'L2 Tukar Modul',
+    toolsEn: 'Full teardown, Screw Map, FRU swap & calibration',
+    toolsId: 'Bongkar penuh, Peta Sekrup, tukar FRU & kalibrasi',
+  },
+  {
+    level: 3,
+    code: 'L3',
+    labelEn: 'L3 Microsoldering/OCA',
+    labelId: 'L3 Mikrosolder/OCA',
+    toolsEn: '5-Stage DCPS cascade, Diode Mode (redOnGround), SMD rework',
+    toolsId: 'Kaskade DCPS 5-tahap, Mode Dioda (redOnGround), rework SMD',
+  },
+  {
+    level: 4,
+    code: 'L4',
+    labelEn: 'L4 Master Board/Data',
+    labelId: 'L4 Master Board/Data',
+    toolsEn: 'CPU/UFS/PMIC BGA, Donor IC harvesting, FBE/Quartet data recovery',
+    toolsId: 'BGA CPU/UFS/PMIC, kanibal IC Donor, pemulihan data FBE/Quartet',
+  },
+];
+
+function skillTierNumber(skill: SkillTier): number {
+  switch (skill) {
+    case 'L1':
+      return 1;
+    case 'L2':
+      return 2;
+    case 'L3':
+      return 3;
+    case 'L4':
+    case 'Outsource':
+      return 4;
+  }
+}
+
 export const BenchModule: React.FC = () => {
   const {
     lang,
     role,
+    effectiveRole,
     policy,
     tickets,
     selectedTicket,
@@ -54,6 +118,8 @@ export const BenchModule: React.FC = () => {
     skus,
     vendorRmas,
     movements,
+    donorBoards,
+    users,
     addTelemetryReading,
     completePreflight,
     toggleSopStep,
@@ -61,16 +127,39 @@ export const BenchModule: React.FC = () => {
     triggerDoaSwap,
     recordShopBreakage,
     completeCalibration,
+    reassignTicket,
+    harvestDonorPart,
   } = useShopStore();
 
   const [activeTab, setActiveTab] = useState<'diagnosis' | 'execution'>('diagnosis');
   const [splitView, setSplitView] = useState(false);
 
-  // Telemetry input state
+  // Telemetry input state (inline)
   const [telKind, setTelKind] = useState<DiagnosticTelemetry['kind']>('diode_mode');
   const [telLabel, setTelLabel] = useState('VDD_MAIN (U3300)');
   const [telValue, setTelValue] = useState('0.002V');
   const [telRedOnGround, setTelRedOnGround] = useState(true);
+
+  // FormSheet: Add Telemetry Reading
+  const [telemetrySheetOpen, setTelemetrySheetOpen] = useState(false);
+  const [sheetTelKind, setSheetTelKind] = useState<DiagnosticTelemetry['kind']>('usb_pd');
+  const [sheetTelLabel, setSheetTelLabel] = useState('USB-PD VBUS Rail');
+  const [sheetTelValue, setSheetTelValue] = useState('5.0V / 0.05A');
+  const [sheetTelRedOnGround, setSheetTelRedOnGround] = useState(false);
+
+  // FormSheet: Log Repair Action
+  const [repairSheetOpen, setRepairSheetOpen] = useState(false);
+  const [sheetActionDesc, setSheetActionDesc] = useState('');
+  const [sheetActionPartId, setSheetActionPartId] = useState('');
+  const [sheetActionCalibrated, setSheetActionCalibrated] = useState(false);
+  const [sheetActionCalNotes, setSheetActionCalNotes] = useState('');
+
+  // FormSheet: Escalation / Lead Review
+  const [escalationSheetOpen, setEscalationSheetOpen] = useState(false);
+  const [escalateTier, setEscalateTier] = useState<SkillTier>('L3');
+  const [escalateTechId, setEscalateTechId] = useState<string>('USR-LEAD');
+  const [escalateNotes, setEscalateNotes] = useState('');
+  const [benchFeedback, setBenchFeedback] = useState<string | null>(null);
 
   // Panic/ADB log simulator state
   const [rawLog, setRawLog] = useState(DEFAULT_PANIC_LOG);
@@ -134,6 +223,90 @@ export const BenchModule: React.FC = () => {
       </Card>
     );
   }
+
+  const shell = ACTOR_SHELLS[effectiveRole];
+  const rawTierLevel = shell.techTierLevel;
+  const effectiveTierLevel: 0 | 1 | 2 | 3 | 4 =
+    effectiveRole === 'owner' || policy.shopMode === 'solo_counter' ? 4 : rawTierLevel;
+  const canUseModularSwap = effectiveTierLevel >= 2;
+  const canUseMicrosoldering = effectiveTierLevel >= 3;
+  const canUseMasterBoard = effectiveTierLevel >= 4;
+  const requiredTierNumber = skillTierNumber(issue.requiredSkill);
+  const exceedsActorTier = effectiveTierLevel > 0 && requiredTierNumber > effectiveTierLevel;
+  const activeTierMeta = SKILL_TIERS.find((t) => t.level === effectiveTierLevel);
+
+  const handleQuickEscalate = (targetTier: SkillTier, targetTechId = 'USR-LEAD') => {
+    reassignTicket(ticket.id, targetTechId, targetTier);
+    setBenchFeedback(
+      lang === 'en'
+        ? `Escalated ${ticket.id} to ${targetTier} / Lead Tech (${targetTechId}).`
+        : `Tiket ${ticket.id} dieskalasi ke ${targetTier} / Lead Tech (${targetTechId}).`
+    );
+  };
+
+  const handleSheetTelemetrySubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!sheetTelLabel.trim() || !sheetTelValue.trim()) return;
+    const isDiodeAbnormal =
+      sheetTelKind === 'diode_mode' && classifyDiodeReading(sheetTelValue).status !== 'NOMINAL';
+    const isDcpsAbnormal =
+      sheetTelKind === 'dcps_rail' &&
+      (/short|ovp|latch|0\.00/i.test(sheetTelValue) || parseFloat(sheetTelValue) > 1.5);
+    addTelemetryReading(ticket.id, {
+      kind: sheetTelKind,
+      label: sheetTelLabel.trim(),
+      value: sheetTelValue.trim(),
+      redOnGround: sheetTelKind === 'diode_mode' ? sheetTelRedOnGround : undefined,
+      abnormal:
+        isDiodeAbnormal ||
+        isDcpsAbnormal ||
+        sheetTelKind === 'usb_pd' ||
+        sheetTelKind === 'panic_log' ||
+        sheetTelKind === 'adb_log',
+    });
+    setTelemetrySheetOpen(false);
+    setBenchFeedback(
+      lang === 'en'
+        ? `Logged ${sheetTelKind} reading: ${sheetTelLabel.trim()}`
+        : `Pembacaan ${sheetTelKind} dicatat: ${sheetTelLabel.trim()}`
+    );
+  };
+
+  const handleSheetRepairSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!sheetActionDesc.trim()) return;
+    recordRepairAction(ticket.id, {
+      technicianId: ticket.assignedTechId || effectiveRole,
+      skillTier: issue.requiredSkill,
+      description: sheetActionDesc.trim(),
+      partInstanceId: sheetActionPartId || activePartInstanceId,
+      skuId: defaultSku?.id,
+      calibrationDone: sheetActionCalibrated,
+      calibrationNotes: sheetActionCalibrated
+        ? sheetActionCalNotes.trim() || 'Verified'
+        : undefined,
+    });
+    setRepairSheetOpen(false);
+    setSheetActionDesc('');
+    setSheetActionCalNotes('');
+    setBenchFeedback(
+      lang === 'en'
+        ? 'Repair action logged to ticket audit trail.'
+        : 'Tindakan perbaikan dicatat ke log audit tiket.'
+    );
+  };
+
+  const handleEscalationSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    reassignTicket(ticket.id, escalateTechId, escalateTier);
+    setEscalationSheetOpen(false);
+    setBenchFeedback(
+      lang === 'en'
+        ? `Escalated ${ticket.id} to ${escalateTechId} (${escalateTier})${escalateNotes.trim() ? `: ${escalateNotes.trim()}` : '.'}`
+        : `Tiket ${ticket.id} dieskalasi ke ${escalateTechId} (${escalateTier})${escalateNotes.trim() ? `: ${escalateNotes.trim()}` : '.'}`
+    );
+    setEscalateNotes('');
+  };
 
   // Preflight checks
   const quoteApproved =
@@ -367,37 +540,48 @@ export const BenchModule: React.FC = () => {
             <span className="text-[11px] text-slate-500">ΔH / (min × inv × risk)</span>
           </div>
           <div className="space-y-2">
-            {rankedTests.map((tc) => (
-              <div
-                key={tc.id}
-                className="flex items-center justify-between gap-2 rounded-md border border-slate-200 p-2 text-xs"
-              >
-                <div>
-                  <div className="font-medium text-slate-800">
-                    {lang === 'en' ? tc.nameEn : tc.nameId}
-                  </div>
-                  <div className="text-[11px] text-slate-500">
-                    VoI: <span className="font-mono font-semibold text-blue-700">{tc.voiScore}</span>{' '}
-                    · {tc.minutes}m
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    addTelemetryReading(ticket.id, {
-                      kind: tc.kind,
-                      label: tc.sampleLabel,
-                      value: tc.sampleValue,
-                      redOnGround: tc.redOnGround,
-                      abnormal: tc.abnormal,
-                    })
-                  }
-                  className="shrink-0 rounded bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700"
+            {rankedTests.map((tc) => {
+              const testRequiresL3 = tc.kind === 'diode_mode' || tc.kind === 'dcps_rail';
+              const testLocked = testRequiresL3 && !canUseMicrosoldering;
+              return (
+                <div
+                  key={tc.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 p-2 text-xs"
                 >
-                  {lang === 'en' ? 'Run Test' : 'Jalankan'}
-                </button>
-              </div>
-            ))}
+                  <div className="min-w-0 flex-1">
+                    <div className="font-medium text-slate-800">
+                      {lang === 'en' ? tc.nameEn : tc.nameId}
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      VoI: <span className="font-mono font-semibold text-blue-700">{tc.voiScore}</span>{' '}
+                      · {tc.minutes}m
+                    </div>
+                  </div>
+                  {testLocked ? (
+                    <Badge variant="amber">
+                      <Lock className="h-3 w-3" />
+                      {lang === 'en' ? 'L3+ Locked' : 'Kunci L3+'}
+                    </Badge>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        addTelemetryReading(ticket.id, {
+                          kind: tc.kind,
+                          label: tc.sampleLabel,
+                          value: tc.sampleValue,
+                          redOnGround: tc.redOnGround,
+                          abnormal: tc.abnormal,
+                        })
+                      }
+                      className="min-h-[36px] shrink-0 rounded bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700"
+                    >
+                      {lang === 'en' ? 'Run Test' : 'Jalankan'}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </Card>
       </div>
@@ -410,137 +594,290 @@ export const BenchModule: React.FC = () => {
               ? '5-Stage DCPS Boot Cascade & USB-PD Ammeter'
               : 'Kaskade Boot DCPS 5-Tahap & Ammeter USB-PD'}
           </h3>
-          <Badge variant={usbPdReadings.some((u) => u.abnormal) ? 'amber' : 'blue'}>
-            USB-PD:{' '}
-            {usbPdReadings[usbPdReadings.length - 1]?.value ?? '5.0V / 0.00A (Idle)'}
-          </Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant={usbPdReadings.some((u) => u.abnormal) ? 'amber' : 'blue'}>
+              USB-PD:{' '}
+              {usbPdReadings[usbPdReadings.length - 1]?.value ?? '5.0V / 0.00A (Idle)'}
+            </Badge>
+            {!canUseMicrosoldering && (
+              <Badge variant="amber">
+                <Lock className="h-3 w-3" />
+                {lang === 'en' ? 'DCPS Locked (L3+)' : 'DCPS Terkunci (L3+)'}
+              </Badge>
+            )}
+          </div>
         </div>
-        <div className="grid gap-2 sm:grid-cols-5">
-          {DCPS_STAGES.map((st) => {
-            const match = issue.telemetry.find(
-              (t) =>
-                t.kind === 'dcps_rail' &&
-                t.label.toUpperCase().includes(st.key)
-            );
-            const abnormal = match?.abnormal ?? false;
-            return (
-              <div
-                key={st.stage}
-                className={`rounded-md border p-2.5 text-xs ${
-                  abnormal
-                    ? 'border-red-300 bg-red-50'
-                    : match
-                      ? 'border-emerald-200 bg-emerald-50/60'
-                      : 'border-slate-200 bg-slate-50'
-                }`}
-              >
-                <div className="font-semibold text-slate-800">
-                  {lang === 'en' ? st.labelEn : st.labelId}
-                </div>
-                <div className="mt-1 font-mono text-[11px] text-slate-700">
-                  {match ? match.value : lang === 'en' ? 'Pending' : 'Menunggu'}
-                </div>
+        {!canUseMicrosoldering ? (
+          <div className="flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <div className="flex items-center gap-1.5 font-semibold text-amber-900">
+                <Lock className="h-4 w-4 shrink-0 text-amber-600" />
+                {lang === 'en'
+                  ? 'Tier-Locked: 5-Stage DCPS Cascade requires L3 Microsoldering/OCA'
+                  : 'Terkunci Tier: Kaskade DCPS 5-Tahap memerlukan L3 Mikrosolder/OCA'}
               </div>
-            );
-          })}
-        </div>
+              <p className="text-amber-800">
+                {lang === 'en'
+                  ? `Active tier (${activeTierMeta?.labelEn ?? shell.titleEn}) is scoped to non-invasive USB-PD & log triage. Escalate for board rail power injection.`
+                  : `Tier aktif (${activeTierMeta?.labelId ?? shell.titleId}) dibatasi pada triase USB-PD & log non-invasif. Eskalasi untuk injeksi daya jalur board.`}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleQuickEscalate(requiredTierNumber >= 4 ? 'L4' : 'L3')}
+              className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-amber-600 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-700"
+            >
+              <ArrowUpRight className="h-3.5 w-3.5" />
+              {lang === 'en' ? 'Escalate to L3/L4 / Lead Tech' : 'Eskalasi ke L3/L4 / Lead Tech'}
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-5">
+            {DCPS_STAGES.map((st) => {
+              const match = issue.telemetry.find(
+                (t) =>
+                  t.kind === 'dcps_rail' &&
+                  t.label.toUpperCase().includes(st.key)
+              );
+              const abnormal = match?.abnormal ?? false;
+              return (
+                <div
+                  key={st.stage}
+                  className={`rounded-md border p-2.5 text-xs ${
+                    abnormal
+                      ? 'border-red-300 bg-red-50'
+                      : match
+                        ? 'border-emerald-200 bg-emerald-50/60'
+                        : 'border-slate-200 bg-slate-50'
+                  }`}
+                >
+                  <div className="font-semibold text-slate-800">
+                    {lang === 'en' ? st.labelEn : st.labelId}
+                  </div>
+                  <div className="mt-1 font-mono text-[11px] text-slate-700">
+                    {match ? match.value : lang === 'en' ? 'Pending' : 'Menunggu'}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </Card>
 
       {/* redOnGround Diode Mode Table + Add Telemetry Form */}
       <Card className="p-4">
-        <h3 className="mb-3 text-sm font-semibold text-slate-900">
-          {lang === 'en'
-            ? 'Diode Mode (redOnGround) & Telemetry Log'
-            : 'Tabel Mode Dioda (redOnGround) & Log Telemetri'}
-        </h3>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 text-slate-500">
-                <th className="py-1.5 pr-3">{lang === 'en' ? 'Rail / Probe' : 'Jalur / Probe'}</th>
-                <th className="py-1.5 pr-3">{lang === 'en' ? 'Reading' : 'Nilai'}</th>
-                <th className="py-1.5 pr-3">redOnGround</th>
-                <th className="py-1.5">{lang === 'en' ? 'Classification' : 'Klasifikasi'}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {diodeReadings.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="py-3 text-slate-400">
-                    {lang === 'en'
-                      ? 'No diode mode readings logged yet.'
-                      : 'Belum ada pembacaan mode dioda.'}
-                  </td>
-                </tr>
-              ) : (
-                diodeReadings.map((d) => {
-                  const cls = classifyDiodeReading(d.value);
-                  return (
-                    <tr key={d.id}>
-                      <td className="py-2 pr-3 font-medium text-slate-800">{d.label}</td>
-                      <td className="py-2 pr-3 font-mono">{d.value}</td>
-                      <td className="py-2 pr-3">{d.redOnGround ? 'Yes' : 'No'}</td>
-                      <td className="py-2">
-                        <Badge variant={cls.variant}>
-                          {lang === 'en' ? cls.labelEn : cls.labelId}
-                        </Badge>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-slate-900">
+            {lang === 'en'
+              ? 'Diode Mode (redOnGround) & Telemetry Log'
+              : 'Tabel Mode Dioda (redOnGround) & Log Telemetri'}
+          </h3>
+          <button
+            type="button"
+            onClick={() => {
+              setSheetTelKind(canUseMicrosoldering ? 'diode_mode' : 'usb_pd');
+              setSheetTelLabel(canUseMicrosoldering ? 'VDD_MAIN (U3300)' : 'USB-PD VBUS Rail');
+              setSheetTelValue(canUseMicrosoldering ? '0.002V' : '5.0V / 0.05A');
+              setSheetTelRedOnGround(canUseMicrosoldering);
+              setTelemetrySheetOpen(true);
+            }}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+          >
+            <PlusCircle className="h-3.5 w-3.5" />
+            {lang === 'en' ? 'Log Telemetry Reading' : 'Catat Pembacaan Telemetri'}
+          </button>
         </div>
 
-        <form
-          onSubmit={handleAddTelemetry}
-          className="mt-4 grid gap-2 border-t border-slate-200 pt-3 sm:grid-cols-5"
-        >
-          <select
-            value={telKind}
-            onChange={(e) => setTelKind(e.target.value as DiagnosticTelemetry['kind'])}
-            aria-label="Telemetry kind"
-            className="rounded-md border border-slate-300 px-2 py-1.5 text-xs"
-          >
-            <option value="diode_mode">diode_mode</option>
-            <option value="dcps_rail">dcps_rail</option>
-            <option value="usb_pd">usb_pd</option>
-            <option value="panic_log">panic_log</option>
-            <option value="adb_log">adb_log</option>
-          </select>
-          <input
-            type="text"
-            value={telLabel}
-            onChange={(e) => setTelLabel(e.target.value)}
-            placeholder="Rail / Label"
-            aria-label="Telemetry label"
-            className="rounded-md border border-slate-300 px-2 py-1.5 text-xs"
-          />
-          <input
-            type="text"
-            value={telValue}
-            onChange={(e) => setTelValue(e.target.value)}
-            placeholder="e.g. 0.002V / OL"
-            aria-label="Telemetry value"
-            className="rounded-md border border-slate-300 px-2 py-1.5 text-xs"
-          />
-          <label className="flex items-center gap-1.5 text-xs text-slate-700">
-            <input
-              type="checkbox"
-              checked={telRedOnGround}
-              onChange={(e) => setTelRedOnGround(e.target.checked)}
-            />
-            redOnGround
-          </label>
-          <button
-            type="submit"
-            className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
-          >
-            {lang === 'en' ? 'Add Telemetry' : 'Tambah Telemetri'}
-          </button>
-        </form>
+        {!canUseMicrosoldering ? (
+          <div className="flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <div className="flex items-center gap-1.5 font-semibold text-amber-900">
+                <Lock className="h-4 w-4 shrink-0 text-amber-600" />
+                {lang === 'en'
+                  ? 'Tier-Locked: Diode Mode (redOnGround) requires L3 Microsoldering/OCA'
+                  : 'Terkunci Tier: Mode Dioda (redOnGround) memerlukan L3 Mikrosolder/OCA'}
+              </div>
+              <p className="text-amber-800">
+                {lang === 'en'
+                  ? 'Use "Log Telemetry Reading" for non-invasive USB-PD or Panic/ADB logs, or escalate to an L3/L4 board specialist.'
+                  : 'Gunakan "Catat Pembacaan Telemetri" untuk log USB-PD atau Panic/ADB non-invasif, atau eskalasi ke spesialis board L3/L4.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleQuickEscalate(requiredTierNumber >= 4 ? 'L4' : 'L3')}
+              className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-amber-600 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-700"
+            >
+              <ArrowUpRight className="h-3.5 w-3.5" />
+              {lang === 'en' ? 'Escalate to L3/L4 / Lead Tech' : 'Eskalasi ke L3/L4 / Lead Tech'}
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-500">
+                    <th className="py-1.5 pr-3">{lang === 'en' ? 'Rail / Probe' : 'Jalur / Probe'}</th>
+                    <th className="py-1.5 pr-3">{lang === 'en' ? 'Reading' : 'Nilai'}</th>
+                    <th className="py-1.5 pr-3">redOnGround</th>
+                    <th className="py-1.5">{lang === 'en' ? 'Classification' : 'Klasifikasi'}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {diodeReadings.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="py-3 text-slate-400">
+                        {lang === 'en'
+                          ? 'No diode mode readings logged yet.'
+                          : 'Belum ada pembacaan mode dioda.'}
+                      </td>
+                    </tr>
+                  ) : (
+                    diodeReadings.map((d) => {
+                      const cls = classifyDiodeReading(d.value);
+                      return (
+                        <tr key={d.id}>
+                          <td className="py-2 pr-3 font-medium text-slate-800">{d.label}</td>
+                          <td className="py-2 pr-3 font-mono">{d.value}</td>
+                          <td className="py-2 pr-3">{d.redOnGround ? 'Yes' : 'No'}</td>
+                          <td className="py-2">
+                            <Badge variant={cls.variant}>
+                              {lang === 'en' ? cls.labelEn : cls.labelId}
+                            </Badge>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <form
+              onSubmit={handleAddTelemetry}
+              className="mt-4 grid grid-cols-1 gap-2 border-t border-slate-200 pt-3 sm:grid-cols-5"
+            >
+              <select
+                value={telKind}
+                onChange={(e) => setTelKind(e.target.value as DiagnosticTelemetry['kind'])}
+                aria-label="Telemetry kind"
+                className="min-h-[38px] rounded-md border border-slate-300 px-2 py-1.5 text-xs"
+              >
+                <option value="diode_mode">diode_mode</option>
+                <option value="dcps_rail">dcps_rail</option>
+                <option value="usb_pd">usb_pd</option>
+                <option value="panic_log">panic_log</option>
+                <option value="adb_log">adb_log</option>
+              </select>
+              <input
+                type="text"
+                value={telLabel}
+                onChange={(e) => setTelLabel(e.target.value)}
+                placeholder="Rail / Label"
+                aria-label="Telemetry label"
+                className="min-h-[38px] rounded-md border border-slate-300 px-2 py-1.5 text-xs"
+              />
+              <input
+                type="text"
+                value={telValue}
+                onChange={(e) => setTelValue(e.target.value)}
+                placeholder="e.g. 0.002V / OL"
+                aria-label="Telemetry value"
+                className="min-h-[38px] rounded-md border border-slate-300 px-2 py-1.5 text-xs"
+              />
+              <label className="flex min-h-[38px] items-center gap-1.5 text-xs text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={telRedOnGround}
+                  onChange={(e) => setTelRedOnGround(e.target.checked)}
+                />
+                redOnGround
+              </label>
+              <button
+                type="submit"
+                className="min-h-[38px] rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+              >
+                {lang === 'en' ? 'Add Telemetry' : 'Tambah Telemetri'}
+              </button>
+            </form>
+          </>
+        )}
+      </Card>
+
+      {/* L4 Donor IC Harvesting & Master Board Recovery */}
+      <Card className="p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+            <Cpu className="h-4 w-4 text-purple-600" />
+            {lang === 'en'
+              ? 'Donor IC Harvesting & Master Board Recovery'
+              : 'Kanibal IC Donor & Pemulihan Master Board'}
+          </h3>
+          <Badge variant={canUseMasterBoard ? 'purple' : 'amber'}>
+            {canUseMasterBoard ? 'L4 Unlocked' : 'L4 Master Board/Data Required'}
+          </Badge>
+        </div>
+
+        {!canUseMasterBoard ? (
+          <div className="flex flex-col gap-3 rounded-lg border border-purple-200 bg-purple-50 p-3.5 text-xs text-purple-950 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <div className="flex items-center gap-1.5 font-semibold text-purple-900">
+                <Lock className="h-4 w-4 shrink-0 text-purple-600" />
+                {lang === 'en'
+                  ? 'Tier-Locked: Donor IC Harvesting & FBE/Quartet Recovery require L4 Master Board/Data'
+                  : 'Terkunci Tier: Kanibal IC Donor & Pemulihan FBE/Quartet memerlukan L4 Master Board/Data'}
+              </div>
+              <p className="text-purple-800">
+                {lang === 'en'
+                  ? 'BGA CPU/UFS/PMIC reballing and donor board IC cross-mapping are restricted to L4 Master Techs & Lead Tech.'
+                  : 'Reballing BGA CPU/UFS/PMIC dan pemetaan silang IC donor terbatas untuk Teknisi Master L4 & Lead Tech.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleQuickEscalate('L4', 'USR-LEAD')}
+              className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-purple-600 px-3 py-2 text-xs font-semibold text-white hover:bg-purple-700"
+            >
+              <ArrowUpRight className="h-3.5 w-3.5" />
+              {lang === 'en' ? 'Escalate to L3/L4 / Lead Tech' : 'Eskalasi ke L3/L4 / Lead Tech'}
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {donorBoards.map((board) => (
+              <div key={board.id} className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+                <div className="flex items-center justify-between font-semibold text-slate-800">
+                  <span>{board.model}</span>
+                  <Badge variant="neutral">{board.id}</Badge>
+                </div>
+                <p className="mt-0.5 text-[11px] text-slate-500">{board.conditionNote}</p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {board.icCrossMap.map((ic) => (
+                    <button
+                      key={ic.icName}
+                      type="button"
+                      disabled={!ic.available}
+                      onClick={() => {
+                        const res = harvestDonorPart(board.id, ic.icName, ticket.id);
+                        setBenchFeedback(
+                          res.ok
+                            ? `Harvested ${ic.icName} from ${board.id} for ${ticket.id}.`
+                            : res.error ?? 'Unable to harvest IC.'
+                        );
+                      }}
+                      className="min-h-[32px] rounded border border-purple-200 bg-white px-2 py-1 text-[11px] font-medium text-purple-800 hover:bg-purple-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {ic.available
+                        ? `Harvest ${ic.icName}`
+                        : `${ic.icName} (${ic.harvestedForTicketId ?? 'Used'})`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
 
       {/* panic-full / adb Log Parser Simulator */}
@@ -802,13 +1139,54 @@ export const BenchModule: React.FC = () => {
 
       {/* Part Serial Swap + Calibration */}
       <Card className="p-4">
-        <h3 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-slate-900">
-          <Sliders className="h-4 w-4 text-blue-600" />
-          {lang === 'en'
-            ? 'Part Serial Swap & Calibration'
-            : 'Tukar Serial Suku Cadang & Kalibrasi'}
-        </h3>
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+            <Sliders className="h-4 w-4 text-blue-600" />
+            {lang === 'en'
+              ? 'Part Serial Swap & Calibration'
+              : 'Tukar Serial Suku Cadang & Kalibrasi'}
+          </h3>
+          {canUseModularSwap && (
+            <button
+              type="button"
+              onClick={() => {
+                setSheetActionPartId(activePartInstanceId);
+                setSheetActionDesc(actionDesc);
+                setRepairSheetOpen(true);
+              }}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <Wrench className="h-3.5 w-3.5" />
+              {lang === 'en' ? 'Log Repair Action' : 'Catat Aksi Perbaikan'}
+            </button>
+          )}
+        </div>
+        {!canUseModularSwap ? (
+          <div className="flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <div className="flex items-center gap-1.5 font-semibold text-amber-900">
+                <Lock className="h-4 w-4 shrink-0 text-amber-600" />
+                {lang === 'en'
+                  ? 'Tier-Locked: Hardware FRU Swap & Calibration require L2 Modular Swap'
+                  : 'Terkunci Tier: Tukar FRU & Kalibrasi memerlukan L2 Tukar Modul'}
+              </div>
+              <p className="text-amber-800">
+                {lang === 'en'
+                  ? 'L1 technicians are scoped to software recovery & non-invasive triage. Escalate for modular teardown.'
+                  : 'Teknisi L1 dibatasi pada pemulihan software & triase non-invasif. Eskalasi untuk pembongkaran modul.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleQuickEscalate(requiredTierNumber >= 3 ? issue.requiredSkill : 'L2')}
+              className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-amber-600 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-700"
+            >
+              <ArrowUpRight className="h-3.5 w-3.5" />
+              {lang === 'en' ? 'Escalate to L3/L4 / Lead Tech' : 'Eskalasi ke L3/L4 / Lead Tech'}
+            </button>
+          </div>
+        ) : (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div className="space-y-2">
             <label className="block text-xs font-medium text-slate-700">
               {lang === 'en' ? 'Serialized PartInstance' : 'PartInstance Berseri'}
@@ -817,7 +1195,7 @@ export const BenchModule: React.FC = () => {
               value={activePartInstanceId}
               onChange={(e) => setSelectedPartId(e.target.value)}
               aria-label="Serialized PartInstance"
-              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+              className="min-h-[38px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
             >
               {ticketPartInstances.map((pi) => (
                 <option key={pi.id} value={pi.id}>
@@ -830,12 +1208,12 @@ export const BenchModule: React.FC = () => {
               value={actionDesc}
               onChange={(e) => setActionDesc(e.target.value)}
               aria-label="Repair action description"
-              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+              className="min-h-[38px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
             />
             <button
               type="button"
               onClick={handleRecordRepairAction}
-              className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+              className="min-h-[38px] rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
             >
               {lang === 'en' ? 'Record Repair Action' : 'Catat Tindakan Perbaikan'}
             </button>
@@ -845,13 +1223,13 @@ export const BenchModule: React.FC = () => {
             <label className="block text-xs font-medium text-slate-700">
               {lang === 'en' ? 'Calibration Act' : 'Tindakan Kalibrasi'}
             </label>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {(['True Tone', 'Repair Assistant', 'BMS'] as const).map((cal) => (
                 <button
                   key={cal}
                   type="button"
                   onClick={() => setCalibrationType(cal)}
-                  className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
+                  className={`min-h-[36px] rounded-md border px-2.5 py-1 text-xs font-medium ${
                     calibrationType === cal
                       ? 'border-blue-600 bg-blue-50 text-blue-700'
                       : 'border-slate-200 bg-white text-slate-600'
@@ -866,17 +1244,18 @@ export const BenchModule: React.FC = () => {
               value={calibrationNotes}
               onChange={(e) => setCalibrationNotes(e.target.value)}
               aria-label="Calibration notes"
-              className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+              className="min-h-[38px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
             />
             <button
               type="button"
               onClick={handleCompleteCalibration}
-              className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+              className="min-h-[38px] rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
             >
               {lang === 'en' ? 'Complete Calibration' : 'Selesaikan Kalibrasi'}
             </button>
           </div>
         </div>
+        )}
 
         {issue.repairActions.length > 0 && (
           <div className="mt-3 space-y-1.5 border-t border-slate-200 pt-3">
@@ -1125,18 +1504,145 @@ export const BenchModule: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <RoleGateBanner allowedRoles={['owner', 'tech_l1', 'tech_l2', 'tech_l3', 'tech_l4']} />
+      <RoleGateBanner allowedRoles={['owner', 'lead_tech', 'tech_l1', 'tech_l2', 'tech_l3', 'tech_l4']} />
+
+      {/* Technician Skill Tier Banner */}
+      <Card className="border-slate-200 bg-slate-50/70 p-3.5 sm:p-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                {lang === 'en' ? 'Technician Skill Tier' : 'Tier Keahlian Teknisi'}
+              </span>
+              <Badge variant={effectiveTierLevel >= 3 ? 'blue' : effectiveTierLevel >= 1 ? 'amber' : 'red'}>
+                {effectiveRole === 'owner' && rawTierLevel === 0
+                  ? lang === 'en'
+                    ? 'Owner Oversight (L4 Equivalent)'
+                    : 'Pengawasan Pemilik (Setara L4)'
+                  : activeTierMeta
+                    ? lang === 'en'
+                      ? activeTierMeta.labelEn
+                      : activeTierMeta.labelId
+                    : shell.titleEn}
+              </Badge>
+              <Badge variant="neutral">
+                {lang === 'en'
+                  ? `Ticket Requires: ${issue.requiredSkill}`
+                  : `Tiket Memerlukan: ${issue.requiredSkill}`}
+              </Badge>
+              {exceedsActorTier && (
+                <Badge variant="red">
+                  <AlertTriangle className="h-3 w-3" />
+                  {lang === 'en'
+                    ? `Exceeds Tier L${effectiveTierLevel}`
+                    : `Melebihi Tier L${effectiveTierLevel}`}
+                </Badge>
+              )}
+            </div>
+            <p className="text-xs text-slate-600">
+              {effectiveTierLevel === 0
+                ? lang === 'en'
+                  ? 'Non-technician role: bench execution tools are read-only.'
+                  : 'Peran non-teknisi: alat meja kerja bersifat baca-saja.'
+                : lang === 'en'
+                  ? `Unlocked: ${SKILL_TIERS.filter((t) => t.level <= effectiveTierLevel)
+                      .map((t) => t.labelEn)
+                      .join(', ')}${
+                      effectiveTierLevel < 4
+                        ? ` · Locked: ${SKILL_TIERS.filter((t) => t.level > effectiveTierLevel)
+                            .map((t) => t.labelEn)
+                            .join(', ')}`
+                        : ''
+                    }`
+                  : `Terbuka: ${SKILL_TIERS.filter((t) => t.level <= effectiveTierLevel)
+                      .map((t) => t.labelId)
+                      .join(', ')}${
+                      effectiveTierLevel < 4
+                        ? ` · Terkunci: ${SKILL_TIERS.filter((t) => t.level > effectiveTierLevel)
+                            .map((t) => t.labelId)
+                            .join(', ')}`
+                        : ''
+                    }`}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setEscalateTier(requiredTierNumber >= 4 ? 'L4' : 'L3');
+                setEscalationSheetOpen(true);
+              }}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+            >
+              <ArrowUpRight className="h-3.5 w-3.5" />
+              {lang === 'en'
+                ? 'Request Escalation / Lead Review'
+                : 'Minta Eskalasi / Tinjauan Lead'}
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {SKILL_TIERS.map((tier) => {
+            const unlocked = tier.level <= effectiveTierLevel;
+            return (
+              <div
+                key={tier.code}
+                className={`flex items-start gap-2 rounded-md border px-2.5 py-2 text-xs ${
+                  unlocked
+                    ? 'border-emerald-200 bg-white text-slate-800'
+                    : 'border-slate-200 bg-slate-100/80 text-slate-500'
+                }`}
+              >
+                {unlocked ? (
+                  <Unlock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                ) : (
+                  <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                )}
+                <div className="min-w-0">
+                  <div className="font-semibold">
+                    {lang === 'en' ? tier.labelEn : tier.labelId}
+                  </div>
+                  <div className="text-[11px] opacity-85">
+                    {lang === 'en' ? tier.toolsEn : tier.toolsId}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+
+      {benchFeedback && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-900"
+        >
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            {benchFeedback}
+          </span>
+          <button
+            type="button"
+            onClick={() => setBenchFeedback(null)}
+            className="text-emerald-700 underline"
+          >
+            {lang === 'en' ? 'Dismiss' : 'Tutup'}
+          </button>
+        </div>
+      )}
 
       <SectionHeader
         title={lang === 'en' ? 'Diagnosis & Bench Execution' : 'Diagnosa & Eksekusi Meja'}
-        subtitle={`${ticket.id} · ${ticket.device.brand} ${ticket.device.model} · ${issue.kbId} (${issue.requiredSkill})`}
+        subtitle={`${ticket.id} · ${ticket.device.brand} ${ticket.device.model} · ${issue.kbId} (${issue.requiredSkill}) · Assigned: ${ticket.assignedTechId}`}
         actions={
           <>
             <select
               value={ticket.id}
               onChange={(e) => setSelectedTicketId(e.target.value)}
               aria-label="Select bench ticket"
-              className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
+              className="min-h-[38px] rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
             >
               {tickets.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -1147,7 +1653,7 @@ export const BenchModule: React.FC = () => {
             <button
               type="button"
               onClick={() => setSplitView((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium ${
+              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium ${
                 splitView
                   ? 'border-blue-600 bg-blue-600 text-white'
                   : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
@@ -1167,11 +1673,11 @@ export const BenchModule: React.FC = () => {
       />
 
       {/* Mode Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
         <button
           type="button"
           onClick={() => setActiveTab('diagnosis')}
-          className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
+          className={`min-h-[40px] rounded-md px-3 py-1.5 text-xs font-semibold ${
             activeTab === 'diagnosis'
               ? 'bg-slate-900 text-white'
               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -1182,7 +1688,7 @@ export const BenchModule: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('execution')}
-          className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
+          className={`min-h-[40px] rounded-md px-3 py-1.5 text-xs font-semibold ${
             activeTab === 'execution'
               ? 'bg-slate-900 text-white'
               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -1195,12 +1701,10 @@ export const BenchModule: React.FC = () => {
       {splitView ? (
         <div
           data-testid="tablet-split-view"
-          className="grid gap-4 lg:grid-cols-12"
+          className="grid grid-cols-1 gap-4 lg:grid-cols-2"
         >
-          <div className="lg:col-span-7">
-            {activeTab === 'diagnosis' ? diagnosisPanel : executionPanel}
-          </div>
-          <div className="lg:col-span-5">{referenceSidebar}</div>
+          <div>{activeTab === 'diagnosis' ? diagnosisPanel : executionPanel}</div>
+          <div>{referenceSidebar}</div>
         </div>
       ) : (
         <div className="space-y-4">
@@ -1208,6 +1712,196 @@ export const BenchModule: React.FC = () => {
           {referenceSidebar}
         </div>
       )}
+
+      {/* FormSheet: Add Telemetry Reading */}
+      <FormSheet
+        open={telemetrySheetOpen}
+        onClose={() => setTelemetrySheetOpen(false)}
+        title={lang === 'en' ? 'Add Telemetry Reading' : 'Tambah Pembacaan Telemetri'}
+        subtitle={`${ticket.id} · ${ticket.device.model}`}
+        onSubmit={handleSheetTelemetrySubmit}
+        submitLabel={lang === 'en' ? 'Save Telemetry Reading' : 'Simpan Pembacaan Telemetri'}
+      >
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-700" htmlFor="sheet-tel-kind">
+            {lang === 'en' ? 'Telemetry Kind' : 'Jenis Telemetri'}
+          </label>
+          <select
+            id="sheet-tel-kind"
+            value={sheetTelKind}
+            onChange={(e) => setSheetTelKind(e.target.value as DiagnosticTelemetry['kind'])}
+            className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          >
+            <option value="usb_pd">usb_pd (L1+)</option>
+            <option value="panic_log">panic_log (L1+)</option>
+            <option value="adb_log">adb_log (L1+)</option>
+            <option value="diode_mode" disabled={!canUseMicrosoldering}>
+              diode_mode {!canUseMicrosoldering ? '(L3+ Locked)' : '(redOnGround)'}
+            </option>
+            <option value="dcps_rail" disabled={!canUseMicrosoldering}>
+              dcps_rail {!canUseMicrosoldering ? '(L3+ Locked)' : '(DCPS Cascade)'}
+            </option>
+          </select>
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-700" htmlFor="sheet-tel-label">
+            {lang === 'en' ? 'Rail / Probe Label' : 'Label Jalur / Probe'}
+          </label>
+          <input
+            id="sheet-tel-label"
+            type="text"
+            required
+            value={sheetTelLabel}
+            onChange={(e) => setSheetTelLabel(e.target.value)}
+            placeholder="e.g., USB-PD Tristar / VDD_MAIN"
+            className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          />
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-700" htmlFor="sheet-tel-value">
+            {lang === 'en' ? 'Measured Reading' : 'Nilai Pengukuran'}
+          </label>
+          <input
+            id="sheet-tel-value"
+            type="text"
+            required
+            value={sheetTelValue}
+            onChange={(e) => setSheetTelValue(e.target.value)}
+            placeholder="e.g., 5.0V / 0.02A or 0.002V"
+            className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          />
+        </div>
+        {sheetTelKind === 'diode_mode' && (
+          <label className="flex items-center gap-2 text-xs text-slate-700">
+            <input
+              type="checkbox"
+              checked={sheetTelRedOnGround}
+              onChange={(e) => setSheetTelRedOnGround(e.target.checked)}
+            />
+            <span>redOnGround polarity verified</span>
+          </label>
+        )}
+      </FormSheet>
+
+      {/* FormSheet: Log Repair Action */}
+      <FormSheet
+        open={repairSheetOpen}
+        onClose={() => setRepairSheetOpen(false)}
+        title={lang === 'en' ? 'Log Repair Action' : 'Catat Tindakan Perbaikan'}
+        subtitle={`${ticket.id} · ${issue.kbId} (invalidates prior QA checks)`}
+        onSubmit={handleSheetRepairSubmit}
+        submitLabel={lang === 'en' ? 'Save Repair Action' : 'Simpan Tindakan Perbaikan'}
+      >
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-700" htmlFor="sheet-repair-part">
+            {lang === 'en' ? 'Serialized PartInstance' : 'PartInstance Berseri'}
+          </label>
+          <select
+            id="sheet-repair-part"
+            value={sheetActionPartId || activePartInstanceId}
+            onChange={(e) => setSheetActionPartId(e.target.value)}
+            className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          >
+            {ticketPartInstances.map((pi) => (
+              <option key={pi.id} value={pi.id}>
+                {pi.id} — {pi.serialCode} ({pi.status})
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-700" htmlFor="sheet-repair-desc">
+            {lang === 'en' ? 'Action Description' : 'Deskripsi Tindakan'}
+          </label>
+          <textarea
+            id="sheet-repair-desc"
+            rows={3}
+            required
+            value={sheetActionDesc}
+            onChange={(e) => setSheetActionDesc(e.target.value)}
+            placeholder="Describe component swap, rework, or seal restoration..."
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          />
+        </div>
+        <label className="flex items-center gap-2 text-xs text-slate-700">
+          <input
+            type="checkbox"
+            checked={sheetActionCalibrated}
+            onChange={(e) => setSheetActionCalibrated(e.target.checked)}
+          />
+          <span>{lang === 'en' ? 'Calibration completed with this action' : 'Kalibrasi selesai bersama tindakan ini'}</span>
+        </label>
+        {sheetActionCalibrated && (
+          <input
+            type="text"
+            value={sheetActionCalNotes}
+            onChange={(e) => setSheetActionCalNotes(e.target.value)}
+            placeholder="Calibration notes (True Tone / Repair Assistant / BMS)"
+            className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          />
+        )}
+      </FormSheet>
+
+      {/* FormSheet: Request Escalation / Lead Review */}
+      <FormSheet
+        open={escalationSheetOpen}
+        onClose={() => setEscalationSheetOpen(false)}
+        title={lang === 'en' ? 'Request Escalation / Lead Review' : 'Minta Eskalasi / Tinjauan Lead'}
+        subtitle={`${ticket.id} · Current skill requirement: ${issue.requiredSkill}`}
+        onSubmit={handleEscalationSubmit}
+        submitLabel={lang === 'en' ? 'Escalate & Reassign Ticket' : 'Eskalasi & Tugaskan Ulang'}
+        submitVariant="success"
+      >
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-700" htmlFor="escalate-tier-select">
+            {lang === 'en' ? 'Target Skill Tier' : 'Target Tier Keahlian'}
+          </label>
+          <select
+            id="escalate-tier-select"
+            value={escalateTier}
+            onChange={(e) => setEscalateTier(e.target.value as SkillTier)}
+            className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          >
+            <option value="L2">L2 — Modular Swap</option>
+            <option value="L3">L3 — Microsoldering / OCA</option>
+            <option value="L4">L4 — Master Board / Data Recovery</option>
+            <option value="Outsource">Outsource — Vendor MicroLab</option>
+          </select>
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-700" htmlFor="escalate-tech-select">
+            {lang === 'en' ? 'Assign To Specialist / Lead' : 'Tugaskan ke Spesialis / Lead'}
+          </label>
+          <select
+            id="escalate-tech-select"
+            value={escalateTechId}
+            onChange={(e) => setEscalateTechId(e.target.value)}
+            className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          >
+            <option value="USR-LEAD">Arif (Lead Technician)</option>
+            {users
+              .filter((u) => ['tech_l2', 'tech_l3', 'tech_l4'].includes(u.role))
+              .map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.displayName} ({u.role})
+                </option>
+              ))}
+          </select>
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-700" htmlFor="escalate-notes-input">
+            {lang === 'en' ? 'Escalation Findings / Timebox Notes' : 'Temuan Eskalasi / Catatan Timebox'}
+          </label>
+          <textarea
+            id="escalate-notes-input"
+            rows={3}
+            value={escalateNotes}
+            onChange={(e) => setEscalateNotes(e.target.value)}
+            placeholder="Summarize USB-PD / panic-log findings or why L3/L4 intervention is needed..."
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          />
+        </div>
+      </FormSheet>
     </div>
   );
 };

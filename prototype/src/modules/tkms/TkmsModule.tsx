@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Code2,
   Cpu,
+  Edit3,
   FileJson,
   GitBranch,
   Layers,
@@ -12,13 +13,25 @@ import {
   PlusCircle,
   Search,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
+  Trash2,
   Wrench,
 } from 'lucide-react';
+import { ACTOR_SHELLS } from '../../auth/rbac';
 import sroCanonicalRaw from '../../data/sroCanonical.json';
-import { Badge, Card, EmptyState, Modal, SectionHeader } from '../../components/UiPrimitives';
+import {
+  ApprovalDecisionModal,
+  Badge,
+  Card,
+  ConfirmActionModal,
+  EmptyState,
+  FormSheet,
+  Modal,
+  SectionHeader,
+} from '../../components/UiPrimitives';
 import { useShopStore } from '../../store/shopStore';
-import type { ModuleDescriptor } from '../../types/domain';
+import type { ApprovalRequest, KbClaim, ModuleDescriptor } from '../../types/domain';
 
 type TkmsTab = 'playbooks' | 'glossary' | 'topology_eol' | 'claims_rag' | 'ingestion_jsonld';
 
@@ -234,8 +247,22 @@ function getTrustTier(wilsonScore: number): { tier: string; variant: 'green' | '
 }
 
 export const TkmsModule: React.FC = () => {
-  const { lang, policy, updatePolicy, tickets, selectedTicket, kbClaims, promoteTicketToKbClaim } =
-    useShopStore();
+  const {
+    lang,
+    effectiveRole,
+    policy,
+    updatePolicy,
+    tickets,
+    selectedTicket,
+    kbClaims,
+    approvalRequests,
+    promoteTicketToKbClaim,
+    updateKbClaim,
+    deleteKbClaim,
+    decideApproval,
+  } = useShopStore();
+
+  const canApproveTechnical = ACTOR_SHELLS[effectiveRole].canApproveTechnical;
 
   const [activeTab, setActiveTab] = useState<TkmsTab>('playbooks');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
@@ -253,6 +280,13 @@ export const TkmsModule: React.FC = () => {
   // Flywheel & Claims state
   const [claimSummary, setClaimSummary] = useState('');
   const [claimScopeTuple, setClaimScopeTuple] = useState('iPhone 13 Pro × Global × Rev-B × iOS 17');
+  const [editingClaim, setEditingClaim] = useState<KbClaim | null>(null);
+  const [editClaimEn, setEditClaimEn] = useState('');
+  const [editClaimId, setEditClaimId] = useState('');
+  const [editClaimErr, setEditClaimErr] = useState('');
+  const [deletingClaim, setDeletingClaim] = useState<KbClaim | null>(null);
+  const [decidingClaimApproval, setDecidingClaimApproval] = useState<ApprovalRequest | null>(null);
+  const [claimFeedback, setClaimFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   // RAG Copilot state
   const [ragQuery, setRagQuery] = useState('');
@@ -518,7 +552,7 @@ export const TkmsModule: React.FC = () => {
       />
 
       {/* Sub-navigation Tabs */}
-      <div className="flex flex-wrap gap-1.5 border-b border-slate-200 pb-2">
+      <div className="flex gap-1.5 overflow-x-auto border-b border-slate-200 pb-2">
         {(
           [
             {
@@ -560,7 +594,7 @@ export const TkmsModule: React.FC = () => {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
+              className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium transition ${
                 active
                   ? 'bg-slate-900 text-white shadow-xs'
                   : 'bg-white text-slate-600 hover:bg-slate-100'
@@ -577,9 +611,9 @@ export const TkmsModule: React.FC = () => {
       {activeTab === 'playbooks' && (
         <div className="space-y-4">
           <Card className="p-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative min-w-[220px] flex-1">
-                <Search className="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-slate-400" />
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+              <div className="relative w-full sm:min-w-[220px] sm:flex-1">
+                <Search className="pointer-events-none absolute top-3 left-2.5 h-4 w-4 text-slate-400" />
                 <input
                   type="text"
                   value={searchQuery}
@@ -589,7 +623,7 @@ export const TkmsModule: React.FC = () => {
                       ? 'Search KB ID, fault class, symptom, tag...'
                       : 'Cari ID KB, kelas fault, gejala, tag...'
                   }
-                  className="w-full rounded-md border border-slate-300 py-1.5 pr-3 pl-8 text-sm focus:border-blue-500 focus:outline-none"
+                  className="min-h-[40px] w-full rounded-md border border-slate-300 py-1.5 pr-3 pl-8 text-sm focus:border-blue-500 focus:outline-none"
                 />
               </div>
 
@@ -597,7 +631,7 @@ export const TkmsModule: React.FC = () => {
                 aria-label="Filter skill level"
                 value={levelFilter}
                 onChange={(e) => setLevelFilter(e.target.value)}
-                className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
+                className="min-h-[40px] w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 sm:w-auto"
               >
                 <option value="ALL">{lang === 'en' ? 'All Levels (L1–L4)' : 'Semua Level (L1–L4)'}</option>
                 <option value="L1_BASIC">L1 Basic</option>
@@ -610,7 +644,7 @@ export const TkmsModule: React.FC = () => {
                 aria-label="Filter service channel"
                 value={channelFilter}
                 onChange={(e) => setChannelFilter(e.target.value)}
-                className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
+                className="min-h-[40px] w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 sm:w-auto"
               >
                 <option value="ALL">{lang === 'en' ? 'All Channels' : 'Semua Kanal'}</option>
                 {uniqueChannels.map((ch) => (
@@ -624,7 +658,7 @@ export const TkmsModule: React.FC = () => {
                 aria-label="Filter OS scope"
                 value={osFilter}
                 onChange={(e) => setOsFilter(e.target.value)}
-                className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
+                className="min-h-[40px] w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 sm:w-auto"
               >
                 <option value="ALL">{lang === 'en' ? 'All OS Scopes' : 'Semua Cakupan OS'}</option>
                 {uniqueOsScopes.map((os) => (
@@ -638,7 +672,7 @@ export const TkmsModule: React.FC = () => {
                 aria-label="Filter compliance gate"
                 value={gateFilter}
                 onChange={(e) => setGateFilter(e.target.value)}
-                className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
+                className="min-h-[40px] w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 sm:w-auto"
               >
                 <option value="ALL">{lang === 'en' ? 'All Safety/Legal Gates' : 'Semua Gerbang Keamanan'}</option>
                 {Object.entries(GATE_LABELS).map(([k, lbl]) => (
@@ -650,11 +684,14 @@ export const TkmsModule: React.FC = () => {
             </div>
 
             {/* Category Pills C01..C14 */}
-            <div className="mt-3 flex flex-wrap gap-1.5">
+            <div
+              data-testid="tkms-category-pills"
+              className="mt-3 flex flex-nowrap gap-1.5 overflow-x-auto pb-1.5 sm:flex-wrap"
+            >
               <button
                 type="button"
                 onClick={() => setSelectedCategory('ALL')}
-                className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
+                className={`min-h-[40px] shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition ${
                   selectedCategory === 'ALL'
                     ? 'bg-blue-600 text-white'
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -667,7 +704,7 @@ export const TkmsModule: React.FC = () => {
                   key={cat.code}
                   type="button"
                   onClick={() => setSelectedCategory(cat.code)}
-                  className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
+                  className={`min-h-[40px] shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition ${
                     selectedCategory === cat.code
                       ? 'bg-blue-600 text-white'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -863,7 +900,7 @@ export const TkmsModule: React.FC = () => {
               <Badge variant="green">sro:causes+ Acyclic Verified</Badge>
             </div>
 
-            <div className="overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-2">
+            <div className="w-full max-w-full overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-2">
               <svg
                 viewBox="0 0 780 355"
                 className="h-[340px] w-full min-w-[680px]"
@@ -1076,117 +1113,246 @@ export const TkmsModule: React.FC = () => {
 
       {/* TAB 4: Atomic Claims Flywheel & Cited RAG Copilot */}
       {activeTab === 'claims_rag' && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          {/* Ticket-to-KB Flywheel + Atomic Claims */}
-          <Card className="p-4">
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900">
-                {lang === 'en'
-                  ? 'Atomic Claims, Wilson Trust Scores & Ticket-to-KB Flywheel'
-                  : 'Klaim Atomik, Skor Kepercayaan Wilson & Flywheel Tiket-ke-KB'}
-              </h3>
-              <Badge variant="blue">{kbClaims.length} Claims</Badge>
-            </div>
-
-            {activeTicket && (
-              <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50/70 p-3 text-xs">
-                <div className="font-semibold text-blue-950">
-                  Active Ticket: {activeTicket.id} ({activeTicket.device.brand} {activeTicket.device.model})
-                </div>
-                <div className="mt-2 grid gap-2">
-                  <input
-                    type="text"
-                    value={claimScopeTuple}
-                    onChange={(e) => setClaimScopeTuple(e.target.value)}
-                    aria-label="Scope tuple"
-                    className="rounded border border-blue-200 bg-white px-2.5 py-1 text-xs"
-                    placeholder="model × variant × board_rev × OS"
-                  />
-                  <input
-                    type="text"
-                    value={claimSummary}
-                    onChange={(e) => setClaimSummary(e.target.value)}
-                    aria-label="Claim summary"
-                    className="rounded border border-blue-200 bg-white px-2.5 py-1 text-xs"
-                    placeholder={
-                      lang === 'en'
-                        ? 'Enter atomic repair claim (or leave blank to use active symptom)...'
-                        : 'Masukkan klaim perbaikan atomik...'
-                    }
-                  />
-                  <button
-                    type="button"
-                    onClick={handlePromoteClaim}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
-                  >
-                    <PlusCircle className="h-3.5 w-3.5" />
-                    {lang === 'en'
-                      ? 'Promote Active Ticket to KB Claim'
-                      : 'Promosikan Tiket Aktif ke Klaim KB'}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <div className="space-y-2.5">
-              {kbClaims.map((claim) => {
-                const tier = getTrustTier(claim.wilsonScore);
-                return (
-                  <div key={claim.id} className="rounded-md border border-slate-200 p-3 text-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono font-bold text-slate-700">{claim.id}</span>
-                        <Badge variant="blue">{claim.kbId}</Badge>
-                        <Badge variant={tier.variant}>{tier.tier}</Badge>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <Badge variant="green">Wilson: {claim.wilsonScore.toFixed(2)}</Badge>
-                        <Badge variant="amber">6m SLA Review</Badge>
-                      </div>
-                    </div>
-                    <p className="mt-1.5 text-slate-700">
-                      {lang === 'en' ? claim.claimTextEn : claim.claimTextId}
-                    </p>
-                    <div className="mt-1.5 text-[11px] text-slate-500">
-                      Evidence: {claim.evidenceCount} · Votes: {claim.positiveVotes}/{claim.totalVotes}
-                      {claim.sourceTicketId ? ` · Source: ${claim.sourceTicketId}` : ''}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
-
-          {/* Cited RAG Bench Copilot with Strict Abstention */}
-          <Card className="p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
-                <MessageSquare className="h-4 w-4 text-blue-600" />
-                {lang === 'en' ? 'Cited RAG Bench Copilot' : 'Kopilot RAG Bench Tersitasi'}
-              </h3>
-              <Badge variant="green">200-Q Golden Eval: 94.5% (189/200)</Badge>
-            </div>
-
-            <form onSubmit={handleRunRag} className="flex gap-2">
-              <input
-                type="text"
-                value={ragQuery}
-                onChange={(e) => setRagQuery(e.target.value)}
-                aria-label="RAG Copilot query"
-                placeholder={
-                  lang === 'en'
-                    ? 'Ask bench question (e.g. "swollen battery", "ghost touch")...'
-                    : 'Tanya masalah bench (mis. "swollen battery", "ghost touch")...'
-                }
-                className="flex-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-blue-500 focus:outline-none"
-              />
+        <div className="space-y-4">
+          {claimFeedback && (
+            <div
+              role="status"
+              className={`flex items-center justify-between gap-2 rounded-lg border px-4 py-2.5 text-xs sm:text-sm ${
+                claimFeedback.kind === 'ok'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                  : 'border-red-200 bg-red-50 text-red-900'
+              }`}
+            >
+              <span>{claimFeedback.text}</span>
               <button
-                type="submit"
-                className="rounded-md bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                type="button"
+                onClick={() => setClaimFeedback(null)}
+                className="min-h-[32px] px-2 text-xs font-medium underline"
               >
-                {lang === 'en' ? 'Query KB' : 'Cari KB'}
+                {lang === 'en' ? 'Dismiss' : 'Tutup'}
               </button>
-            </form>
+            </div>
+          )}
+
+          {/* Pending KB Claim Approvals for Lead Tech / Owner / Superadmin */}
+          {canApproveTechnical && (
+            <Card className="border-amber-200 bg-amber-50/40 p-4">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-amber-700" />
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    {lang === 'en' ? 'Pending KB Claim Approvals' : 'Persetujuan Klaim KB Tertunda'}
+                  </h3>
+                </div>
+                <Badge
+                  variant={
+                    approvalRequests.filter((a) => a.kind === 'kb_claim' && a.status === 'pending').length > 0
+                      ? 'amber'
+                      : 'green'
+                  }
+                >
+                  {approvalRequests.filter((a) => a.kind === 'kb_claim' && a.status === 'pending').length}{' '}
+                  {lang === 'en' ? 'Pending' : 'Menunggu'}
+                </Badge>
+              </div>
+              {approvalRequests.filter((a) => a.kind === 'kb_claim' && a.status === 'pending').length === 0 ? (
+                <p className="text-xs text-slate-600">
+                  {lang === 'en'
+                    ? 'No pending KB Claim promotions awaiting technical review.'
+                    : 'Tidak ada promosi Klaim KB yang menunggu tinjauan teknis.'}
+                </p>
+              ) : (
+                <div data-testid="pending-kb-claim-approvals" className="grid gap-2.5 md:grid-cols-2">
+                  {approvalRequests
+                    .filter((a) => a.kind === 'kb_claim' && a.status === 'pending')
+                    .map((apr) => (
+                      <div
+                        key={apr.id}
+                        data-testid={`kb-approval-card-${apr.id}`}
+                        className="flex flex-col justify-between gap-2 rounded-lg border border-amber-200 bg-white p-3 text-xs"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <Badge variant="purple">{apr.targetId}</Badge>
+                            <span className="font-mono text-[11px] text-slate-500">{apr.id}</span>
+                          </div>
+                          <div className="mt-1.5 font-semibold text-slate-900">{apr.title}</div>
+                          <div className="mt-1 text-slate-600">{apr.notes}</div>
+                          <div className="mt-1 text-[11px] text-slate-500">
+                            {lang === 'en' ? 'By' : 'Oleh'}: {apr.requestedByName}
+                          </div>
+                        </div>
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => setDecidingClaimApproval(apr)}
+                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                          >
+                            <ShieldCheck className="h-3.5 w-3.5" />
+                            {lang === 'en' ? 'Approve / Reject' : 'Setujui / Tolak'}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </Card>
+          )}
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            {/* Ticket-to-KB Flywheel + Atomic Claims */}
+            <Card className="p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-slate-900">
+                  {lang === 'en'
+                    ? 'Atomic Claims, Wilson Trust Scores & Ticket-to-KB Flywheel'
+                    : 'Klaim Atomik, Skor Kepercayaan Wilson & Flywheel Tiket-ke-KB'}
+                </h3>
+                <Badge variant="blue">{kbClaims.length} Claims</Badge>
+              </div>
+
+              {activeTicket && (
+                <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50/70 p-3 text-xs">
+                  <div className="font-semibold text-blue-950">
+                    Active Ticket: {activeTicket.id} ({activeTicket.device.brand} {activeTicket.device.model})
+                  </div>
+                  <div className="mt-2 grid gap-2">
+                    <input
+                      type="text"
+                      value={claimScopeTuple}
+                      onChange={(e) => setClaimScopeTuple(e.target.value)}
+                      aria-label="Scope tuple"
+                      className="min-h-[40px] rounded border border-blue-200 bg-white px-2.5 py-1.5 text-xs"
+                      placeholder="model × variant × board_rev × OS"
+                    />
+                    <input
+                      type="text"
+                      value={claimSummary}
+                      onChange={(e) => setClaimSummary(e.target.value)}
+                      aria-label="Claim summary"
+                      className="min-h-[40px] rounded border border-blue-200 bg-white px-2.5 py-1.5 text-xs"
+                      placeholder={
+                        lang === 'en'
+                          ? 'Enter atomic repair claim (or leave blank to use active symptom)...'
+                          : 'Masukkan klaim perbaikan atomik...'
+                      }
+                    />
+                    <button
+                      type="button"
+                      onClick={handlePromoteClaim}
+                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                    >
+                      <PlusCircle className="h-3.5 w-3.5" />
+                      {lang === 'en'
+                        ? 'Promote Active Ticket to KB Claim'
+                        : 'Promosikan Tiket Aktif ke Klaim KB'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-2.5">
+                {kbClaims.map((claim) => {
+                  const tier = getTrustTier(claim.wilsonScore);
+                  const pendingApr = approvalRequests.find(
+                    (a) => a.kind === 'kb_claim' && a.targetId === claim.id && a.status === 'pending'
+                  );
+                  return (
+                    <div
+                      key={claim.id}
+                      data-testid={`kb-claim-card-${claim.id}`}
+                      className="rounded-md border border-slate-200 p-3 text-xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-mono font-bold text-slate-700">{claim.id}</span>
+                          <Badge variant="blue">{claim.kbId}</Badge>
+                          <Badge variant={tier.variant}>{tier.tier}</Badge>
+                          {claim.approvalStatus === 'approved' && (
+                            <Badge variant="green">{lang === 'en' ? 'Approved' : 'Disetujui'}</Badge>
+                          )}
+                          {claim.approvalStatus === 'rejected' && (
+                            <Badge variant="red">{lang === 'en' ? 'Rejected' : 'Ditolak'}</Badge>
+                          )}
+                          {!claim.approvalStatus && pendingApr && (
+                            <Badge variant="amber">{lang === 'en' ? 'Pending Approval' : 'Menunggu Persetujuan'}</Badge>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge variant="green">Wilson: {claim.wilsonScore.toFixed(2)}</Badge>
+                          <Badge variant="amber">6m SLA Review</Badge>
+                        </div>
+                      </div>
+                      <p className="mt-1.5 text-slate-700">
+                        {lang === 'en' ? claim.claimTextEn : claim.claimTextId}
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-[11px] text-slate-500">
+                          Evidence: {claim.evidenceCount} · Votes: {claim.positiveVotes}/{claim.totalVotes}
+                          {claim.sourceTicketId ? ` · Source: ${claim.sourceTicketId}` : ''}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            aria-label={`Edit ${claim.id}`}
+                            onClick={() => {
+                              setEditingClaim(claim);
+                              setEditClaimEn(claim.claimTextEn);
+                              setEditClaimId(claim.claimTextId);
+                              setEditClaimErr('');
+                            }}
+                            className="inline-flex min-h-[40px] items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                          >
+                            <Edit3 className="h-3 w-3" />
+                            {lang === 'en' ? 'Edit' : 'Ubah'}
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Delete ${claim.id}`}
+                            onClick={() => setDeletingClaim(claim)}
+                            className="inline-flex min-h-[40px] items-center gap-1 rounded border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] font-medium text-red-700 hover:bg-red-100"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            {lang === 'en' ? 'Delete' : 'Hapus'}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+
+            {/* Cited RAG Bench Copilot with Strict Abstention */}
+            <Card className="p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                  <MessageSquare className="h-4 w-4 text-blue-600" />
+                  {lang === 'en' ? 'Cited RAG Bench Copilot' : 'Kopilot RAG Bench Tersitasi'}
+                </h3>
+                <Badge variant="green">200-Q Golden Eval: 94.5% (189/200)</Badge>
+              </div>
+
+              <form onSubmit={handleRunRag} className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  type="text"
+                  value={ragQuery}
+                  onChange={(e) => setRagQuery(e.target.value)}
+                  aria-label="RAG Copilot query"
+                  placeholder={
+                    lang === 'en'
+                      ? 'Ask bench question (e.g. "swollen battery", "ghost touch")...'
+                      : 'Tanya masalah bench (mis. "swollen battery", "ghost touch")...'
+                  }
+                  className="min-h-[40px] flex-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-blue-500 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="min-h-[40px] rounded-md bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                >
+                  {lang === 'en' ? 'Query KB' : 'Cari KB'}
+                </button>
+              </form>
 
             {ragResult && (
               <div className="mt-4 space-y-3">
@@ -1252,6 +1418,7 @@ export const TkmsModule: React.FC = () => {
               </div>
             )}
           </Card>
+          </div>
         </div>
       )}
 
@@ -1260,15 +1427,15 @@ export const TkmsModule: React.FC = () => {
         <div className="grid gap-4 lg:grid-cols-2">
           {/* Content Ingestion Pipeline */}
           <Card className="p-4">
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-slate-900">
                 {lang === 'en' ? 'Content Ingestion Pipeline (tkmsMode)' : 'Pipeline Ingesti Konten (tkmsMode)'}
               </h3>
-              <div className="flex gap-1">
+              <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
                   onClick={() => updatePolicy('tkmsMode', 'link_first_ip_safe')}
-                  className={`rounded px-2.5 py-1 text-xs font-medium ${
+                  className={`min-h-[40px] rounded px-2.5 py-1.5 text-xs font-medium ${
                     policy.tkmsMode === 'link_first_ip_safe'
                       ? 'bg-emerald-600 text-white'
                       : 'bg-slate-100 text-slate-700'
@@ -1279,7 +1446,7 @@ export const TkmsModule: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => updatePolicy('tkmsMode', 'multimodal_scraper_ai')}
-                  className={`rounded px-2.5 py-1 text-xs font-medium ${
+                  className={`min-h-[40px] rounded px-2.5 py-1.5 text-xs font-medium ${
                     policy.tkmsMode === 'multimodal_scraper_ai'
                       ? 'bg-purple-600 text-white'
                       : 'bg-slate-100 text-slate-700'
@@ -1362,8 +1529,8 @@ export const TkmsModule: React.FC = () => {
             </div>
 
             {/* Interactive Gate Overrides for Testing / Verification */}
-            <div className="mb-3 grid grid-cols-2 gap-2 rounded-md border border-slate-200 bg-slate-50 p-2.5 text-xs">
-              <label className="flex items-center gap-2">
+            <div className="mb-3 grid grid-cols-1 gap-2 rounded-md border border-slate-200 bg-slate-50 p-2.5 text-xs sm:grid-cols-2">
+              <label className="flex min-h-[36px] items-center gap-2">
                 <input
                   type="checkbox"
                   checked={effectiveOwnership}
@@ -1371,7 +1538,7 @@ export const TkmsModule: React.FC = () => {
                 />
                 <span>ownershipVerified</span>
               </label>
-              <label className="flex items-center gap-2">
+              <label className="flex min-h-[36px] items-center gap-2">
                 <input
                   type="checkbox"
                   checked={effectiveStolenCheck}
@@ -1379,7 +1546,7 @@ export const TkmsModule: React.FC = () => {
                 />
                 <span>stolenCheckPassed</span>
               </label>
-              <label className="flex items-center gap-2">
+              <label className="flex min-h-[36px] items-center gap-2">
                 <input
                   type="checkbox"
                   checked={effectiveB3Logged}
@@ -1387,7 +1554,7 @@ export const TkmsModule: React.FC = () => {
                 />
                 <span>b3HazmatDisposalLogged</span>
               </label>
-              <label className="flex items-center gap-2">
+              <label className="flex min-h-[36px] items-center gap-2">
                 <input
                   type="checkbox"
                   checked={effectiveOriginalImei}
@@ -1402,33 +1569,35 @@ export const TkmsModule: React.FC = () => {
               {section10Checks.map((chk) => (
                 <div
                   key={chk.ruleId}
-                  className={`flex items-start justify-between gap-2 rounded-md border p-2 text-xs ${
+                  className={`flex flex-col gap-2 rounded-md border p-2.5 text-xs sm:flex-row sm:items-start sm:justify-between ${
                     chk.passed
                       ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
                       : 'border-red-300 bg-red-50 text-red-900'
                   }`}
                 >
-                  <div className="flex items-start gap-2">
+                  <div className="flex min-w-0 items-start gap-2">
                     {chk.passed ? (
                       <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
                     ) : (
                       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-600" />
                     )}
-                    <div>
-                      <div className="font-semibold">
+                    <div className="min-w-0">
+                      <div className="font-semibold break-words">
                         {chk.ruleId}: {lang === 'en' ? chk.labelEn : chk.labelId}
                       </div>
-                      <div className="font-mono text-[11px] opacity-80">{chk.detail}</div>
+                      <div className="font-mono text-[11px] break-all opacity-80">{chk.detail}</div>
                     </div>
                   </div>
-                  <Badge variant={chk.passed ? 'green' : 'red'}>
-                    {chk.passed ? 'PASS' : 'VIOLATION'}
-                  </Badge>
+                  <div className="shrink-0">
+                    <Badge variant={chk.passed ? 'green' : 'red'}>
+                      {chk.passed ? 'PASS' : 'VIOLATION'}
+                    </Badge>
+                  </div>
                 </div>
               ))}
             </div>
 
-            <pre className="max-h-56 overflow-auto rounded-md bg-slate-900 p-3 font-mono text-[11px] text-slate-100">
+            <pre className="max-h-56 w-full max-w-full overflow-x-auto overflow-y-auto rounded-md bg-slate-900 p-3 font-mono text-[11px] text-slate-100">
               {JSON.stringify(visitSnapshotJsonLd, null, 2)}
             </pre>
           </Card>
@@ -1448,7 +1617,7 @@ export const TkmsModule: React.FC = () => {
           <button
             type="button"
             onClick={() => setModalKbId(null)}
-            className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
+            className="min-h-[40px] rounded-md bg-slate-900 px-4 py-2 text-xs font-semibold text-white"
           >
             {lang === 'en' ? 'Close' : 'Tutup'}
           </button>
@@ -1488,7 +1657,7 @@ export const TkmsModule: React.FC = () => {
                 ))}
               </ol>
             </div>
-            <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5 font-mono text-[11px]">
+            <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5 font-mono text-[11px] break-words">
               <div>Fault Classes: {modalArticle.sro_mapping.fault_classes.join(', ')}</div>
               <div>Components: {modalArticle.sro_mapping.component_iris.join(', ')}</div>
               <div>
@@ -1503,7 +1672,7 @@ export const TkmsModule: React.FC = () => {
                     key={rid}
                     type="button"
                     onClick={() => setModalKbId(rid)}
-                    className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[11px] text-blue-700 hover:bg-blue-100"
+                    className="min-h-[36px] rounded border border-blue-200 bg-blue-50 px-2.5 py-1 font-mono text-[11px] text-blue-700 hover:bg-blue-100"
                   >
                     {rid}
                   </button>
@@ -1513,6 +1682,128 @@ export const TkmsModule: React.FC = () => {
           </div>
         )}
       </Modal>
+
+      {/* Edit KB Claim FormSheet */}
+      <FormSheet
+        open={Boolean(editingClaim)}
+        onClose={() => setEditingClaim(null)}
+        title={
+          editingClaim
+            ? lang === 'en'
+              ? `Edit KB Claim — ${editingClaim.id}`
+              : `Ubah Klaim KB — ${editingClaim.id}`
+            : ''
+        }
+        subtitle={editingClaim ? `KB: ${editingClaim.kbId}` : undefined}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!editingClaim) return;
+          if (!editClaimEn.trim() || !editClaimId.trim()) {
+            setEditClaimErr(
+              lang === 'en'
+                ? 'Both English and Indonesian claim texts are required.'
+                : 'Teks klaim Bahasa Inggris dan Indonesia wajib diisi.'
+            );
+            return;
+          }
+          updateKbClaim(editingClaim.id, editClaimEn.trim(), editClaimId.trim());
+          setClaimFeedback({
+            kind: 'ok',
+            text:
+              lang === 'en'
+                ? `Updated KB Claim ${editingClaim.id}.`
+                : `Klaim KB ${editingClaim.id} diperbarui.`,
+          });
+          setEditingClaim(null);
+        }}
+        submitLabel={lang === 'en' ? 'Save Claim' : 'Simpan Klaim'}
+      >
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-700">
+            {lang === 'en' ? 'Claim Text (English)' : 'Teks Klaim (Inggris)'}
+          </label>
+          <textarea
+            aria-label="Claim Text English"
+            rows={3}
+            value={editClaimEn}
+            onChange={(e) => {
+              setEditClaimEn(e.target.value);
+              setEditClaimErr('');
+            }}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+          />
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-700">
+            {lang === 'en' ? 'Claim Text (Indonesian)' : 'Teks Klaim (Indonesia)'}
+          </label>
+          <textarea
+            aria-label="Claim Text Indonesian"
+            rows={3}
+            value={editClaimId}
+            onChange={(e) => {
+              setEditClaimId(e.target.value);
+              setEditClaimErr('');
+            }}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+          />
+          {editClaimErr && <p className="mt-1 text-xs font-medium text-red-600">{editClaimErr}</p>}
+        </div>
+      </FormSheet>
+
+      {/* Delete KB Claim ConfirmActionModal */}
+      <ConfirmActionModal
+        open={Boolean(deletingClaim)}
+        onClose={() => setDeletingClaim(null)}
+        title={
+          lang === 'en'
+            ? `Delete KB Claim ${deletingClaim?.id ?? ''}`
+            : `Hapus Klaim KB ${deletingClaim?.id ?? ''}`
+        }
+        description={
+          lang === 'en'
+            ? `Remove atomic claim ${deletingClaim?.id ?? ''} (${deletingClaim?.kbId ?? ''}) from the KB flywheel? This action is recorded in the audit log.`
+            : `Hapus klaim atomik ${deletingClaim?.id ?? ''} (${deletingClaim?.kbId ?? ''}) dari flywheel KB? Tindakan ini dicatat di log audit.`
+        }
+        confirmLabel={lang === 'en' ? 'Delete Claim' : 'Hapus Klaim'}
+        requireReason={false}
+        onConfirm={() => {
+          if (!deletingClaim) return;
+          deleteKbClaim(deletingClaim.id);
+          setClaimFeedback({
+            kind: 'ok',
+            text:
+              lang === 'en'
+                ? `Deleted KB Claim ${deletingClaim.id}.`
+                : `Klaim KB ${deletingClaim.id} dihapus.`,
+          });
+          setDeletingClaim(null);
+        }}
+      />
+
+      {/* Approve / Reject Pending KB Claim Modal */}
+      <ApprovalDecisionModal
+        open={Boolean(decidingClaimApproval)}
+        onClose={() => setDecidingClaimApproval(null)}
+        title={decidingClaimApproval?.title ?? ''}
+        summary={decidingClaimApproval?.notes ?? ''}
+        onDecide={(decision, reason) => {
+          if (!decidingClaimApproval) return;
+          const res = decideApproval(decidingClaimApproval.id, decision, reason);
+          if (res.ok) {
+            setClaimFeedback({
+              kind: 'ok',
+              text:
+                lang === 'en'
+                  ? `KB Claim ${decidingClaimApproval.targetId} ${decision}.`
+                  : `Klaim KB ${decidingClaimApproval.targetId} ${decision === 'approved' ? 'disetujui' : 'ditolak'}.`,
+            });
+          } else {
+            setClaimFeedback({ kind: 'err', text: res.error ?? 'Approval failed' });
+          }
+          setDecidingClaimApproval(null);
+        }}
+      />
     </div>
   );
 };

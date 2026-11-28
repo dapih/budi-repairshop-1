@@ -13,13 +13,17 @@ export const STAGE_LABELS: Record<TicketStage, { en: string; id: string }> = {
 };
 
 export const ROLE_LABELS: Record<UserRole, { en: string; id: string }> = {
+  superadmin: { en: 'Superadmin (All Access)', id: 'Superadmin (Akses Penuh)' },
   owner: { en: 'Owner / Manager', id: 'Pemilik / Manajer' },
   front_desk: { en: 'Front Desk / CS', id: 'Kasir / CS' },
-  tech_l1: { en: 'Tech L1 (Triage/SW)', id: 'Teknisi L1 (Triage/SW)' },
+  lead_tech: { en: 'Lead Technician', id: 'Kepala Teknisi' },
+  tech_l1: { en: 'Tech L1 (Triage/SW)', id: 'Teknisi L1 (Triase/SW)' },
   tech_l2: { en: 'Tech L2 (Modular)', id: 'Teknisi L2 (Modular)' },
   tech_l3: { en: 'Tech L3 (Microsolder)', id: 'Teknisi L3 (Mikrosolder)' },
   tech_l4: { en: 'Tech L4 (Master/Data)', id: 'Teknisi L4 (Master/Data)' },
-  warehouse: { en: 'Warehouse / Parts', id: 'Gudang / Suku Cadang' },
+  qc_tester: { en: 'QC / Tester', id: 'QC / Penguji' },
+  warehouse: { en: 'Warehouse (Gudang)', id: 'Gudang (Stok Fisik)' },
+  procurement: { en: 'Procurement (Purchasing)', id: 'Pengadaan (Purchasing)' },
   customer_portal: { en: 'Customer Portal', id: 'Portal Pelanggan' },
 };
 
@@ -40,6 +44,13 @@ export const UI_DICT: Record<
     multiRoleActive: string;
     accessRestricted: string;
     switchRoleHint: string;
+    signOut: string;
+    signIn: string;
+    pendingApprovals: string;
+    impersonatingPrefix: string;
+    exitImpersonation: string;
+    sqliteReady: string;
+    moreMenu: string;
   }
 > = {
   en: {
@@ -48,7 +59,7 @@ export const UI_DICT: Record<
     roleLabel: 'Role',
     ticketLabel: 'Active Ticket',
     policiesLabel: 'Policies',
-    resetDemo: 'Reset Demo Data',
+    resetDemo: 'Reset Demo DB',
     noModulesTitle: 'No Feature Modules Loaded Yet',
     noModulesDesc:
       'Foundation shell is ready. Feature modules placed in src/modules/<slug>/*Module.tsx will auto-register here.',
@@ -57,7 +68,14 @@ export const UI_DICT: Record<
     soloCounterActive: 'Solo Counter',
     multiRoleActive: 'Multi-Role',
     accessRestricted: 'Role View Notice',
-    switchRoleHint: 'Switch role in the topbar to test other permissions.',
+    switchRoleHint: 'Switch role or sign in as another actor to test these permissions.',
+    signOut: 'Sign Out',
+    signIn: 'Sign In',
+    pendingApprovals: 'Approvals',
+    impersonatingPrefix: 'Viewing As',
+    exitImpersonation: 'Exit View-As',
+    sqliteReady: 'SQLite WASM',
+    moreMenu: 'Menu',
   },
   id: {
     brandName: 'Budi Repair Shop',
@@ -65,7 +83,7 @@ export const UI_DICT: Record<
     roleLabel: 'Peran',
     ticketLabel: 'Tiket Aktif',
     policiesLabel: 'Kebijakan',
-    resetDemo: 'Reset Data Demo',
+    resetDemo: 'Reset DB Demo',
     noModulesTitle: 'Belum Ada Modul Fitur Terpasang',
     noModulesDesc:
       'Kerangka dasar siap. Modul fitur di src/modules/<slug>/*Module.tsx akan otomatis terdaftar di sini.',
@@ -74,7 +92,14 @@ export const UI_DICT: Record<
     soloCounterActive: 'Konter Tunggal',
     multiRoleActive: 'Multi-Peran',
     accessRestricted: 'Info Hak Akses Peran',
-    switchRoleHint: 'Ubah peran di bilah atas untuk mencoba izin lainnya.',
+    switchRoleHint: 'Ganti peran atau masuk sebagai aktor lain untuk menguji izin ini.',
+    signOut: 'Keluar',
+    signIn: 'Masuk',
+    pendingApprovals: 'Persetujuan',
+    impersonatingPrefix: 'Melihat Sebagai',
+    exitImpersonation: 'Tutup Simulasi',
+    sqliteReady: 'SQLite WASM',
+    moreMenu: 'Menu',
   },
 };
 
