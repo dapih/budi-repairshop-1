@@ -1,0 +1,587 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/schemas/visit-snapshot-export.schema.json",
+  "title": "Smartphone Repair Ontology (SRO v2.1.0) — PII-Redacted VisitSnapshot Export & JSON-LD Contract",
+  "description": "Closed-world JSON Schema validation contract for projecting PostgreSQL VisitSnapshot records and v2.1.0 KM service_issue classifications into stateless OWL 2 DL / SHACL semantic graphs without exposing customer PII. Includes the authoritative @context seam mapping.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "@context",
+    "@id",
+    "@type",
+    "ontology_version",
+    "policy_version",
+    "captured_at",
+    "snapshot_hash",
+    "pii_redacted",
+    "device",
+    "ticket",
+    "mounted_assemblies",
+    "consent_gates",
+    "safety_hazards",
+    "issues"
+  ],
+  "properties": {
+    "@context": {
+      "description": "Authoritative JSON-LD context mapping closed-world SQL/JSON keys to sro:, prov:, sosa:, skos:, and xsd: IRIs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sro", "ex", "prov", "sosa", "skos", "xsd"],
+      "properties": {
+        "sro": { "const": "https://example.org/sro#" },
+        "ex": { "const": "https://example.org/data#" },
+        "prov": { "const": "http://www.w3.org/ns/prov#" },
+        "sosa": { "const": "http://www.w3.org/ns/sosa/" },
+        "skos": { "const": "http://www.w3.org/2004/02/skos/core#" },
+        "xsd": { "const": "http://www.w3.org/2001/XMLSchema#" },
+        "ontology_version": { "const": "sro:ontologyVersion" },
+        "policy_version": { "const": "sro:policyVersion" },
+        "captured_at": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["@id", "@type"],
+          "properties": {
+            "@id": { "const": "sro:capturedAt" },
+            "@type": { "const": "xsd:dateTime" }
+          }
+        },
+        "snapshot_hash": { "const": "sro:snapshotHash" },
+        "device": { "const": "sro:snapshotOfDevice" },
+        "ticket": { "const": "sro:belongsToTicket" },
+        "mounted_assemblies": { "const": "sro:hasMountedAssembly" },
+        "issues": { "const": "sro:hasServiceIssue" },
+        "battery_health_pct": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["@id", "@type"],
+          "properties": {
+            "@id": { "const": "sro:batteryHealthPct" },
+            "@type": { "const": "xsd:integer" }
+          }
+        },
+        "lock_states": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["@id", "@type"],
+          "properties": {
+            "@id": { "const": "sro:hasLockState" },
+            "@type": { "const": "@vocab" }
+          }
+        },
+        "credential_present": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["@id", "@type"],
+          "properties": {
+            "@id": { "const": "sro:credentialPresent" },
+            "@type": { "const": "xsd:boolean" }
+          }
+        },
+        "technical_clearance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["@id", "@type"],
+          "properties": {
+            "@id": { "const": "sro:hasTechnicalClearance" },
+            "@type": { "const": "@vocab" }
+          }
+        },
+        "estimated_cost_total": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["@id", "@type"],
+          "properties": {
+            "@id": { "const": "sro:estimatedRepairCost" },
+            "@type": { "const": "xsd:decimal" }
+          }
+        },
+        "replacement_value": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["@id", "@type"],
+          "properties": {
+            "@id": { "const": "sro:replacementValue" },
+            "@type": { "const": "xsd:decimal" }
+          }
+        },
+        "eol_assessments": { "const": "sro:subjectOf" },
+        "kb_code": { "const": "sro:kbCode" },
+        "category_code": { "const": "sro:categoryCode" },
+        "os_family_scope": { "const": "sro:osFamilyScope" },
+        "urgency_level": { "const": "sro:hasUrgencyLevel" },
+        "diy_level": { "const": "sro:hasDIYLevel" },
+        "cost_band": { "const": "sro:hasCostBand" },
+        "service_channel": { "const": "sro:recommendedChannel" },
+        "required_tech_level": { "const": "sro:requiresTechnicianLevel" },
+        "difficulty_1_to_5": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["@id", "@type"],
+          "properties": {
+            "@id": { "const": "sro:difficultyNumeric" },
+            "@type": { "const": "xsd:integer" }
+          }
+        },
+        "b3_hazmat_disposal_logged": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["@id", "@type"],
+          "properties": {
+            "@id": { "const": "sro:b3HazmatRequired" },
+            "@type": { "const": "xsd:boolean" }
+          }
+        },
+        "original_imei_verified": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["@id", "@type"],
+          "properties": {
+            "@id": { "const": "sro:originalImeiOnly" },
+            "@type": { "const": "xsd:boolean" }
+          }
+        },
+        "ownership_verified": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["@id", "@type"],
+          "properties": {
+            "@id": { "const": "sro:ownershipVerificationRequired" },
+            "@type": { "const": "xsd:boolean" }
+          }
+        },
+        "linked_topological_faults": { "const": "sro:kbTopologyLink" }
+      }
+    },
+    "@id": { "type": "string", "format": "uri" },
+    "@type": { "const": "sro:VisitSnapshot" },
+    "ontology_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$", "examples": ["2.1.0", "2.0.0"] },
+    "policy_version": { "type": "string", "minLength": 4 },
+    "captured_at": { "type": "string", "format": "date-time" },
+    "snapshot_hash": { "type": "string", "minLength": 16 },
+    "pii_redacted": {
+      "const": true,
+      "description": "Hard guard: only snapshots scrubbed of custody_pii records may be exported."
+    },
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["@id", "@type", "device_token", "brand", "model_name", "soc_architecture", "replacement_value"],
+      "properties": {
+        "@id": { "type": "string", "format": "uri" },
+        "@type": { "const": "sro:Device" },
+        "device_token": { "type": "string", "format": "uuid" },
+        "brand": { "type": "string" },
+        "model_name": { "type": "string" },
+        "regional_variant": { "type": ["string", "null"] },
+        "board_revision": { "type": ["string", "null"] },
+        "soc_architecture": { "type": "string" },
+        "os_family": { "type": "string", "enum": ["iOS", "Android"] },
+        "os_build": { "type": "string" },
+        "max_supported_api": { "type": ["integer", "null"], "minimum": 1 },
+        "battery_health_pct": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
+        "lock_states": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "sro:activationLocked", "sro:frpLocked", "sro:knoxEfuseTripped",
+              "sro:bootloaderUnlocked", "sro:miAccountLocked", "sro:edlAuthLocked",
+              "sro:carrierLocked", "sro:unlocked"
+            ]
+          }
+        },
+        "credential_present": { "type": "boolean" },
+        "technical_clearance": {
+          "type": "string",
+          "enum": ["sro:technicallyViable", "sro:technicallyCondemned"]
+        },
+        "replacement_value": { "type": "number", "minimum": 0 }
+      }
+    },
+    "ticket": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["@id", "@type", "ticket_code", "intake_shop_iri", "intake_at", "estimated_cost_total"],
+      "properties": {
+        "@id": { "type": "string", "format": "uri" },
+        "@type": { "const": "sro:RepairTicket" },
+        "ticket_code": { "type": "string" },
+        "intake_shop_iri": { "type": "string" },
+        "intake_at": { "type": "string", "format": "date-time" },
+        "diagnostic_cost_cap": { "type": ["number", "null"], "minimum": 0 },
+        "estimated_cost_total": { "type": "number", "minimum": 0 },
+        "prior_ticket_id": { "type": ["string", "null"], "format": "uuid" }
+      }
+    },
+    "custody_baseline": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["cosmetic_notes", "frame_bent", "liquid_indicator_tripped", "sim_card_held", "case_accessory_held"],
+      "properties": {
+        "cosmetic_notes": { "type": "string" },
+        "frame_bent": { "type": "boolean" },
+        "liquid_indicator_tripped": { "type": "boolean" },
+        "sim_card_held": { "type": "boolean" },
+        "case_accessory_held": { "type": "boolean" },
+        "loaner_device_id": { "type": ["string", "null"] }
+      }
+    },
+    "consent_gates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ownership_verified", "stolen_check_passed", "passcode_consent",
+        "data_backup_confirmed", "factory_wipe_waiver", "destructive_dr_waiver",
+        "liquid_zero_warranty_waiver"
+      ],
+      "properties": {
+        "ownership_verified": { "type": "boolean" },
+        "stolen_check_passed": { "type": "boolean" },
+        "passcode_consent": { "type": "boolean" },
+        "data_backup_confirmed": { "type": "boolean" },
+        "factory_wipe_waiver": { "type": "boolean" },
+        "destructive_dr_waiver": { "type": "boolean" },
+        "liquid_zero_warranty_waiver": { "type": "boolean" }
+      }
+    },
+    "safety_hazards": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/SafetyHazardObservation" }
+    },
+    "mounted_assemblies": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/MountedAssembly" }
+    },
+    "issues": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/ServiceIssue" }
+    },
+    "eol_assessments": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/EOLAssessment" }
+    },
+    "release_disposition": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["disposition", "customer_notified"],
+      "properties": {
+        "disposition": {
+          "type": "string",
+          "enum": [
+            "repaired_released", "released_with_disclosed_limitations",
+            "returned_unrepaired", "destructive_data_recovery_only",
+            "salvage_donor_intake", "abandoned_lien_disposal"
+          ]
+        },
+        "disclosed_limitations": { "type": ["string", "null"] },
+        "customer_notified": { "type": "boolean" },
+        "released_at": { "type": ["string", "null"], "format": "date-time" }
+      }
+    }
+  },
+  "$defs": {
+    "SafetyHazardObservation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["@id", "@type", "hazard_type", "is_hazardous_hold", "observed_at"],
+      "properties": {
+        "@id": { "type": "string", "format": "uri" },
+        "@type": { "const": "sro:SafetyHazardObservation" },
+        "hazard_type": {
+          "type": "string",
+          "enum": ["swollen_li_ion", "active_liquid_ingress", "primary_rail_dead_short", "thermal_runaway_risk"]
+        },
+        "is_hazardous_hold": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "observed_at": { "type": "string", "format": "date-time" },
+        "mitigated_at": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "MountedAssembly": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "@id", "@type", "meronymy_level", "component_token",
+        "is_identity_bearing", "functional_status", "donor_clearance"
+      ],
+      "properties": {
+        "@id": { "type": "string", "format": "uri" },
+        "@type": { "type": "string", "pattern": "^sro:[A-Za-z0-9]+$" },
+        "meronymy_level": { "type": "integer", "enum": [1, 2, 3] },
+        "component_token": { "type": "string" },
+        "quartet_binding_id": { "type": ["string", "null"] },
+        "imei_tokens": { "type": "array", "items": { "type": "string" } },
+        "is_identity_bearing": { "type": "boolean" },
+        "functional_status": { "type": "string", "enum": ["sro:functional", "sro:degraded", "sro:nonFunctional"] },
+        "donor_clearance": { "type": "string", "enum": ["sro:donorCleared", "sro:donorBlocked"] }
+      }
+    },
+    "ServiceIssue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["@id", "@type", "affected_function_iri", "severity", "data_risk", "symptom_reports", "test_runs", "fault_assessments"],
+      "properties": {
+        "@id": { "type": "string", "format": "uri" },
+        "@type": { "const": "sro:ServiceIssue" },
+        "affected_function_iri": { "type": "string" },
+        "kb_code": { "type": ["string", "null"], "pattern": "^KB-C(0[1-9]|1[0-4])-[0-9]{2}[a-z]?$" },
+        "category_code": { "type": ["string", "null"], "pattern": "^C(0[1-9]|1[0-4])$" },
+        "os_family_scope": { "type": ["string", "null"], "enum": ["Cross-Platform", "Android-Primary", "Android-Only", "iOS-Primary", null] },
+        "severity": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "data_risk": { "type": "string", "enum": ["none", "low", "medium", "high", "critical"] },
+        "urgency_level": { "type": ["string", "null"], "enum": ["LOW", "MEDIUM", "HIGH", "IMMEDIATE", null] },
+        "diy_level": { "type": ["string", "null"], "enum": ["SELF_SERVICE_OK", "GUIDED_DIY", "TECHNICIAN_RECOMMENDED", "TECHNICIAN_REQUIRED", "MASTER_SPECIALIST_ONLY", null] },
+        "cost_band": { "type": ["string", "null"], "enum": ["LOW", "MEDIUM", "MEDIUM_HIGH", "HIGH_VARIABLE", null] },
+        "service_channel": { "type": ["string", "null"], "enum": ["SELF_SERVICE", "CS_HELPDESK_GUIDED", "WALKIN_HARDWARE", "SPECIALIZED_DISPLAY_REFURB", "ADVANCED_MICROSOLDERING", "BOARD_DATA_SPECIALIST", null] },
+        "required_tech_level": { "type": ["string", "null"], "enum": ["L1_BASIC", "L2_HARDWARE_SWAP", "L3_MICROSOLDERING", "L4_MASTER_BOARD_DATA", null] },
+        "difficulty_1_to_5": { "type": ["integer", "null"], "minimum": 1, "maximum": 5 },
+        "b3_hazmat_disposal_logged": { "type": "boolean" },
+        "original_imei_verified": { "type": "boolean" },
+        "ownership_verified": { "type": "boolean" },
+        "linked_topological_faults": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^KB-C(0[1-9]|1[0-4])-[0-9]{2}[a-z]?$" }
+        },
+        "is_resolved": { "type": "boolean" },
+        "symptom_reports": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["@id", "@type", "verbatim_customer_text", "standardized_symptom_iri"],
+            "properties": {
+              "@id": { "type": "string", "format": "uri" },
+              "@type": { "const": "sro:SymptomReport" },
+              "verbatim_customer_text": { "type": "string" },
+              "standardized_symptom_iri": { "type": ["string", "null"] },
+              "onset_trigger_event": { "type": ["string", "null"] },
+              "frequency_pattern": { "type": ["string", "null"], "enum": ["constant", "intermittent", null] }
+            }
+          }
+        },
+        "test_runs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/TestRun" }
+        },
+        "fault_assessments": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/FaultAssessment" }
+        },
+        "repair_actions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/RepairAction" }
+        },
+        "quality_checks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/QualityCheck" }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "kb_code": { "const": "KB-C02-02" }, "is_resolved": { "const": true } },
+            "required": ["kb_code", "is_resolved"]
+          },
+          "then": {
+            "required": ["b3_hazmat_disposal_logged"],
+            "properties": { "b3_hazmat_disposal_logged": { "const": true } }
+          }
+        },
+        {
+          "if": {
+            "properties": { "kb_code": { "const": "KB-C05-02b" }, "is_resolved": { "const": true } },
+            "required": ["kb_code", "is_resolved"]
+          },
+          "then": {
+            "required": ["original_imei_verified"],
+            "properties": { "original_imei_verified": { "const": true } }
+          }
+        },
+        {
+          "if": {
+            "properties": { "kb_code": { "const": "KB-C10-02" } },
+            "required": ["kb_code"]
+          },
+          "then": {
+            "required": ["ownership_verified"],
+            "properties": { "ownership_verified": { "const": true } }
+          }
+        }
+      ]
+    },
+    "TestRun": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["@id", "@type", "test_def_id", "outcome"],
+      "properties": {
+        "@id": { "type": "string", "format": "uri" },
+        "@type": { "const": "sro:TestRun" },
+        "test_def_id": { "type": "string" },
+        "outcome": {
+          "type": "string",
+          "enum": ["sro:testPass", "sro:testFail", "sro:testUnableToTest", "sro:testNotApplicable"],
+          "description": "Four-valued test semantics from sol61: missing/blocked tests must never coerce to pass or OWA silence."
+        },
+        "block_reason": { "type": ["string", "null"] },
+        "rail_measurements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["rail_name", "cascade_stage", "psu_mode", "voltage_v", "current_ma", "is_absence_finding"],
+            "properties": {
+              "rail_name": { "type": "string" },
+              "cascade_stage": { "type": "integer", "minimum": 1, "maximum": 5 },
+              "psu_mode": { "type": "string" },
+              "voltage_v": { "type": "number" },
+              "current_ma": { "type": "number" },
+              "is_absence_finding": { "type": "boolean" }
+            }
+          }
+        },
+        "diode_mode_readings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["connector_pin", "net_name", "probe_polarity", "measured_drop_v", "classification"],
+            "properties": {
+              "connector_pin": { "type": "string" },
+              "net_name": { "type": "string" },
+              "probe_polarity": { "type": "string", "enum": ["sro:redOnGround", "sro:blackOnGround"] },
+              "measured_drop_v": { "type": "number" },
+              "classification": { "type": "string", "enum": ["short_to_ground", "open_loop_ol", "leakage", "nominal"] }
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "outcome": { "enum": ["sro:testUnableToTest", "sro:testNotApplicable"] }
+            }
+          },
+          "then": {
+            "required": ["block_reason"],
+            "properties": {
+              "block_reason": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      ]
+    },
+    "FaultAssessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["@id", "@type", "fault_iri", "modality", "perspective", "polarity", "issued_by", "based_on", "assessed_at"],
+      "properties": {
+        "@id": { "type": "string", "format": "uri" },
+        "@type": { "const": "sro:FaultAssessment" },
+        "fault_iri": { "type": "string" },
+        "modality": { "type": "string", "enum": ["positive", "privative", "relational", "normative"] },
+        "perspective": { "type": "string", "enum": ["sro:userLifeworld", "sro:benchClinic"] },
+        "polarity": { "type": "string", "enum": ["sro:affirmed", "sro:denied", "sro:inconclusive"] },
+        "confidence": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "issued_by": { "type": "string" },
+        "based_on": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "is_iatrogenic": { "type": "boolean" },
+        "assessed_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "EOLAssessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["@id", "@type", "eol_state", "issued_by", "issued_by_role", "assessed_at"],
+      "properties": {
+        "@id": { "type": "string", "format": "uri" },
+        "@type": { "const": "sro:EOLAssessment" },
+        "eol_state": {
+          "type": "string",
+          "enum": [
+            "sro:technicalDeath", "sro:clinicalDeath", "sro:economicDeath", "sro:legalDeath",
+            "sro:corporateDeath", "sro:socialDeath", "sro:ecologicalDeath", "sro:hibernation"
+          ]
+        },
+        "issued_by": { "type": "string" },
+        "issued_by_role": { "type": "string" },
+        "assessed_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "RepairAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["@id", "@type", "procedure_id", "requires_calibration", "calibrated_passed", "data_recovery_outcome", "attributed_single_cause", "performed_at"],
+      "properties": {
+        "@id": { "type": "string", "format": "uri" },
+        "@type": { "const": "sro:RepairAct" },
+        "procedure_id": { "type": "string" },
+        "part_grade": { "type": ["string", "null"], "enum": ["oem_new", "oem_pull", "oem_refurbished", "aftermarket_high", "aftermarket_std", null] },
+        "rma_status": { "type": ["string", "null"], "enum": ["none", "doa_suspected", "rma_returned", "rma_credited", null] },
+        "requires_calibration": { "type": "boolean" },
+        "calibrated_passed": { "type": "boolean" },
+        "data_recovery_outcome": {
+          "type": "string",
+          "enum": ["recovered_intact", "recovered_destructive_hardware", "unrecoverable", "not_requested"]
+        },
+        "attributed_single_cause": { "type": "boolean" },
+        "performed_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "QualityCheck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["@id", "@type", "test_def_id", "outcome", "invalidated_by_rework", "checked_at"],
+      "properties": {
+        "@id": { "type": "string", "format": "uri" },
+        "@type": { "const": "sro:QualityCheck" },
+        "test_def_id": { "type": "string" },
+        "outcome": { "type": "string", "enum": ["sro:testPass", "sro:testFail", "sro:testUnableToTest", "sro:testNotApplicable"] },
+        "invalidated_by_rework": { "type": "boolean" },
+        "checked_at": { "type": "string", "format": "date-time" }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "issues": {
+            "contains": {
+              "properties": { "kb_code": { "const": "KB-C10-02" } },
+              "required": ["kb_code"]
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "consent_gates": {
+            "properties": {
+              "ownership_verified": { "const": true },
+              "stolen_check_passed": { "const": true }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "issues": {
+            "contains": {
+              "properties": { "kb_code": { "enum": ["KB-C02-02", "KB-C11-01", "KB-C11-02"] } },
+              "required": ["kb_code"]
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "safety_hazards": { "minItems": 1 }
+        }
+      }
+    }
+  ]
+}

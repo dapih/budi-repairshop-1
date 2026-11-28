@@ -1,0 +1,430 @@
+@prefix sro:  <https://example.org/sro#> .
+@prefix ex:   <https://example.org/data#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+
+#################################################################
+# SHACL VALIDATION SHAPES (S1 - S10)
+#################################################################
+
+# S1 — W3C n-ary FaultAssessment completeness (anchored to VisitSnapshot + Evidence + Issuer)
+sro:FaultAssessmentShape a sh:NodeShape ;
+    sh:targetClass sro:FaultAssessment ;
+    sh:property
+        [ sh:path sro:assessesSnapshot ; sh:minCount 1 ; sh:maxCount 1 ] ,
+        [ sh:path sro:assessedFault    ; sh:minCount 1 ; sh:maxCount 1 ] ,
+        [ sh:path sro:hasPerspective   ; sh:minCount 1 ; sh:maxCount 1 ;
+          sh:in ( sro:userLifeworld sro:benchClinic ) ] ,
+        [ sh:path sro:hasPolarity      ; sh:minCount 1 ; sh:maxCount 1 ;
+          sh:in ( sro:affirmed sro:denied sro:inconclusive ) ] ,
+        [ sh:path sro:issuedBy         ; sh:minCount 1 ; sh:maxCount 1 ] ,
+        [ sh:path sro:basedOn          ; sh:minCount 1 ] ,
+        [ sh:path sro:assessedAt       ; sh:minCount 1 ; sh:datatype xsd:dateTime ] .
+
+# S2 — Jurisdictional Authority Enforcement on EOLAssessment (Closed-World Validation)
+sro:EOLAuthorityShape a sh:NodeShape ;
+    sh:targetClass sro:EOLAssessment ;
+    sh:sparql [
+        sh:message "legalDeath may only be issued by a Carrier, Regulator, or Manufacturer."@en ;
+        sh:select """
+            SELECT $this WHERE {
+                $this <https://example.org/sro#hasOutcome> <https://example.org/sro#legalDeath> ;
+                      <https://example.org/sro#issuedBy> ?a .
+                FILTER NOT EXISTS {
+                    ?a a ?t .
+                    FILTER (?t IN (
+                        <https://example.org/sro#Carrier>,
+                        <https://example.org/sro#Regulator>,
+                        <https://example.org/sro#Manufacturer>
+                    ))
+                }
+            }""" ;
+    ] ;
+    sh:sparql [
+        sh:message "corporateDeath may only be issued by a Manufacturer."@en ;
+        sh:select """
+            SELECT $this WHERE {
+                $this <https://example.org/sro#hasOutcome> <https://example.org/sro#corporateDeath> ;
+                      <https://example.org/sro#issuedBy> ?a .
+                FILTER NOT EXISTS { ?a a <https://example.org/sro#Manufacturer> }
+            }""" ;
+    ] ;
+    sh:sparql [
+        sh:message "economicDeath may only be issued by a RepairShop or Insurer."@en ;
+        sh:select """
+            SELECT $this WHERE {
+                $this <https://example.org/sro#hasOutcome> <https://example.org/sro#economicDeath> ;
+                      <https://example.org/sro#issuedBy> ?a .
+                FILTER NOT EXISTS {
+                    ?a a ?t .
+                    FILTER (?t IN (<https://example.org/sro#RepairShop>, <https://example.org/sro#Insurer>))
+                }
+            }""" ;
+    ] .
+
+# S3 — Closed-world Gate for Physical Privative Faults
+sro:PrivativeEvidenceShape a sh:NodeShape ;
+    sh:targetClass sro:PrivativeFault ;
+    sh:sparql [
+        sh:message "A physical PrivativeFault must be indicatedBy at least one instrumental AbsenceObservation."@en ;
+        sh:select """
+            SELECT $this WHERE {
+                FILTER NOT EXISTS {
+                    $this <https://example.org/sro#indicatedBy> ?o .
+                    ?o a <https://example.org/sro#AbsenceObservation> .
+                }
+            }""" ;
+    ] .
+
+# S4 — Intra-Snapshot Causal Acyclicity (fixes original S4: permits inter-snapshot triggersNextState feedback loops)
+sro:IntraSnapshotCausalAcyclicityShape a sh:NodeShape ;
+    sh:targetClass sro:Fault ;
+    sh:sparql [
+        sh:message "Causal cycle detected along intra-snapshot causes+ chain (use triggersNextState across temporal snapshots for runaway loops)."@en ;
+        sh:select """
+            SELECT $this WHERE {
+                $this <https://example.org/sro#causes>+ $this .
+            }""" ;
+    ] .
+
+# S5 — Deterministic NFF Verdict Materialization (replaces STRUUID() with deterministic IRI based on snapshot)
+sro:NFFRuleShape a sh:NodeShape ;
+    sh:targetClass sro:VisitSnapshot ;
+    sh:rule [
+        a sh:SPARQLRule ;
+        sh:construct """
+            CONSTRUCT {
+                $this <https://example.org/sro#subjectOf> ?v .
+                ?v a <https://example.org/sro#NFFVerdict> ;
+                   <https://example.org/sro#assessesSnapshot> $this ;
+                   <https://example.org/sro#hasPerspective> <https://example.org/sro#benchClinic> ;
+                   <https://example.org/sro#basedOn> ?p ;
+                   <https://example.org/sro#assessedAt> ?t .
+            }
+            WHERE {
+                $this <https://example.org/sro#completedProtocol> ?p ;
+                      <https://example.org/sro#capturedAt> ?t .
+                FILTER NOT EXISTS {
+                    $this <https://example.org/sro#exhibitsFault> ?f .
+                    ?f <https://example.org/sro#confirmedBy> ?act .
+                }
+                BIND (IRI(CONCAT(STR($this), "-nff-verdict")) AS ?v)
+            }""" ;
+    ] .
+
+# S6 — Safety-Hold & Four-Valued Test Outcome Completeness
+sro:TestOutcomeShape a sh:NodeShape ;
+    sh:targetClass sro:TestRun ;
+    sh:property [
+        sh:path sro:hasTestOutcome ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( sro:testPass sro:testFail sro:testUnableToTest sro:testNotApplicable ) ;
+    ] ;
+    sh:sparql [
+        sh:message "A TestRun marked unable_to_test or not_applicable must record a non-empty blockReason."@en ;
+        sh:select """
+            SELECT $this WHERE {
+                $this <https://example.org/sro#hasTestOutcome> ?out .
+                FILTER (?out IN (<https://example.org/sro#testUnableToTest>, <https://example.org/sro#testNotApplicable>))
+                FILTER NOT EXISTS { $this <https://example.org/sro#blockReason> ?reason . FILTER (STRLEN(?reason) > 0) }
+            }""" ;
+    ] .
+
+# S7 — Post-Rework QualityCheck Validation & Calibration Gate
+sro:PostRepairVerificationShape a sh:NodeShape ;
+    sh:targetClass sro:RepairAct ;
+    sh:sparql [
+        sh:message "RepairAct requiring calibration must be accompanied by a CalibrationAct on the same VisitSnapshot."@en ;
+        sh:select """
+            SELECT $this WHERE {
+                $this <https://example.org/sro#requiresCalibration> true .
+                ?snap <https://example.org/sro#underwent> $this .
+                FILTER NOT EXISTS {
+                    ?snap <https://example.org/sro#underwent> ?cal .
+                    ?cal a <https://example.org/sro#CalibrationAct> .
+                }
+            }""" ;
+    ] .
+
+# S8 — KM KnowledgeArticle InformationEntity Separation, Controlled Enum IRIs & 6-Month Review SLA (v2.1.0)
+sro:KnowledgeArticleGovernanceShape a sh:NodeShape ;
+    sh:targetClass sro:KnowledgeArticle ;
+    sh:not [ sh:class sro:Fault ] ;
+    sh:not [ sh:class sro:MaterialEntity ] ;
+    sh:property
+        [ sh:path sro:kbCode ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^KB-C(0[1-9]|1[0-4])-[0-9]{2}[a-z]?$" ],
+        [ sh:path sro:belongsToCategory ; sh:class sro:DamageCategory ; sh:minCount 1 ; sh:maxCount 1 ],
+        [ sh:path sro:describesFaultClass ; sh:minCount 1 ; sh:nodeKind sh:IRI ],
+        [ sh:path sro:hasUrgencyLevel ; sh:class sro:UrgencyLevel ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ],
+        [ sh:path sro:hasDIYLevel ; sh:class sro:DIYLevel ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ],
+        [ sh:path sro:hasCostBand ; sh:class sro:CostBand ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ],
+        [ sh:path sro:recommendedChannel ; sh:class sro:ServiceChannel ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ],
+        [ sh:path sro:requiresTechnicianLevel ; sh:class sro:TechnicianLevel ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ],
+        [ sh:path sro:hasDifficultyLevel ; sh:class sro:DifficultyLevel ; sh:nodeKind sh:IRI ; sh:minCount 1 ; sh:maxCount 1 ],
+        [ sh:path sro:difficultyNumeric ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:maxInclusive 5 ; sh:minCount 1 ],
+        [ sh:path sro:osFamilyScope ; sh:datatype xsd:string ; sh:in ( "Cross-Platform" "Android-Primary" "Android-Only" "iOS-Primary" ) ; sh:minCount 1 ],
+        [ sh:path sro:lastReviewedDate ; sh:datatype xsd:date ; sh:minCount 1 ; sh:maxCount 1 ],
+        [ sh:path sro:nextReviewDate ; sh:datatype xsd:date ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:sparql [
+        sh:message "KM governance violation (S8): nextReviewDate must be on or after lastReviewedDate within the 6-month SLA window."@en ;
+        sh:select """
+            SELECT $this WHERE {
+                $this <https://example.org/sro#lastReviewedDate> ?rev ;
+                      <https://example.org/sro#nextReviewDate> ?next .
+                FILTER (?next < ?rev)
+            }""" ;
+    ] .
+
+# S9 — Legal Compliance Gate: Original-Only IMEI (KB-C05-02b) & FRP/Activation Ownership Verification (KB-C10-02)
+sro:LegalImeiAndOwnershipComplianceShape a sh:NodeShape ;
+    sh:targetClass sro:KnowledgeArticle ;
+    sh:sparql [
+        sh:message "Legal violation (S9a): KB-C05-02b (IMEI null) must enforce sro:originalImeiOnly true (cloning/spoofing prohibited)."@en ;
+        sh:select """
+            SELECT $this WHERE {
+                $this <https://example.org/sro#kbCode> "KB-C05-02b" .
+                FILTER NOT EXISTS { $this <https://example.org/sro#originalImeiOnly> true . }
+            }""" ;
+    ] ;
+    sh:sparql [
+        sh:message "Legal violation (S9b): KB-C10-02 (FRP/Activation Lock) must enforce sro:ownershipVerificationRequired true and disallow unguarded DIY."@en ;
+        sh:select """
+            SELECT $this WHERE {
+                $this <https://example.org/sro#kbCode> "KB-C10-02" .
+                FILTER NOT EXISTS { $this <https://example.org/sro#ownershipVerificationRequired> true . }
+            }""" ;
+    ] .
+
+# S10 — Safety Interlock Gate: Layer 0.5 Triage Order, Swollen-Cell Heat-Gun Ban/B3 Disposal, Capped Bench Injection
+sro:SwollenCellAndBenchSafetyShape a sh:NodeShape ;
+    sh:targetClass sro:KnowledgeArticle ;
+    sh:sparql [
+        sh:message "Safety violation (S10a): Swollen Li-ion article KB-C02-02 must prohibit heat guns, require B3 hazmat disposal, and enforce Immediate urgency."@en ;
+        sh:select """
+            SELECT $this WHERE {
+                $this <https://example.org/sro#kbCode> "KB-C02-02" .
+                FILTER (
+                    NOT EXISTS { $this <https://example.org/sro#heatGunProhibited> true . } ||
+                    NOT EXISTS { $this <https://example.org/sro#b3HazmatRequired> true . } ||
+                    NOT EXISTS { $this <https://example.org/sro#hasUrgencyLevel> <https://example.org/sro#urgencyImmediate> . }
+                )
+            }""" ;
+    ] ;
+    sh:sparql [
+        sh:message "Safety violation (S10b): Board short article KB-C04-02 must require current-limited voltage injection (voltageInjectionCapped true)."@en ;
+        sh:select """
+            SELECT $this WHERE {
+                $this <https://example.org/sro#kbCode> "KB-C04-02" .
+                FILTER NOT EXISTS { $this <https://example.org/sro#voltageInjectionCapped> true . }
+            }""" ;
+    ] .
+
+sro:TriageLayerOrderShape a sh:NodeShape ;
+    sh:targetClass sro:TriageStep ;
+    sh:sparql [
+        sh:message "Triage safety violation (S10c): Triage orders 1 and 2 must be Layer 0.5 Safety Hold steps prior to any power-apply screening."@en ;
+        sh:select """
+            SELECT $this WHERE {
+                $this <https://example.org/sro#triageOrder> ?ord .
+                FILTER (?ord <= 2)
+                FILTER NOT EXISTS {
+                    $this <https://example.org/sro#isSafetyHoldStep> true ;
+                          <https://example.org/sro#triageLayer> "0.5" .
+                }
+            }""" ;
+    ] .
+
+#################################################################
+# SPARQL CONSTRUCT PROJECTION RULES (C1 - C3, DETERMINISTIC IRIs)
+#################################################################
+
+sro:sparqlConstructCatalog rdfs:comment """
+# C1 — Materialize Economic-Death Assessment deterministically (idempotent ETL)
+PREFIX sro: <https://example.org/sro#>
+CONSTRUCT {
+  ?a a sro:EOLAssessment ;
+     sro:assessesSnapshot ?snap ;
+     sro:hasOutcome sro:economicDeath ;
+     sro:issuedBy ?shop ;
+     sro:assessedAt ?t .
+}
+WHERE {
+  ?snap a sro:VisitSnapshot ;
+        sro:estimatedRepairCost ?c ;
+        sro:replacementValue ?v ;
+        sro:quotedBy ?shop ;
+        sro:capturedAt ?t .
+  FILTER (?c > ?v)
+  BIND (IRI(CONCAT(STR(?snap), "-eol-economic")) AS ?a)
+}
+
+# C2 — Materialize Clinical-Death Assessment for batteryHealthPct < 80
+PREFIX sro: <https://example.org/sro#>
+CONSTRUCT {
+  ?a a sro:EOLAssessment ;
+     sro:assessesSnapshot ?snap ;
+     sro:hasOutcome sro:clinicalDeath ;
+     sro:issuedBy ?tool ;
+     sro:basedOn ?obs ;
+     sro:assessedAt ?t .
+}
+WHERE {
+  ?snap a sro:VisitSnapshot ;
+        sro:hasObservation ?obs ;
+        sro:capturedAt ?t .
+  ?obs a sro:LowBatteryHealthReading .
+  OPTIONAL { ?obs <http://www.w3.org/ns/prov#wasAttributedTo> ?tool }
+  BIND (IRI(CONCAT(STR(?snap), "-eol-clinical")) AS ?a)
+}
+
+# C3 — Infer Safety-Hold Flag from Hazardous Observations
+PREFIX sro: <https://example.org/sro#>
+CONSTRUCT {
+  ?snap a sro:SafetyHoldSnapshot .
+}
+WHERE {
+  ?snap sro:hasObservation ?obs .
+  ?obs a sro:SafetyHazardObservation ; sro:isHazardousHold true .
+}
+"""@en .
+
+#################################################################
+# SPARQL COMPETENCY QUERIES (CQ1 - CQ10)
+#################################################################
+
+sro:competencyQueryCatalog rdfs:comment """
+# CQ1: Donor-eligible non-identity components on legally dead snapshots
+PREFIX sro: <https://example.org/sro#>
+SELECT ?comp ?snap WHERE {
+  ?comp a sro:DonorCandidateComponent .
+  ?snap a sro:LegallyDeadSnapshot ; sro:hasMountedAssembly ?comp .
+}
+
+# CQ2: Disputed NFF snapshots (user affirmed fault vs bench denied)
+PREFIX sro: <https://example.org/sro#>
+SELECT ?snap WHERE { ?snap a sro:DisputedSnapshot }
+
+# CQ3: Which repair procedures require authorization from which authority?
+PREFIX sro: <https://example.org/sro#>
+SELECT ?proc ?authority WHERE { ?proc sro:requiresAuthorization ?authority }
+
+# CQ4: Full 8-Jurisdiction Life/Death Profile for a Device across Visits
+PREFIX sro: <https://example.org/sro#>
+SELECT ?snap ?state ?issuer ?when WHERE {
+  ?snap sro:snapshotOfDevice <https://example.org/data#iphone13-dev> .
+  ?a a sro:EOLAssessment ; sro:assessesSnapshot ?snap ;
+     sro:hasOutcome ?state ; sro:issuedBy ?issuer ; sro:assessedAt ?when .
+} ORDER BY ?when
+
+# CQ5: Bayesian / Confidence-ranked Candidate Faults for No-Power Symptom
+PREFIX sro: <https://example.org/sro#>
+SELECT ?f ?conf WHERE {
+  ?f sro:manifestsAs sro:noPower .
+  ?a sro:assessedFault ?f ; sro:confidence ?conf .
+} ORDER BY DESC(?conf)
+
+# CQ6: Refurbish candidates (Economically Dead AND positively cleared Technically Viable)
+PREFIX sro: <https://example.org/sro#>
+SELECT ?snap ?cost ?val WHERE {
+  ?snap a sro:RefurbishCandidateSnapshot ;
+        sro:estimatedRepairCost ?cost ; sro:replacementValue ?val .
+}
+
+# CQ7: Dual-SIM / Multi-IMEI Baseband Processors
+PREFIX sro: <https://example.org/sro#>
+SELECT ?bb (COUNT(?imei) AS ?imeiCount) WHERE {
+  ?bb a sro:BasebandProcessor ; sro:hasIMEI ?imei .
+} GROUP BY ?bb HAVING (COUNT(?imei) > 1)
+
+# CQ8: Destructive Data Recovery outcomes on Technically Dead or Shorted Snapshots
+PREFIX sro: <https://example.org/sro#>
+SELECT ?snap ?act ?outcome WHERE {
+  ?snap sro:underwent ?act .
+  ?act a sro:DataRecoveryAct ; sro:hasDataRecoveryOutcome ?outcome .
+}
+
+# CQ9: Iatrogenic Faults caused by Repair Acts
+PREFIX sro: <https://example.org/sro#>
+SELECT ?fault ?act ?snap WHERE {
+  ?fault a sro:IatrogenicFault ; sro:causedByRepairAct ?act .
+  ?snap sro:underwent ?act .
+}
+
+# CQ10: Zero-Volt Power Rail Findings Isolating MissingRailFaults
+PREFIX sro: <https://example.org/sro#>
+SELECT ?snap ?fault ?obs ?v WHERE {
+  ?snap sro:hasObservation ?obs ; sro:exhibitsFault ?fault .
+  ?obs a sro:AbsenceObservation ; sro:railVoltageV ?v .
+  FILTER (?v = 0.0)
+}
+
+# CQ11: Cross-Fault Co-Occurrence, Shared Combo-IC & Non-Cyclic Topology Discovery (v2.1.0)
+PREFIX sro:  <https://example.org/sro#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?fromCode ?fromLabel ?relProp ?toCode ?toLabel WHERE {
+  ?a a sro:KnowledgeArticle ; sro:kbCode ?fromCode ; rdfs:label ?fromLabel .
+  ?b a sro:KnowledgeArticle ; sro:kbCode ?toCode ; rdfs:label ?toLabel .
+  ?a ?relProp ?b .
+  FILTER (?relProp IN (sro:sharesComponentWith, sro:dependsOnComponent, sro:correlatesWithFault, sro:triggersCondition))
+  FILTER (LANG(?fromLabel) = "en" && LANG(?toLabel) = "en")
+}
+ORDER BY ?fromCode ?toCode
+
+# CQ12: Operational CS Intake Routing, Skill Tier (L1-L4), Cost Band & OS Scope (v2.1.0)
+PREFIX sro:  <https://example.org/sro#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?catCode ?kbCode ?titleEn ?techEn ?chanEn ?diyEn ?costEn ?osScope ?diff WHERE {
+  ?k a sro:KnowledgeArticle ;
+     sro:belongsToCategory/sro:categoryCode ?catCode ;
+     sro:kbCode ?kbCode ;
+     rdfs:label ?titleEn ;
+     sro:requiresTechnicianLevel/rdfs:label ?techEn ;
+     sro:recommendedChannel/rdfs:label ?chanEn ;
+     sro:hasDIYLevel/rdfs:label ?diyEn ;
+     sro:hasCostBand/rdfs:label ?costEn ;
+     sro:osFamilyScope ?osScope ;
+     sro:difficultyNumeric ?diff .
+  FILTER (LANG(?titleEn)="en" && LANG(?techEn)="en" && LANG(?chanEn)="en" && LANG(?diyEn)="en" && LANG(?costEn)="en")
+}
+ORDER BY ?catCode ?kbCode
+
+# CQ13: Bilingual SKOS Customer Jargon Resolution (@id / @en) -> KnowledgeArticle Playbooks (v2.1.0)
+PREFIX sro:  <https://example.org/sro#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?termId ?prefEn ?altId ?mappedEntity ?kbCode ?kbTitleEn WHERE {
+  ?t a sro:GlossaryTerm ;
+     skos:notation ?termId ;
+     skos:prefLabel ?prefEn ;
+     skos:altLabel ?altId ;
+     rdfs:seeAlso ?mappedEntity .
+  FILTER (LANG(?prefEn) = "en" && CONTAINS(LCASE(?altId), "sentuh hantu"))
+  OPTIONAL {
+    ?k a sro:KnowledgeArticle ; sro:kbCode ?kbCode ; rdfs:label ?kbTitleEn .
+    { ?k sro:manifestedBySymptom ?mappedEntity } UNION { ?k sro:concernsComponent ?mappedEntity }
+    FILTER (LANG(?kbTitleEn) = "en")
+  }
+}
+
+# CQ14: KM 6-Month Review SLA & Safety/Legal Compliance Audit (v2.1.0)
+PREFIX sro:  <https://example.org/sro#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?kbCode ?titleEn ?nextRev ?heatProhibit ?b3 ?ownerReq ?imeiOnly ?socKey WHERE {
+  ?k a sro:KnowledgeArticle ;
+     sro:kbCode ?kbCode ;
+     rdfs:label ?titleEn ;
+     sro:nextReviewDate ?nextRev ;
+     sro:heatGunProhibited ?heatProhibit ;
+     sro:b3HazmatRequired ?b3 ;
+     sro:ownershipVerificationRequired ?ownerReq ;
+     sro:originalImeiOnly ?imeiOnly ;
+     sro:requiresSoCKeyBinding ?socKey .
+  FILTER (LANG(?titleEn) = "en")
+  FILTER (?heatProhibit || ?b3 || ?ownerReq || ?imeiOnly || ?socKey || ?nextRev <= "2027-06-01"^^xsd:date)
+}
+ORDER BY ?kbCode
+"""@en .

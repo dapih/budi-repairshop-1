@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM Council Report — Smartphone Diagnosis & Repair Ontology</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --accent-primary: #1d4ed8;
+    --accent-soft: #eff6ff;
+    --agree-bg: #ecfdf5;
+    --agree-border: #10b981;
+    --clash-bg: #fffbeb;
+    --clash-border: #f59e0b;
+    --blind-bg: #fef2f2;
+    --blind-border: #ef4444;
+    --rec-bg: #f0f9ff;
+    --rec-border: #0284c7;
+    --first-bg: #1e293b;
+    --first-text: #f8fafc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 2rem 1.25rem 4rem;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+  }
+  .container {
+    max-width: 1080px;
+    margin: 0 auto;
+  }
+  header {
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 1.25rem;
+    margin-bottom: 1.75rem;
+  }
+  .eyebrow {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent-primary);
+    font-weight: 700;
+    margin-bottom: 0.35rem;
+  }
+  h1 {
+    margin: 0 0 0.5rem;
+    font-size: 1.85rem;
+    line-height: 1.25;
+  }
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .badge {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.78rem;
+    color: var(--text);
+  }
+  .question-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent-primary);
+    border-radius: 6px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 2rem;
+  }
+  .question-box h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1.05rem;
+  }
+  .section-title {
+    font-size: 1.3rem;
+    margin: 2rem 0 1rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .verdict-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.15rem;
+  }
+  .card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.15rem 1.35rem;
+    background: #fff;
+  }
+  .card h3 {
+    margin: 0 0 0.65rem;
+    font-size: 1.1rem;
+  }
+  .card.agree { background: var(--agree-bg); border-color: #a7f3d0; border-left: 4px solid var(--agree-border); }
+  .card.clash { background: var(--clash-bg); border-color: #fde68a; border-left: 4px solid var(--clash-border); }
+  .card.blind { background: var(--blind-bg); border-color: #fecaca; border-left: 4px solid var(--blind-border); }
+  .card.rec { background: var(--rec-bg); border-color: #bae6fd; border-left: 4px solid var(--rec-border); }
+  .card.first-step {
+    background: var(--first-bg);
+    color: var(--first-text);
+    border-color: #0f172a;
+  }
+  .card.first-step code {
+    background: rgba(255,255,255,0.14);
+    color: #93c5fd;
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.86em;
+    background: rgba(15, 23, 42, 0.06);
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+  }
+  ul, ol { margin: 0.4rem 0 0.4rem 1.25rem; padding: 0; }
+  li { margin-bottom: 0.45rem; }
+  .matrix-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin: 1rem 0 1.75rem;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+  }
+  th, td {
+    padding: 0.65rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: var(--surface);
+    font-weight: 600;
+  }
+  .pill {
+    display: inline-block;
+    padding: 0.12rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .p-yes { background: #dcfce7; color: #166534; }
+  .p-split { background: #fef3c7; color: #92400e; }
+  .p-no { background: #fee2e2; color: #991b1b; }
+  .p-info { background: #dbeafe; color: #1e40af; }
+  details {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 0.75rem;
+    background: #fff;
+  }
+  summary {
+    cursor: pointer;
+    padding: 0.85rem 1.1rem;
+    font-weight: 600;
+    background: var(--surface);
+    border-radius: 8px;
+    list-style-position: inside;
+  }
+  details[open] summary {
+    border-bottom: 1px solid var(--border);
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  .details-body {
+    padding: 1rem 1.25rem;
+    font-size: 0.93rem;
+  }
+  .adv-contrarian summary { border-left: 4px solid #dc2626; }
+  .adv-first summary { border-left: 4px solid #7c3aed; }
+  .adv-expand summary { border-left: 4px solid #059669; }
+  .adv-outsider summary { border-left: 4px solid #d97706; }
+  .adv-executor summary { border-left: 4px solid #2563eb; }
+  .adv-reviews summary { border-left: 4px solid #475569; }
+  .svg-box {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    background: var(--surface);
+    margin-bottom: 1.5rem;
+    overflow-x: auto;
+  }
+  footer {
+    margin-top: 3rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.84rem;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="eyebrow">LLM Council Briefing Report (Karpathy Multi-Perspective + Blind Peer Review)</div>
+    <h1>Unified Ontology of Mobile/Smartphone Troubles, Diagnosis &amp; Repair</h1>
+    <div class="meta-row">
+      <span><strong>Timestamp:</strong> 2026-11-15T13:36:16+07:00</span>
+      <span class="badge">arg4-ontology-smartphone-repairment.md</span>
+      <span class="badge">ds41-ontology-smartphone-repairment.md</span>
+      <span class="badge">gr47-ontology-smartphone-repairment.md</span>
+      <span class="badge">qw4-ontology-smartphone-repairment.md</span>
+      <span class="badge">sol61-ontology-smartphone-repairment.md</span>
+    </div>
+  </header>
+
+  <section class="question-box">
+    <h2>The Council Question</h2>
+    <p>How do we unify five incompatible paradigms in <code>docs/init-sources/</code>&mdash;<strong>arg4</strong> (board-level electrical epistemology + Cryptographic Quartet + socio-technical philosophy), <strong>ds41</strong> (BFO/FDDO realist upper ontology), <strong>gr47</strong> (3-branch trouble taxonomy + 20-row Quick Triage + 6-layer process + tooling), <strong>qw4</strong> (OWL 2 DL/SWRL/SHACL + Mol&rsquo;s multiplicity + 8 non-disjoint EOL jurisdictions + 4 disjoint fault modalities), and <strong>sol61</strong> (PostgreSQL repair-shop ticket workflow + evidentiary links + calibration/QC gates + claim-level KM)&mdash;into a single, lossless, non-contradictory Master Ontology, formal Semantic Web spec, PostgreSQL/JSON Schema contract, and field reference?</p>
+  </section>
+
+  <h2 class="section-title">Chairman&rsquo;s Verdict</h2>
+
+  <div class="verdict-grid">
+    <div class="card agree">
+      <h3>Where the Council Agrees (6 High-Confidence Signals)</h3>
+      <ol>
+        <li><strong>No Single God-TBox Can Fuse All Five Sources:</strong> The five drafts perform distinct epistemological jobs (realist upper ontology, perspectival assessment logic, electrical failure topology, helpdesk triage heuristic, and transactional shop state machine).</li>
+        <li><strong>PostgreSQL (<code>sol61</code>) Owns Runtime State; OWL/SHACL Runs Downstream:</strong> Keep HermiT, SWRL, and SPARQL <code>CONSTRUCT</code> out of the live checkout path. Closed-world workflows, 4-valued test outcomes (<code>pass | fail | unable_to_test | not_applicable</code>), Bayesian priors, and non-monotonic rework belong in PostgreSQL; immutable visit snapshots project outward into OWL 2 DL/SHACL for classification and auditing.</li>
+        <li><strong>Eliminate Timeless, Device-Flat Triples (<code>qw4</code>):</strong> Move mutable assertions (<code>hasBoard</code>, <code>batteryHealthPct</code>, <code>estimatedRepairCost</code>, <code>quotedBy</code>, <code>completedProtocol</code>, <code>hasLockState</code>, <code>exhibitsFault</code>) off <code>sro:Device</code> onto time-indexed <code>VisitSnapshot</code> and <code>RepairIssue</code> records.</li>
+        <li><strong>Replace IMEI-on-Board Identity with Multi-Component Cryptographic Binding (<code>arg4</code>):</strong> <code>sro:hasIMEI</code> as a <code>FunctionalProperty</code> on <code>Board</code> breaks on dual-SIM/eSIM phones and contradicts <code>BoardSwapAct</code> physics where identity migrates via the <strong>Cryptographic Quartet</strong> (<code>SoC + NAND + Baseband + Biometric</code>) plus serialized FRUs.</li>
+        <li><strong>Dissolve <code>gr47</code>&rsquo;s <code>Hybrid / Environmental</code> Fault Bucket:</strong> Re-model physical events (<code>DropEvent</code>, <code>WaterIngressEvent</code>) as <code>UsageEvent</code>s causing chains across <code>qw4</code>&rsquo;s four disjoint fault modalities, keeping presenting <code>Symptom</code> separate from confirmed <code>Fault</code>.</li>
+        <li><strong>Insert Mandatory Safety &amp; Bench Pre-Boot Gates Before Power-On:</strong> Fix <code>gr47</code>&rsquo;s dangerous Layer 1&ndash;2 order (force-restarts and wall chargers before visual/current checks). <code>SwollenCell</code>, liquid ingress, and pre-boot primary-rail shorts must hard-block power-on.</li>
+      </ol>
+    </div>
+
+    <div class="card clash">
+      <h3>Where the Council Clashes</h3>
+      <ul>
+        <li><strong>Executable OWL/SHACL vs. Prose-Only Philosophy:</strong> <em>The Outsider</em> argues technicians only need <code>sol61</code> SQL + passive lookup tables and should relegate BFO/Heidegger/OWL to prose; <em>The Expansionist, Executor, and Contrarian</em> argue dropping executable OWL/SHACL/JSON-LD sacrifices donor/jurisdictional inference, <code>PROV-O</code> interchange, and formal validation.</li>
+        <li><strong>BFO Realism (<code>ds41</code>) vs. Perspectival Multiplicity (<code>qw4</code>):</strong> <em>Contrarian &amp; First Principles</em> prove BFO intrinsic dispositions and <code>qw4</code>&rsquo;s agent-ascribed <code>Function</code> + 12-class <code>AllDisjointClasses</code> cannot share one TBox; <em>Expansionist &amp; Executor</em> reconcile them via role separation (realist <code>Fault</code> vs. perspectival <code>FaultAssessment</code> information entity + BFO <code>skos:exactMatch</code> documentation).</li>
+        <li><strong>Platform Leverage vs. Premature Feedback Loops:</strong> <em>The Expansionist</em> advocates immediate closed-loop Bayesian AI triage and a circular salvage exchange; <em>Contrarian, First Principles &amp; 4 Peer Reviewers</em> warn that feeding raw tickets with censored labels, diagnosis-independent repairs, and DOA part RMA confounders corrupts priors unless strictly gated.</li>
+        <li><strong>What Defines &ldquo;Device Identity&rdquo;:</strong> Hardware pairing tracks the Cryptographic Quartet + FRUs; carriers track 0..N IMEIs; owners identify their phone via their unlocked account, eSIM, and user data partition.</li>
+      </ul>
+    </div>
+
+    <div class="card blind">
+      <h3>Blind Spots Caught Through Blind Peer Review</h3>
+      <ul>
+        <li><strong>Missing JSON-LD / JSON Schema Seam (All 5):</strong> Nobody specified how closed-world JSON Schema (<code>additionalProperties: false</code>, 4-valued nulls) bridges via <code>@context</code> to open-world JSON-LD/RDF without four-way schema drift.</li>
+        <li><strong>PII Isolation &amp; Right-to-Erasure vs. Append-Only Ledgers (All 5):</strong> Immutable event ledgers and external Bayesian/RDF telemetry cannot safely contain customer passcodes, accounts, raw IMEIs, or <code>panic-full</code> identifiers without a segregated <code>custody_pii</code> redaction boundary.</li>
+        <li><strong>Ontology &amp; Policy Versioning (All 5):</strong> Closed historical tickets must pin immutable <code>ontology_version</code> and <code>policy_version</code> tags so shifting OEM pairing or carrier blacklist rules never retroactively mutate past verdicts.</li>
+        <li><strong>Non-Apple Ecosystems &amp; Commercial Realities (Reviewers 1, 3, 4):</strong> Over-indexing on Apple&rsquo;s Quartet missed <strong>Google FRP</strong>, <strong>Samsung Knox e-fuse tripping</strong>, <strong>bootloader unlock states</strong>, and <strong>Qualcomm/MediaTek EDL auth</strong>; plus part quality grading (<code>oem_new | oem_pull | refurbished | aftermarket</code>), DOA part RMA confounders, outsourced microsoldering custody, mid-repair quote revisions, declined quotes, abandoned-device liens, and technician skill tiers.</li>
+        <li><strong>Validated OWL/SHACL/Bench Defects:</strong> OWA blocking <code>RefurbishCandidateDevice</code> (<code>¬TechnicallyDeadDevice</code>); <code>CorruptedBitFault</code> miscast as <code>PrivativeFault</code> needing <code>AbsenceObservation</code>; SHACL <code>S4</code> rejecting valid thermal-throttling loops; duplicate blank-node witnesses from <code>owl:equivalentClass</code> + SWRL + <code>STRUUID()</code>; missing <strong>iatrogenic faults</strong>, <strong>diode-mode probe polarity</strong> (red-on-ground vs. black-on-ground), deprecated carrier codes (<code>*#0#*</code>), destructive chip-off/ISP data recovery, and pre-repair cosmetic baselines.</li>
+      </ul>
+    </div>
+
+    <div class="card rec">
+      <h3>The Recommendation: Two-Plane Architecture + Contract-First Seam</h3>
+      <ul>
+        <li><strong>Operational Plane (PostgreSQL CWA &mdash; <code>docs/council-results/repair-shop-schema.sql</code>):</strong> Sole write store anchored to <code>Ticket &rarr; VisitSnapshot &rarr; Issue</code>, with isolated <code>custody_pii</code>, safety/hazmat &amp; consent gates, 4-valued test outcomes, structured rail/diode-mode/panic-log tables, part-lot grading &amp; RMA tracking, post-rework QC invalidation triggers, and clean attribution filters for Bayesian updates.</li>
+        <li><strong>Semantic &amp; Policy Plane (OWL 2 DL + SHACL + SPARQL &mdash; <code>docs/council-results/sro-ontology.ttl</code>, <code>docs/council-results/sro-shapes-and-queries.ttl</code>):</strong> Asynchronous ETL projects PII-redacted, version-pinned <code>VisitSnapshot</code> graphs into <code>qw4</code>&rsquo;s 12-partition core (with BFO/FDDO mapped via <code>skos:exactMatch</code>/<code>rdfs:seeAlso</code>), fixing identity (<code>CryptographicQuartet</code> + <code>0..N IMEI</code>), modalities (moving <code>CorruptedBitFault</code> out of <code>PrivativeFault</code>), OWA clearance (<code>technicallyViable</code>), temporal causality (<code>triggersNextState</code> across snapshots), and deterministic UUIDv5 IRIs.</li>
+        <li><strong>Contract Bridge (<code>docs/council-results/repair-shop-schema.json</code>):</strong> Single Draft 2020-12 JSON Schema for closed-world payload validation paired with an authoritative JSON-LD <code>@context</code> mapping every property to <code>sro:</code>, <code>prov:</code>, <code>skos:</code>, and <code>sosa:</code> IRIs.</li>
+      </ul>
+    </div>
+
+    <div class="card first-step">
+      <h3>The One Thing to Do First</h3>
+      <p style="margin:0;"><strong>Freeze the Cross-Artifact Seam Contract (ADR-001) before generating any schema or prose</strong>&mdash;locking the exact SQL&harr;JSON-LD&harr;OWL/SHACL IRI mapping table, the <code>Ticket &rarr; VisitSnapshot &rarr; Issue</code> temporal boundary, the <code>CryptographicBinding</code> identity model, the <code>ontology_version</code>/<code>policy_version</code> pinning fields, and the <code>custody_pii</code> redaction boundary so all deliverables compile against one source of truth.</p>
+    </div>
+  </div>
+
+  <h2 class="section-title">Advisor Alignment &amp; Tension Matrix</h2>
+
+  <div class="svg-box">
+    <svg viewBox="0 0 920 185" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two-Plane Seam Architecture Diagram">
+      <rect x="10" y="20" width="265" height="145" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+      <text x="142" y="46" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">Plane 1: Runtime Operational (CWA)</text>
+      <text x="142" y="68" text-anchor="middle" font-size="11.5" fill="#1e293b">PostgreSQL (sol61 + arg4 + gr47)</text>
+      <text x="142" y="88" text-anchor="middle" font-size="11" fill="#475569">Ticket &rarr; VisitSnapshot &rarr; Issue</text>
+      <text x="142" y="106" text-anchor="middle" font-size="11" fill="#475569">4-Valued Tests | Hazmat &amp; Consent Gates</text>
+      <text x="142" y="124" text-anchor="middle" font-size="11" fill="#475569">Rework Invalidation | Part Lots &amp; RMA</text>
+      <text x="142" y="144" text-anchor="middle" font-size="11" font-weight="600" fill="#b91c1c">Isolated custody_pii Boundary</text>
+
+      <line x1="275" y1="92" x2="345" y2="92" stroke="#0f172a" stroke-width="2" marker-end="url(#arrow)"/>
+      <rect x="345" y="38" width="225" height="108" rx="8" fill="#f8fafc" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="5,3"/>
+      <text x="457" y="64" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">Cross-Artifact Seam Contract</text>
+      <text x="457" y="85" text-anchor="middle" font-size="11" fill="#334155">JSON Schema 2020-12 + @context</text>
+      <text x="457" y="103" text-anchor="middle" font-size="11" fill="#334155">PII Redaction + UUIDv5 IRIs</text>
+      <text x="457" y="121" text-anchor="middle" font-size="11" fill="#334155">ontology_version &amp; policy_version</text>
+
+      <line x1="570" y1="92" x2="640" y2="92" stroke="#0f172a" stroke-width="2" marker-end="url(#arrow)"/>
+      <rect x="640" y="20" width="270" height="145" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.8"/>
+      <text x="775" y="46" text-anchor="middle" font-size="13" font-weight="700" fill="#065f46">Plane 2: Semantic &amp; Policy (OWA/SHACL)</text>
+      <text x="775" y="68" text-anchor="middle" font-size="11.5" fill="#1e293b">OWL 2 DL (SROIQ) + DL-Safe SWRL + SHACL</text>
+      <text x="775" y="88" text-anchor="middle" font-size="11" fill="#475569">4 Disjoint Fault Modalities (Realist)</text>
+      <text x="775" y="106" text-anchor="middle" font-size="11" fill="#475569">Reified Fault &amp; 8 EOL Assessments (Mol)</text>
+      <text x="775" y="124" text-anchor="middle" font-size="11" fill="#475569">Donor / Refurbish / Disputed Inference</text>
+      <text x="775" y="144" text-anchor="middle" font-size="11" font-weight="600" fill="#065f46">BFO/FDDO via skos:exactMatch</text>
+
+      <defs>
+        <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+          <path d="M0,0 L0,6 L9,3 z" fill="#0f172a"/>
+        </marker>
+      </defs>
+    </svg>
+  </div>
+
+  <div class="matrix-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Architectural Dimension</th>
+          <th>Contrarian</th>
+          <th>First Principles</th>
+          <th>Expansionist</th>
+          <th>Outsider</th>
+          <th>Executor</th>
+          <th>Chairman Resolution</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Primary Write Store</strong></td>
+          <td><span class="pill p-yes">SQL Event Ledger</span></td>
+          <td><span class="pill p-yes">Append-Only SQL</span></td>
+          <td><span class="pill p-split">3-Plane + PROV-O</span></td>
+          <td><span class="pill p-yes">SQL Core Only</span></td>
+          <td><span class="pill p-yes">SQL Core + ETL</span></td>
+          <td><span class="pill p-info">PostgreSQL CWA</span></td>
+        </tr>
+        <tr>
+          <td><strong>Executable OWL / SHACL</strong></td>
+          <td><span class="pill p-yes">Stateless Classifier</span></td>
+          <td><span class="pill p-yes">Stateless Engine</span></td>
+          <td><span class="pill p-yes">Active OWA/DL</span></td>
+          <td><span class="pill p-no">Prose / Lookup</span></td>
+          <td><span class="pill p-yes">Offline Validation</span></td>
+          <td><span class="pill p-info">Async Snapshot Projection</span></td>
+        </tr>
+        <tr>
+          <td><strong>BFO Realism vs. Mol</strong></td>
+          <td><span class="pill p-no">TBox Incompatible</span></td>
+          <td><span class="pill p-no">Contradictory</span></td>
+          <td><span class="pill p-split">Fuse via PROV-O</span></td>
+          <td><span class="pill p-no">Prose Only</span></td>
+          <td><span class="pill p-yes">Split Fault/Assess</span></td>
+          <td><span class="pill p-info">qw4 Core + SKOS BFO Map</span></td>
+        </tr>
+        <tr>
+          <td><strong>Device Identity Model</strong></td>
+          <td><span class="pill p-yes">Quartet + Dual-SIM</span></td>
+          <td><span class="pill p-yes">CarrierBoard/Quartet</span></td>
+          <td><span class="pill p-yes">Quartet Graph</span></td>
+          <td><span class="pill p-split">Role-Dependent</span></td>
+          <td><span class="pill p-yes">CryptoBinding + AllDisjoint</span></td>
+          <td><span class="pill p-info">Quartet + 0..N IMEI + FRP/Knox</span></td>
+        </tr>
+        <tr>
+          <td><strong>Closed-Loop AI / Market</strong></td>
+          <td><span class="pill p-no">Label/OWA Hazards</span></td>
+          <td><span class="pill p-split">Fix Non-Monotonic</span></td>
+          <td><span class="pill p-yes">Core Upside</span></td>
+          <td><span class="pill p-no">Over-Engineered</span></td>
+          <td><span class="pill p-split">After CI Fixtures</span></td>
+          <td><span class="pill p-info">Attribution-Gated Feedback</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="section-title">Advisor Perspectives &amp; Blind Peer Reviews</h2>
+
+  <details class="adv-contrarian">
+    <summary>Advisor 1: The Contrarian (Peer Review Consensus: Top Technical Rigor &mdash; Ranked #1 by Reviewers 1 &amp; 2)</summary>
+    <div class="details-body">
+      <p>Unifying these five specs into a &ldquo;single, lossless, non-contradictory&rdquo; architecture is impossible; merging them as written produces an incoherent ontology and unsafe shop workflow:</p>
+      <ol>
+        <li><strong>Irreconcilable Metaphysics &amp; Broken OWL Axioms:</strong> <code>ds41</code> (BFO/FDDO) defines <code>Function</code> and <code>Repairability</code> as intrinsic dispositions, whereas <code>qw4</code> defines them as agent-ascribed, perspective-indexed verdicts (Mol&rsquo;s multiplicity). Their top-level partitions cannot share one TBox (<code>qw4</code>&rsquo;s <code>AllDisjointClasses</code> breaks BFO&rsquo;s <code>Continuant</code> hierarchy). Worse, <code>qw4</code>&rsquo;s own TBox fails: <code>RefurbishCandidateDevice</code> (<code>&not;TechnicallyDeadDevice</code>) almost never triggers under OWL&rsquo;s Open-World Assumption; <code>sro:hasIMEI</code> (<code>FunctionalProperty</code> on atomic <code>Board</code>) fails on dual-SIM phones and contradicts <code>arg4</code>&rsquo;s Cryptographic Quartet; <code>CorruptedBitFault</code> is miscast as <code>PrivativeFault</code> requiring <code>AbsenceObservation</code>; <code>gr47</code>&rsquo;s <code>Hybrid</code> class violates <code>qw4</code>&rsquo;s disjoint 4-modality partition; and SHACL <code>S4</code> forbids real thermal-throttling feedback loops.</li>
+        <li><strong>Timeless Triples vs. Temporal Reality:</strong> <code>qw4</code> attaches <code>hasBoard</code>, <code>batteryHealthPct</code>, and <code>exhibitsFault</code> directly to <code>Device</code> without time-indexing. On <code>sol61</code>&rsquo;s warranty returns, board swaps, or post-repair retests, assertions collide or erase history. OWL 2 DL cannot compute <code>arg4</code>&rsquo;s Bayesian updates, <code>sol61</code>&rsquo;s 4-valued tests, or diagnosis-independent repairs.</li>
+        <li><strong>Unsafe Triage &amp; Shared Omissions:</strong> <code>gr47</code>&rsquo;s Layer 1&ndash;2 flow runs force-restarts and chargers <em>before</em> Layer 3 visual/current checks&mdash;frying liquid-damaged or shorted boards. All five omit <strong>iatrogenic faults</strong>, <strong>data custody/lock-state gating</strong>, <strong>Li-ion hazmat interlocks</strong>, and <strong>diode-mode probe polarity</strong> plus deprecated vendor codes (<code>*#0#*</code>).</li>
+      </ol>
+      <p><strong>Governing Seam:</strong> Drop single-TBox fusion. Make <strong>PostgreSQL (<code>sol61</code>)</strong> the closed-world, event-sourced ledger for time-indexed visits, Bayesian priors, and 4-valued evidence; project immutable visit snapshots into <strong>OWL/SHACL (<code>qw4</code>/<code>ds41</code>)</strong> strictly as stateless classifiers and policy gates.</p>
+    </div>
+  </details>
+
+  <details class="adv-first">
+    <summary>Advisor 2: The First Principles Thinker</summary>
+    <div class="details-body">
+      <p>Only <code>ds41</code> and <code>qw4</code> are ontologies&mdash;and they contradict each other. <code>arg4</code> is a physical failure topology, <code>gr47</code> is a triage heuristic, and <code>sol61</code> is a transactional state machine. Stripped to first principles, we compute four layers: (1) material &amp; cryptographic reality, (2) belief under uncertainty, (3) authority &amp; norms, and (4) shop ledger state.</p>
+      <ul>
+        <li><strong>Realism vs. multiplicity:</strong> <code>ds41</code> defines all malfunction privatively against intrinsic BFO functions; <code>qw4</code> treats <code>Function</code> as agent-ascribed and <code>PrivativeFault</code> as 1 of 4 modes.</li>
+        <li><strong>Identity physics:</strong> <code>qw4</code> binds <code>hasIMEI</code> functionally to <code>Board</code>; <code>arg4</code> shows identity follows the Cryptographic Quartet (<code>SoC</code>, <code>NAND</code>, <code>Baseband</code>, <code>Biometric</code>), while dual-SIM holds multiple IMEIs.</li>
+        <li><strong>Monotonicity vs. diagnosis:</strong> <code>qw4</code>&rsquo;s OWL/SWRL/SPARQL <code>STRUUID()</code> pipeline cannot retract minted verdicts after rework or returns; diagnosis is non-monotonic belief revision.</li>
+        <li><strong>Triage vs. ontology:</strong> <code>gr47</code>&rsquo;s <code>Hybrid / Environmental</code> conflates events, states, and loci.</li>
+      </ul>
+      <p><strong>Critical Omissions:</strong> destructive data recovery (chip-off/ISP succeeds by ruining hardware), hazmat pre-diagnostic locks, and split-device topology mid-transplant.</p>
+      <p><strong>Governing Seam:</strong> Append-only CWA PostgreSQL ledger as sole authority for persistent IDs and state; stateless OWL, SHACL, and Bayesian engines via snapshot projection.</p>
+    </div>
+  </details>
+
+  <details class="adv-expand">
+    <summary>Advisor 3: The Expansionist (Peer Review Note: Ranked #1 by Reviewer 3 for Platform Upside; Flagged for Uncritical Fusion by Reviewers 1, 2, 4, 5)</summary>
+    <div class="details-body">
+      <p><strong>The Architectural Seam: A Provenance-Backed Three-Plane Ledger.</strong> Unify around an immutable Event &amp; Assessment Seam (<code>PROV-O</code>, <code>FaultAssessment</code>, <code>TechnicalClaim</code>) bridging: (1) Material-Identity Plane (BFO + 4-level meronymy + Cryptographic Quartet), (2) Epistemic-Jurisdictional Plane (Mol&rsquo;s perspectives + 4 disjoint modalities + 8 EOL states), and (3) Operational Execution Plane (PostgreSQL tickets + SHACL gates).</p>
+      <p><strong>Three High-Upside Opportunities:</strong> (1) Self-Learning Bayesian Triage Engine feeding closed <code>CaseReference</code> tickets back into probe priors and defective-lot detection; (2) Verified Circular-Economy Salvage Exchange combining <code>DonorCandidateComponent</code>/<code>RefurbishCandidateDevice</code> with part-lot traceability; (3) Right-to-Repair Telemetry &amp; Cross-Device Commons extensible to laptops, tablets, and EVs.</p>
+    </div>
+  </details>
+
+  <details class="adv-outsider">
+    <summary>Advisor 4: The Outsider</summary>
+    <div class="details-body">
+      <p>The core problem isn&rsquo;t an ontological paradox&mdash;you are welding three incompatible products: a repair-shop ledger (<code>sol61</code>), a bench manual (<code>arg4</code>, <code>gr47</code>), and a philosophy essay (<code>ds41</code>, <code>qw4</code>). Separate presenting <code>Symptom</code> from <code>Fault</code> and <code>Hybrid</code> vs. 4 modalities disappears. Recognize that identity depends on who asks: carrier law tracks IMEI, hardware pairing tracks the Quartet, and customers track their data partition.</p>
+      <p><strong>Missing Shop Realities:</strong> Stolen-device/ownership checks, explicit data-loss/zero-warranty waivers, passcode consent, pre-repair cosmetic/sensor baselines, and tracking SIMs, cases, and loaners.</p>
+      <p><strong>Governing Seam:</strong> Split Case State (<code>sol61</code> PostgreSQL backbone) from external read-only Reference Knowledge, confining Heidegger and BFO to prose.</p>
+    </div>
+  </details>
+
+  <details class="adv-executor">
+    <summary>Advisor 5: The Executor (Peer Review Consensus: Top Buildable Pipeline &mdash; Ranked #1 by Reviewers 4 &amp; 5)</summary>
+    <div class="details-body">
+      <p><strong>Governing Seam:</strong> PostgreSQL (<code>sol61</code>) as sole closed-world runtime write store; OWL 2 DL/SHACL offline via SQL-to-RDF ETL. Never put HermiT, SWRL, or SPARQL <code>CONSTRUCT</code> in live checkout.</p>
+      <ul>
+        <li><strong>Device-flat vs. Issue-scoped:</strong> Re-anchor <code>quotedBy</code>, <code>estimatedRepairCost</code>, and <code>completedProtocol</code> from <code>Device</code> to <code>Issue</code>/<code>Visit</code>.</li>
+        <li><strong>IMEI vs. Cryptographic Quartet:</strong> Generalize to <code>hasCryptographicBinding</code> across paired FRUs and keep <code>AllDisjointClasses</code> explicit across component tiers.</li>
+        <li><strong>Hybrid vs. Disjoint Modalities:</strong> Demote <code>gr47</code> <code>Hybrid/Environmental</code> to <code>UsageEvent</code> inducing chains across the 4 fault modalities.</li>
+        <li><strong>Realism vs. Multiplicity:</strong> Keep <code>Fault</code> realist, reify <code>FaultAssessment</code> as <code>InformationEntity</code>, and strip <code>owl:equivalentClass</code> existential witnesses from SWRL-inferred classes.</li>
+      </ul>
+      <p><strong>Monday Morning Plan:</strong> (1) Lock 1-page Seam ADR; (2) Stand up CI (<code>pgTAP</code> + HermiT/ROBOT + <code>pyshacl</code>) with 4 golden fixtures; (3) Implement DDL/TTL/JSON Schema first, Master Report and Mermaid diagrams last.</p>
+    </div>
+  </details>
+
+  <details class="adv-reviews">
+    <summary>Anonymized Peer Review Highlights &amp; Mapping Key (5 Reviewers)</summary>
+    <div class="details-body">
+      <p><strong>Mapping Key:</strong> <code>Response A</code> = The Outsider &bull; <code>Response B</code> = The Expansionist &bull; <code>Response C</code> = The Executor &bull; <code>Response D</code> = The First Principles Thinker &bull; <code>Response E</code> = The Contrarian</p>
+      <ul>
+        <li><strong>Reviewer 1 (Contrarian):</strong> Strongest = <strong>E</strong> (C runner-up). Biggest blind spot = <strong>B</strong>. Missed by all = JSON Schema/JSON-LD <code>@context</code> bridge, PII isolation/crypto-shredding vs. immutable logs, Android FRP/Knox e-fuses, part-grade/RMA provenance, outsourced microsoldering custody, mid-repair re-quoting.</li>
+        <li><strong>Reviewer 2 (First Principles):</strong> Strongest = <strong>E</strong> (D close behind). Biggest blind spot = <strong>B</strong>. Missed by all = JSON-LD/DDL/SHACL constraint authority, PII redaction in projections, TBox/policy rule versioning.</li>
+        <li><strong>Reviewer 3 (Expansionist):</strong> Strongest = <strong>B</strong> (E leads on OWL/safety rigor). Biggest blind spot = <strong>A</strong>. Missed by all = Projection privacy &amp; versioning, tech skill tiers &amp; instrument telemetry ingestion, cross-model shared-IC BOM &amp; part grading.</li>
+        <li><strong>Reviewer 4 (Outsider):</strong> Strongest = <strong>C</strong> (E catches sharper bugs). Biggest blind spot = <strong>B</strong>. Missed by all = JSON-LD <code>@context</code> vs. closed JSON Schema nulls, PII redaction, parts inventory/DOA RMA/quote declines/abandoned devices.</li>
+        <li><strong>Reviewer 5 (Executor):</strong> Strongest = <strong>C</strong> (E close second). Biggest blind spot = <strong>B</strong>. Missed by all = PII sanitization across RDF exports, JSON-LD contract (SQL <code>NULL</code> vs. OWA omission), OWL/SHACL version pinning.</li>
+      </ul>
+    </div>
+  </details>
+
+  <footer>
+    <span>Generated via <code>/llm-council</code> methodology &bull; Full transcript: <code>docs/council-results/council-transcript-20261115.md</code></span>
+    <span>2026-11-15</span>
+  </footer>
+</div>
+</body>
+</html>

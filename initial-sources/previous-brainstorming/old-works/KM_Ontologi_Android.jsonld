@@ -1,0 +1,5162 @@
+{
+  "@context": {
+    "@vocab": "https://km.local/android-repair#",
+    "id": "@id",
+    "type": "@type",
+    "label": "http://www.w3.org/2000/01/rdf-schema#label",
+    "dct": "http://purl.org/dc/terms/",
+    "skos": "http://www.w3.org/2004/02/skos/core#"
+  },
+  "meta": {
+    "judul": "Basis Pengetahuan Kerusakan & Perbaikan Smartphone Android",
+    "cakupan_produksi": "2016 - Juni 2026",
+    "versi": "2.0-KM",
+    "tanggal": "2026-06-16",
+    "audiens": "Manajemen & procurement, CS/helpdesk, dengan lapisan detail untuk teknisi",
+    "catatan": "Estimasi waktu = waktu kerja efektif teknisi berpengalaman, di luar antrean/sparepart. Tingkat kesulitan & level teknisi adalah nilai tipikal; bisa naik bila ada korosi, lem kuat, atau model sulit dibongkar.",
+    "subjudul": "Ontologi, Taksonomi & Topologi untuk Knowledge Management",
+    "tujuan": "Standar pengetahuan bersama untuk triase keluhan, klasifikasi tiket, keputusan garansi/biaya, dan materi layanan pelanggan.",
+    "pemilik": "Tim Knowledge Management Layanan Purna Jual",
+    "siklus_tinjauan": "Tinjau ulang setiap 6 bulan atau saat ada model/teknologi baru."
+  },
+  "governance": {
+    "owner": "Tim Knowledge Management Layanan Purna Jual",
+    "version": "2.0-KM",
+    "created": "2026-06-16",
+    "nextReview": "2026-12-16",
+    "reviewCycle": "Tinjau ulang setiap 6 bulan atau saat ada model/teknologi baru."
+  },
+  "@graph": [
+    {
+      "id": "KnowledgeArticle",
+      "type": "owl:Class"
+    },
+    {
+      "id": "DamageClass",
+      "type": "owl:Class"
+    },
+    {
+      "id": "TechnicianLevel",
+      "type": "owl:Class"
+    },
+    {
+      "id": "DifficultyLevel",
+      "type": "owl:Class"
+    },
+    {
+      "id": "SeverityLevel",
+      "type": "owl:Class"
+    },
+    {
+      "id": "UrgencyLevel",
+      "type": "owl:Class"
+    },
+    {
+      "id": "DIYLevel",
+      "type": "owl:Class"
+    },
+    {
+      "id": "DataLossRisk",
+      "type": "owl:Class"
+    },
+    {
+      "id": "CostBand",
+      "type": "owl:Class"
+    },
+    {
+      "id": "ServiceChannel",
+      "type": "owl:Class"
+    },
+    {
+      "id": "Tool",
+      "type": "owl:Class"
+    },
+    {
+      "id": "Component",
+      "type": "owl:Class"
+    },
+    {
+      "id": "GlossaryTerm",
+      "type": "owl:Class"
+    },
+    {
+      "id": "TriageStep",
+      "type": "owl:Class"
+    },
+    {
+      "id": "hasCategory",
+      "type": "owl:ObjectProperty",
+      "rdfs:range": "DamageClass"
+    },
+    {
+      "id": "hasSeverity",
+      "type": "owl:ObjectProperty",
+      "rdfs:range": "SeverityLevel"
+    },
+    {
+      "id": "hasDifficulty",
+      "type": "owl:ObjectProperty",
+      "rdfs:range": "DifficultyLevel"
+    },
+    {
+      "id": "requiresTechnicianLevel",
+      "type": "owl:ObjectProperty",
+      "rdfs:range": "TechnicianLevel"
+    },
+    {
+      "id": "hasUrgency",
+      "type": "owl:ObjectProperty",
+      "rdfs:range": "UrgencyLevel"
+    },
+    {
+      "id": "hasDIYLevel",
+      "type": "owl:ObjectProperty",
+      "rdfs:range": "DIYLevel"
+    },
+    {
+      "id": "hasDataLossRisk",
+      "type": "owl:ObjectProperty",
+      "rdfs:range": "DataLossRisk"
+    },
+    {
+      "id": "hasCostBand",
+      "type": "owl:ObjectProperty",
+      "rdfs:range": "CostBand"
+    },
+    {
+      "id": "recommendedChannel",
+      "type": "owl:ObjectProperty",
+      "rdfs:range": "ServiceChannel"
+    },
+    {
+      "id": "requiresTool",
+      "type": "owl:ObjectProperty",
+      "rdfs:range": "Tool"
+    },
+    {
+      "id": "mayReplaceComponent",
+      "type": "owl:ObjectProperty",
+      "rdfs:range": "Component"
+    },
+    {
+      "id": "relatedArticle",
+      "type": "owl:ObjectProperty",
+      "rdfs:range": "KnowledgeArticle"
+    },
+    {
+      "id": "causes",
+      "type": "owl:ObjectProperty",
+      "rdfs:range": "KnowledgeArticle"
+    },
+    {
+      "id": "dependsOn",
+      "type": "owl:ObjectProperty",
+      "rdfs:range": "KnowledgeArticle"
+    },
+    {
+      "id": "sharesComponentWith",
+      "type": "owl:ObjectProperty",
+      "rdfs:range": "KnowledgeArticle"
+    },
+    {
+      "id": "triggeredBy",
+      "type": "owl:ObjectProperty",
+      "rdfs:range": "KnowledgeArticle"
+    },
+    {
+      "id": "plainSymptom",
+      "type": "owl:DatatypeProperty",
+      "rdfs:range": "xsd:string"
+    },
+    {
+      "id": "probableCause",
+      "type": "owl:DatatypeProperty",
+      "rdfs:range": "xsd:string"
+    },
+    {
+      "id": "solutionStep",
+      "type": "owl:DatatypeProperty",
+      "rdfs:range": "xsd:string"
+    },
+    {
+      "id": "estimatedTime",
+      "type": "owl:DatatypeProperty",
+      "rdfs:range": "xsd:string"
+    },
+    {
+      "id": "tag",
+      "type": "owl:DatatypeProperty",
+      "rdfs:range": "xsd:string"
+    },
+    {
+      "id": "audience",
+      "type": "owl:DatatypeProperty",
+      "rdfs:range": "xsd:string"
+    },
+    {
+      "id": "dct:identifier",
+      "type": "owl:DatatypeProperty",
+      "rdfs:range": "xsd:string"
+    },
+    {
+      "id": "dct:title",
+      "type": "owl:DatatypeProperty",
+      "rdfs:range": "xsd:string"
+    },
+    {
+      "id": "dct:created",
+      "type": "owl:DatatypeProperty",
+      "rdfs:range": "xsd:date"
+    },
+    {
+      "id": "dct:modified",
+      "type": "owl:DatatypeProperty",
+      "rdfs:range": "xsd:date"
+    },
+    {
+      "id": "nextReview",
+      "type": "owl:DatatypeProperty",
+      "rdfs:range": "xsd:date"
+    },
+    {
+      "id": "status",
+      "type": "owl:DatatypeProperty",
+      "rdfs:range": "xsd:string"
+    },
+    {
+      "id": "confidence",
+      "type": "owl:DatatypeProperty",
+      "rdfs:range": "xsd:string"
+    },
+    {
+      "id": "owner",
+      "type": "owl:DatatypeProperty",
+      "rdfs:range": "xsd:string"
+    },
+    {
+      "id": "coverage",
+      "type": "owl:DatatypeProperty",
+      "rdfs:range": "xsd:string"
+    },
+    {
+      "id": "vocab:Severity/Ringan",
+      "type": "SeverityLevel",
+      "label": "Ringan",
+      "skos:definition": "Gangguan minor/kosmetik, perangkat tetap dipakai."
+    },
+    {
+      "id": "vocab:Severity/Sedang",
+      "type": "SeverityLevel",
+      "label": "Sedang",
+      "skos:definition": "Satu fungsi terganggu, perangkat masih bisa dipakai."
+    },
+    {
+      "id": "vocab:Severity/Berat",
+      "type": "SeverityLevel",
+      "label": "Berat",
+      "skos:definition": "Fungsi inti hilang, perangkat sulit dipakai."
+    },
+    {
+      "id": "vocab:Severity/Kritis",
+      "type": "SeverityLevel",
+      "label": "Kritis",
+      "skos:definition": "Mati total/bootloop/data terancam."
+    },
+    {
+      "id": "vocab:Urgensi/Rendah",
+      "type": "UrgencyLevel",
+      "label": "Rendah",
+      "skos:definition": "Bisa dijadwalkan, tidak mendesak."
+    },
+    {
+      "id": "vocab:Urgensi/Sedang",
+      "type": "UrgencyLevel",
+      "label": "Sedang",
+      "skos:definition": "Sebaiknya ditangani dalam beberapa hari."
+    },
+    {
+      "id": "vocab:Urgensi/Tinggi",
+      "type": "UrgencyLevel",
+      "label": "Tinggi",
+      "skos:definition": "Tangani secepatnya, mengganggu pemakaian harian."
+    },
+    {
+      "id": "vocab:Urgensi/Segera",
+      "type": "UrgencyLevel",
+      "label": "Segera",
+      "skos:definition": "Hentikan pemakaian/segera tangani (risiko keselamatan atau data)."
+    },
+    {
+      "id": "vocab:Level_DIY/Mandiri",
+      "type": "DIYLevel",
+      "label": "Mandiri",
+      "skos:definition": "Dapat diatasi pengguna sendiri tanpa alat khusus."
+    },
+    {
+      "id": "vocab:Level_DIY/Mandiri_dengan_panduan",
+      "type": "DIYLevel",
+      "label": "Mandiri dengan panduan",
+      "skos:definition": "Bisa sendiri mengikuti panduan/CS, risiko rendah."
+    },
+    {
+      "id": "vocab:Level_DIY/Disarankan_teknisi",
+      "type": "DIYLevel",
+      "label": "Disarankan teknisi",
+      "skos:definition": "Perlu bongkar/alat; DIY berisiko merusak."
+    },
+    {
+      "id": "vocab:Level_DIY/Harus_teknisi_terampil",
+      "type": "DIYLevel",
+      "label": "Harus teknisi terampil",
+      "skos:definition": "Perlu keahlian hardware/microsoldering."
+    },
+    {
+      "id": "vocab:Level_DIY/Harus_teknisi_ahli",
+      "type": "DIYLevel",
+      "label": "Harus teknisi ahli",
+      "skos:definition": "Board-level/data recovery oleh spesialis."
+    },
+    {
+      "id": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "type": "DataLossRisk",
+      "label": "Rendah",
+      "skos:definition": "Perbaikan tidak menyentuh data pengguna."
+    },
+    {
+      "id": "vocab:Risiko_Kehilangan_Data/Menengah",
+      "type": "DataLossRisk",
+      "label": "Menengah",
+      "skos:definition": "Ada kemungkinan kecil data terpengaruh; backup disarankan."
+    },
+    {
+      "id": "vocab:Risiko_Kehilangan_Data/Tinggi",
+      "type": "DataLossRisk",
+      "label": "Tinggi",
+      "skos:definition": "Tindakan dapat menghapus/mengancam data; backup wajib bila masih bisa."
+    },
+    {
+      "id": "vocab:Rentang_Biaya/Rendah",
+      "type": "CostBand",
+      "label": "Rendah",
+      "skos:definition": "Gratis–murah (mandiri/aksesori/software)."
+    },
+    {
+      "id": "vocab:Rentang_Biaya/Menengah",
+      "type": "CostBand",
+      "label": "Menengah",
+      "skos:definition": "Penggantian komponen umum (baterai, port, modul)."
+    },
+    {
+      "id": "vocab:Rentang_Biaya/Menengah-Tinggi",
+      "type": "CostBand",
+      "label": "Menengah–Tinggi",
+      "skos:definition": "Komponen mahal (panel OLED, kamera utama)."
+    },
+    {
+      "id": "vocab:Rentang_Biaya/Tinggi-Variatif",
+      "type": "CostBand",
+      "label": "Tinggi/Variatif",
+      "skos:definition": "Board-level, ganti board, atau data recovery; sangat bervariasi."
+    },
+    {
+      "id": "vocab:Jalur_Layanan_Channel/Self-service",
+      "type": "ServiceChannel",
+      "label": "Self-service",
+      "skos:definition": "Artikel bantuan mandiri/FAQ."
+    },
+    {
+      "id": "vocab:Jalur_Layanan_Channel/Dipandu_CS-helpdesk",
+      "type": "ServiceChannel",
+      "label": "Dipandu CS/helpdesk",
+      "skos:definition": "Diselesaikan via panduan agen layanan."
+    },
+    {
+      "id": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "type": "ServiceChannel",
+      "label": "Service walk-in (hardware)",
+      "skos:definition": "Teknisi hardware L2 di gerai."
+    },
+    {
+      "id": "vocab:Jalur_Layanan_Channel/Service_lanjutan_microsoldering",
+      "type": "ServiceChannel",
+      "label": "Service lanjutan (microsoldering)",
+      "skos:definition": "Teknisi L3 board-level."
+    },
+    {
+      "id": "vocab:Jalur_Layanan_Channel/Spesialis_board-data",
+      "type": "ServiceChannel",
+      "label": "Spesialis board/data",
+      "skos:definition": "Teknisi L4, data recovery / reball."
+    },
+    {
+      "id": "vocab:Status_Artikel/Draft",
+      "type": "StatusArtikel",
+      "label": "Draft",
+      "skos:definition": "Sedang disusun."
+    },
+    {
+      "id": "vocab:Status_Artikel/Tinjau",
+      "type": "StatusArtikel",
+      "label": "Tinjau",
+      "skos:definition": "Menunggu review ahli."
+    },
+    {
+      "id": "vocab:Status_Artikel/Terbit",
+      "type": "StatusArtikel",
+      "label": "Terbit",
+      "skos:definition": "Disetujui & aktif."
+    },
+    {
+      "id": "vocab:Status_Artikel/Usang",
+      "type": "StatusArtikel",
+      "label": "Usang",
+      "skos:definition": "Perlu pembaruan."
+    },
+    {
+      "id": "cat:C01",
+      "type": "DamageClass",
+      "label": "Layar & Sentuh",
+      "skos:definition": "Display, panel sentuh, kaca, backlight, flicker."
+    },
+    {
+      "id": "cat:C02",
+      "type": "DamageClass",
+      "label": "Baterai & Daya",
+      "skos:definition": "Sel baterai, BMS, boros, kembung, shutdown."
+    },
+    {
+      "id": "cat:C03",
+      "type": "DamageClass",
+      "label": "Pengisian & Konektor",
+      "skos:definition": "Port USB, IC charging, kabel fleksibel charging, wireless."
+    },
+    {
+      "id": "cat:C04",
+      "type": "DamageClass",
+      "label": "Mainboard & IC",
+      "skos:definition": "PCB, CPU/SoC, PMIC, jalur, short, mati total."
+    },
+    {
+      "id": "cat:C05",
+      "type": "DamageClass",
+      "label": "Konektivitas & Sinyal",
+      "skos:definition": "Seluler, WiFi, Bluetooth, GPS, NFC, IMEI."
+    },
+    {
+      "id": "cat:C06",
+      "type": "DamageClass",
+      "label": "Kamera",
+      "skos:definition": "Kamera belakang/depan, fokus, OIS, blur, hitam."
+    },
+    {
+      "id": "cat:C07",
+      "type": "DamageClass",
+      "label": "Audio",
+      "skos:definition": "Speaker, earpiece, mikrofon, IC audio, jack."
+    },
+    {
+      "id": "cat:C08",
+      "type": "DamageClass",
+      "label": "Sensor",
+      "skos:definition": "Proximity, accelerometer, gyro, kompas, cahaya, sensor."
+    },
+    {
+      "id": "cat:C09",
+      "type": "DamageClass",
+      "label": "Tombol & Mekanik",
+      "skos:definition": "Power/volume, getar, slot SIM/SD, frame, tombol."
+    },
+    {
+      "id": "cat:C10",
+      "type": "DamageClass",
+      "label": "Software & Firmware",
+      "skos:definition": "OS, bootloop, FRP, virus, update gagal, lag software."
+    },
+    {
+      "id": "cat:C11",
+      "type": "DamageClass",
+      "label": "Cairan & Korosi",
+      "skos:definition": "Kemasukan air, korosi, oksidasi, short akibat cairan."
+    },
+    {
+      "id": "cat:C12",
+      "type": "DamageClass",
+      "label": "Penyimpanan & Memori",
+      "skos:definition": "eMMC/UFS, RAM, korup storage, full, swap chip."
+    },
+    {
+      "id": "cat:C13",
+      "type": "DamageClass",
+      "label": "Biometrik",
+      "skos:definition": "Sidik jari (kapasitif/optik/ultrasonik), Face unlock."
+    },
+    {
+      "id": "cat:C14",
+      "type": "DamageClass",
+      "label": "Termal & Performa",
+      "skos:definition": "Overheat, throttling, lemot, restart panas, thermal paste."
+    },
+    {
+      "id": "diff:1",
+      "type": "DifficultyLevel",
+      "label": "Sangat mudah",
+      "value": 1
+    },
+    {
+      "id": "diff:2",
+      "type": "DifficultyLevel",
+      "label": "Mudah",
+      "value": 2
+    },
+    {
+      "id": "diff:3",
+      "type": "DifficultyLevel",
+      "label": "Sedang",
+      "value": 3
+    },
+    {
+      "id": "diff:4",
+      "type": "DifficultyLevel",
+      "label": "Sulit",
+      "value": 4
+    },
+    {
+      "id": "diff:5",
+      "type": "DifficultyLevel",
+      "label": "Sangat sulit",
+      "value": 5
+    },
+    {
+      "id": "tech:L1",
+      "type": "TechnicianLevel",
+      "label": "Teknisi Dasar / Operator",
+      "scope": "Software, flashing/reset, ganti aksesori, swap modul plug-and-play. Tanpa solder.",
+      "qualification": "Pelatihan dasar 1-4 minggu; mengerti menu Android, mode recovery/fastboot, tool flashing."
+    },
+    {
+      "id": "tech:L2",
+      "type": "TechnicianLevel",
+      "label": "Teknisi Menengah / Hardware",
+      "scope": "Bongkar-pasang penuh, ganti LCD/baterai/konektor FPC/kamera/speaker, lem frame, basic soldering kabel.",
+      "qualification": "Sertifikasi hardware 1-3 bulan; mengerti FPC, lem, anti-statik, soldering dasar."
+    },
+    {
+      "id": "tech:L3",
+      "type": "TechnicianLevel",
+      "label": "Teknisi Mikrosoldering / Board-level",
+      "scope": "Rework IC SMD, ganti konektor port pada pad, reball BGA kecil, diagnosa skematik & power supply.",
+      "qualification": "Kursus microsoldering 3-6 bulan + jam terbang; baca skematik & boardview, gunakan DC power supply analisa."
+    },
+    {
+      "id": "tech:L4",
+      "type": "TechnicianLevel",
+      "label": "Teknisi Ahli / Master Board & Data",
+      "scope": "Reball/ganti CPU, eMMC/UFS, PMIC, baseband; data recovery; analisa jalur PCB mendalam; rebuild pad.",
+      "qualification": "Spesialis senior 1+ tahun board-level; menguasai BGA reball CPU, programmer eMMC/UFS, jumper jalur."
+    },
+    {
+      "id": "term:LCD",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "LCD",
+      "skos:definition": "Layar jenis Liquid Crystal Display dengan lampu latar (backlight).",
+      "skos:altLabel": [
+        "layar",
+        "display"
+      ]
+    },
+    {
+      "id": "term:OLED-AMOLED",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "OLED/AMOLED",
+      "skos:definition": "Layar yang tiap pikselnya memancarkan cahaya sendiri; rawan burn-in.",
+      "skos:altLabel": [
+        "amoled",
+        "layar oled"
+      ]
+    },
+    {
+      "id": "term:Digitizer",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "Digitizer",
+      "skos:definition": "Lapisan sentuh (touchscreen) yang membaca jari; sering menyatu dengan panel.",
+      "skos:altLabel": [
+        "touchscreen",
+        "panel sentuh",
+        "layar sentuh"
+      ]
+    },
+    {
+      "id": "term:Ghost_touch",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "Ghost touch",
+      "skos:definition": "Layar tersentuh sendiri tanpa disentuh.",
+      "skos:altLabel": [
+        "sentuh hantu",
+        "loncat sendiri"
+      ]
+    },
+    {
+      "id": "term:Burn-in",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "Burn-in",
+      "skos:definition": "Bayangan permanen pada OLED akibat tampilan statis lama.",
+      "skos:altLabel": [
+        "image retention",
+        "bayangan layar"
+      ]
+    },
+    {
+      "id": "term:OCA",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "OCA",
+      "skos:definition": "Optically Clear Adhesive, lem bening perekat kaca ke panel.",
+      "skos:altLabel": [
+        "lem lcd",
+        "lem oca"
+      ]
+    },
+    {
+      "id": "term:FPC",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "FPC",
+      "skos:definition": "Flexible Printed Circuit, kabel fleksibel penghubung komponen.",
+      "skos:altLabel": [
+        "fleksibel",
+        "konektor flex",
+        "kabel flex"
+      ]
+    },
+    {
+      "id": "term:Konektor_-_soket",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "Konektor / soket",
+      "skos:definition": "Sambungan pasang-cabut antar modul di board.",
+      "skos:altLabel": [
+        "soket",
+        "colokan internal"
+      ]
+    },
+    {
+      "id": "term:Board_-_mainboard",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "Board / mainboard",
+      "skos:definition": "Papan sirkuit utama (motherboard) tempat chip terpasang.",
+      "skos:altLabel": [
+        "motherboard",
+        "papan",
+        "pcb",
+        "logic board"
+      ]
+    },
+    {
+      "id": "term:PMIC",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "PMIC",
+      "skos:definition": "Power Management IC, chip pengatur daya.",
+      "skos:altLabel": [
+        "ic power",
+        "manajemen daya"
+      ]
+    },
+    {
+      "id": "term:SoC_-_CPU",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "SoC / CPU",
+      "skos:definition": "Chip prosesor utama (System on Chip).",
+      "skos:altLabel": [
+        "prosesor",
+        "cpu",
+        "chipset"
+      ]
+    },
+    {
+      "id": "term:BGA",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "BGA",
+      "skos:definition": "Ball Grid Array, kemasan chip dengan bola solder di bawahnya.",
+      "skos:altLabel": [
+        "bga"
+      ]
+    },
+    {
+      "id": "term:Reball",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "Reball",
+      "skos:definition": "Memasang ulang bola solder chip BGA saat rework.",
+      "skos:altLabel": [
+        "reballing",
+        "cetak bola solder"
+      ]
+    },
+    {
+      "id": "term:Microsoldering",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "Microsoldering",
+      "skos:definition": "Penyolderan komponen sangat kecil di board (board-level).",
+      "skos:altLabel": [
+        "mikrosoldering",
+        "solder mikro",
+        "board level"
+      ]
+    },
+    {
+      "id": "term:eMMC_-_UFS",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "eMMC / UFS",
+      "skos:definition": "Chip penyimpanan internal (storage) perangkat.",
+      "skos:altLabel": [
+        "memori internal",
+        "storage",
+        "penyimpanan"
+      ]
+    },
+    {
+      "id": "term:Bootloop",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "Bootloop",
+      "skos:definition": "Perangkat berulang restart dan gagal masuk sistem.",
+      "skos:altLabel": [
+        "mati hidup",
+        "stuck logo",
+        "gagal booting"
+      ]
+    },
+    {
+      "id": "term:IMEI",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "IMEI",
+      "skos:definition": "Nomor identitas unik perangkat seluler.",
+      "skos:altLabel": [
+        "imei",
+        "nomor seri seluler"
+      ]
+    },
+    {
+      "id": "term:FRP",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "FRP",
+      "skos:definition": "Factory Reset Protection, kunci akun setelah reset pabrik.",
+      "skos:altLabel": [
+        "kunci akun google",
+        "frp lock"
+      ]
+    },
+    {
+      "id": "term:Baseband_-_modem",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "Baseband / modem",
+      "skos:definition": "Bagian yang menangani sinyal seluler.",
+      "skos:altLabel": [
+        "modem",
+        "sinyal seluler"
+      ]
+    },
+    {
+      "id": "term:IC_PA_-_RF",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "IC PA / RF",
+      "skos:definition": "Chip penguat & pemroses sinyal radio.",
+      "skos:altLabel": [
+        "penguat sinyal",
+        "rf",
+        "power amplifier"
+      ]
+    },
+    {
+      "id": "term:NFC",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "NFC",
+      "skos:definition": "Near Field Communication untuk pembayaran/tap kartu.",
+      "skos:altLabel": [
+        "nfc",
+        "tap to pay"
+      ]
+    },
+    {
+      "id": "term:OIS_-_VCM",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "OIS / VCM",
+      "skos:definition": "Stabilizer optik & motor fokus kamera.",
+      "skos:altLabel": [
+        "stabilizer kamera",
+        "autofokus",
+        "ois"
+      ]
+    },
+    {
+      "id": "term:Wireless_charging",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "Wireless charging",
+      "skos:definition": "Pengisian nirkabel via koil induksi.",
+      "skos:altLabel": [
+        "charging nirkabel",
+        "qi"
+      ]
+    },
+    {
+      "id": "term:Fast_charging",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "Fast charging",
+      "skos:definition": "Protokol pengisian cepat (mis. PD/QC).",
+      "skos:altLabel": [
+        "pengisian cepat",
+        "quick charge"
+      ]
+    },
+    {
+      "id": "term:LDI",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "LDI",
+      "skos:definition": "Liquid Damage Indicator, stiker penanda terkena cairan.",
+      "skos:altLabel": [
+        "indikator air",
+        "stiker air"
+      ]
+    },
+    {
+      "id": "term:Korosi",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "Korosi",
+      "skos:definition": "Karat/oksidasi pada board akibat cairan.",
+      "skos:altLabel": [
+        "karat",
+        "oksidasi"
+      ]
+    },
+    {
+      "id": "term:ESD",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "ESD",
+      "skos:definition": "Electrostatic Discharge, lonjakan listrik statis yang merusak chip.",
+      "skos:altLabel": [
+        "listrik statis",
+        "esd"
+      ]
+    },
+    {
+      "id": "term:Throttling",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "Throttling",
+      "skos:definition": "Penurunan performa otomatis saat panas.",
+      "skos:altLabel": [
+        "turun performa",
+        "panas throttle"
+      ]
+    },
+    {
+      "id": "term:Thermal_paste-pad",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "Thermal paste/pad",
+      "skos:definition": "Penghantar panas antara chip dan pendingin.",
+      "skos:altLabel": [
+        "pasta termal",
+        "thermal pad"
+      ]
+    },
+    {
+      "id": "term:Swelling",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "Swelling",
+      "skos:definition": "Baterai menggembung karena gas internal.",
+      "skos:altLabel": [
+        "baterai kembung",
+        "menggembung"
+      ]
+    },
+    {
+      "id": "term:SoH",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "SoH",
+      "skos:definition": "State of Health, persentase kesehatan/kapasitas baterai.",
+      "skos:altLabel": [
+        "kesehatan baterai",
+        "kapasitas baterai"
+      ]
+    },
+    {
+      "id": "term:Fuel_gauge_-_BMS",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "Fuel gauge / BMS",
+      "skos:definition": "Pengukur & pengelola status baterai.",
+      "skos:altLabel": [
+        "bms",
+        "indikator baterai"
+      ]
+    },
+    {
+      "id": "term:Pairing_-_kalibrasi_part",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "Pairing / kalibrasi part",
+      "skos:definition": "Pencocokan komponen baru ke sistem (mis. sidik jari, panel).",
+      "skos:altLabel": [
+        "kalibrasi",
+        "pairing komponen"
+      ]
+    },
+    {
+      "id": "term:Flashing",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "Flashing",
+      "skos:definition": "Memasang ulang firmware/sistem via PC.",
+      "skos:altLabel": [
+        "flash firmware",
+        "instal ulang sistem"
+      ]
+    },
+    {
+      "id": "term:Jig_-_fixture",
+      "type": "GlossaryTerm",
+      "skos:prefLabel": "Jig / fixture",
+      "skos:definition": "Alat penjepit/cetakan saat servis layar.",
+      "skos:altLabel": [
+        "jig",
+        "cetakan"
+      ]
+    },
+    {
+      "id": "triage:1",
+      "type": "TriageStep",
+      "order": 1,
+      "question": "Perangkat sama sekali tidak menyala / tidak ada respons?",
+      "ifYesAction": "Cek isi daya 15 menit dgn charger asli. Tetap mati?",
+      "route": "C04 (Mainboard) / C02 (Daya)",
+      "channel": "Spesialis board/data",
+      "note": "Jangan dicas paksa bila habis kena air. Backup tidak mungkin saat mati — siapkan untuk data recovery bila data penting."
+    },
+    {
+      "id": "triage:2",
+      "type": "TriageStep",
+      "order": 2,
+      "question": "Baru saja terkena air/cairan, atau indikator air (LDI) merah?",
+      "ifYesAction": "Matikan SEKARANG, jangan dicas, jangan dinyalakan.",
+      "route": "C11 (Cairan & Korosi)",
+      "channel": "Service lanjutan (microsoldering)",
+      "note": "Penanganan cepat (<24 jam) menaikkan peluang selamat. Korosi bisa muncul beberapa hari kemudian."
+    },
+    {
+      "id": "triage:3",
+      "type": "TriageStep",
+      "order": 3,
+      "question": "Baterai menggembung / panas berlebih / casing terangkat?",
+      "ifYesAction": "Hentikan pemakaian (risiko keselamatan).",
+      "route": "C02 (Baterai) / C14 (Termal)",
+      "channel": "Service walk-in (hardware)",
+      "note": "Jangan ditusuk/ditekan. Urgensi: Segera."
+    },
+    {
+      "id": "triage:4",
+      "type": "TriageStep",
+      "order": 4,
+      "question": "Masalah di layar (retak, blank, garis, sentuh error)?",
+      "ifYesAction": "Identifikasi: kaca saja retak vs tampilan/sentuh rusak.",
+      "route": "C01 (Layar & Sentuh)",
+      "channel": "Service walk-in (hardware)",
+      "note": "Ghost touch? Coba lepas charger non-asli & tempered glass tebal dulu."
+    },
+    {
+      "id": "triage:5",
+      "type": "TriageStep",
+      "order": 5,
+      "question": "Tidak bisa / lambat mengisi daya?",
+      "ifYesAction": "Tes charger+kabel asli & bersihkan port dari debu.",
+      "route": "C03 (Pengisian & Konektor)",
+      "channel": "Dipandu CS/helpdesk → walk-in",
+      "note": "Banyak kasus selesai dengan ganti charger/kabel atau bersihkan port."
+    },
+    {
+      "id": "triage:6",
+      "type": "TriageStep",
+      "order": 6,
+      "question": "Masalah sinyal/jaringan/WiFi/Bluetooth/IMEI?",
+      "ifYesAction": "Cek mode pesawat, kartu SIM, dan setelan jaringan.",
+      "route": "C05 (Konektivitas)",
+      "channel": "Dipandu CS/helpdesk → teknisi",
+      "note": "IMEI null & no service mengarah ke board/baseband."
+    },
+    {
+      "id": "triage:7",
+      "type": "TriageStep",
+      "order": 7,
+      "question": "Perangkat lambat, error aplikasi, bootloop setelah update/root, atau lupa kunci/akun?",
+      "ifYesAction": "Coba bersihkan storage/cache, update, atau flash stock.",
+      "route": "C10 (Software) / C12 (Penyimpanan)",
+      "channel": "Dipandu CS/helpdesk",
+      "note": "Backup dulu bila masih bisa. FRP/lupa akun perlu verifikasi kepemilikan."
+    },
+    {
+      "id": "triage:8",
+      "type": "TriageStep",
+      "order": 8,
+      "question": "Masalah kamera, audio, sensor, tombol, atau getar?",
+      "ifYesAction": "Tentukan komponen spesifik (lihat kategori terkait).",
+      "route": "C06/C07/C08/C09",
+      "channel": "Service walk-in (hardware)",
+      "note": "Sebagian besar adalah penggantian modul (L2)."
+    },
+    {
+      "id": "kb:KB-C01-01",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C01-01",
+      "dct:title": "Kaca retak/pecah, LCD & touch normal",
+      "label": "Kaca retak/pecah, LCD & touch normal",
+      "hasCategory": "cat:C01",
+      "categoryName": "Layar & Sentuh",
+      "hasSeverity": "vocab:Severity/Ringan",
+      "hasUrgency": "vocab:Urgensi/Rendah",
+      "hasDIYLevel": "vocab:Level_DIY/Harus_teknisi_terampil",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_lanjutan_microsoldering",
+      "hasDifficulty": "diff:4",
+      "requiresTechnicianLevel": "tech:L3",
+      "plainSymptom": "Kaca depan retak namun tampilan & sentuh masih berfungsi penuh.",
+      "probableCause": [
+        "Jatuh/terbentur",
+        "Tekanan di kantong/tas",
+        "Tanpa tempered glass/case"
+      ],
+      "solutionStep": [
+        "Ganti kaca (glass only) via mesin OCA/refurbish bila panel mahal",
+        "Atau ganti 1 set assembly bila biaya refurbish ~ harga LCD",
+        "Pasang tempered glass setelahnya"
+      ],
+      "requiresTool": [
+        "Separator OCA/LCD",
+        "Laminator + autoclave/bubble remover",
+        "UV/OCA glue",
+        "Heat plate",
+        "Vacuum"
+      ],
+      "mayReplaceComponent": [
+        "Kaca depan (front glass)",
+        "Lem OCA",
+        "Polarizer (bila perlu)"
+      ],
+      "estimatedTime": "45-90 mnt (refurbish)",
+      "tag": [
+        "blank",
+        "garis",
+        "kaca",
+        "layar",
+        "lcd",
+        "normal",
+        "oled",
+        "pecah,",
+        "retak",
+        "sentuh",
+        "touch",
+        "touchscreen"
+      ],
+      "audience": "CS/Teknisi",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Sedang",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C01-02",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C01-02",
+      "dct:title": "LCD bergaris / blank / bayangan (display rusak)",
+      "label": "LCD bergaris / blank / bayangan (display rusak)",
+      "hasCategory": "cat:C01",
+      "categoryName": "Layar & Sentuh",
+      "hasSeverity": "vocab:Severity/Berat",
+      "hasUrgency": "vocab:Urgensi/Tinggi",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah-Tinggi",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:3",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Tampilan bergaris vertikal/horizontal, sebagian blank, putih, atau ada noda tinta.",
+      "probableCause": [
+        "Benturan/tekanan pada panel",
+        "Konektor LCD longgar",
+        "Panel OLED burn/bleed",
+        "Fleksibel panel sobek"
+      ],
+      "solutionStep": [
+        "Reseat konektor display",
+        "Ganti 1 set LCD/OLED assembly",
+        "Cek IC display di board bila panel baru tetap rusak"
+      ],
+      "requiresTool": [
+        "Obeng presisi",
+        "Heat gun/plate",
+        "Pick/spudger",
+        "Vacuum",
+        "Jig"
+      ],
+      "mayReplaceComponent": [
+        "LCD/OLED assembly",
+        "Adhesive frame"
+      ],
+      "estimatedTime": "30-60 mnt",
+      "tag": [
+        "bayangan",
+        "bergaris",
+        "blank",
+        "display",
+        "garis",
+        "layar",
+        "lcd",
+        "oled",
+        "retak",
+        "rusak",
+        "sentuh",
+        "touchscreen"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [
+        "kb:KB-C13-02"
+      ],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C01-03",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C01-03",
+      "dct:title": "Touchscreen tidak respons / ghost touch",
+      "label": "Touchscreen tidak respons / ghost touch",
+      "hasCategory": "cat:C01",
+      "categoryName": "Layar & Sentuh",
+      "hasSeverity": "vocab:Severity/Berat",
+      "hasUrgency": "vocab:Urgensi/Tinggi",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah-Tinggi",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:3",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Sentuhan tidak terbaca, loncat sendiri, atau garis sentuh hantu.",
+      "probableCause": [
+        "Digitizer rusak",
+        "Charger KW menimbulkan noise",
+        "Konektor kotor/longgar",
+        "IC touch (touch controller) bermasalah",
+        "Tekanan frame bengkok"
+      ],
+      "solutionStep": [
+        "Tes pakai charger original",
+        "Bersihkan & reseat konektor",
+        "Ganti panel (digitizer menyatu pada OLED)",
+        "Rework/ganti IC touch bila board-level"
+      ],
+      "requiresTool": [
+        "Obeng presisi",
+        "Heat plate",
+        "Hot air (board)",
+        "Mikroskop (board)"
+      ],
+      "mayReplaceComponent": [
+        "Panel/digitizer",
+        "IC touch",
+        "Konektor FPC"
+      ],
+      "estimatedTime": "30-60 mnt",
+      "tag": [
+        "blank",
+        "garis",
+        "ghost",
+        "layar",
+        "lcd",
+        "oled",
+        "respons",
+        "retak",
+        "sentuh",
+        "tidak",
+        "touch",
+        "touchscreen"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [
+        "kb:KB-C03-01",
+        "kb:KB-C03-01"
+      ],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C01-04",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C01-04",
+      "dct:title": "Backlight mati (LCD gelap tapi ada tampilan samar)",
+      "label": "Backlight mati (LCD gelap tapi ada tampilan samar)",
+      "hasCategory": "cat:C01",
+      "categoryName": "Layar & Sentuh",
+      "hasSeverity": "vocab:Severity/Berat",
+      "hasUrgency": "vocab:Urgensi/Tinggi",
+      "hasDIYLevel": "vocab:Level_DIY/Harus_teknisi_terampil",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah-Tinggi",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_lanjutan_microsoldering",
+      "hasDifficulty": "diff:4",
+      "requiresTechnicianLevel": "tech:L3",
+      "plainSymptom": "Layar gelap, tampilan terlihat samar bila disenter; LCD non-OLED.",
+      "probableCause": [
+        "Lampu backlight LED putus",
+        "Filter/boost backlight (coil/dioda) rusak",
+        "Jalur backlight putus akibat cairan/benturan"
+      ],
+      "solutionStep": [
+        "Ukur tegangan backlight di board",
+        "Ganti dioda/coil/IC backlight",
+        "Bila parah ganti LCD"
+      ],
+      "requiresTool": [
+        "Mikroskop",
+        "Hot air",
+        "DC power supply",
+        "Multimeter",
+        "Skematik/boardview"
+      ],
+      "mayReplaceComponent": [
+        "Backlight filter (dioda/coil/IC)",
+        "LCD"
+      ],
+      "estimatedTime": "45-90 mnt",
+      "tag": [
+        "backlight",
+        "blank",
+        "garis",
+        "gelap",
+        "layar",
+        "lcd",
+        "mati",
+        "oled",
+        "retak",
+        "samar",
+        "sentuh",
+        "tampilan",
+        "tapi",
+        "touchscreen"
+      ],
+      "audience": "CS/Teknisi",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Sedang",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C01-05",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C01-05",
+      "dct:title": "Layar berkedip / flicker / brightness tidak stabil",
+      "label": "Layar berkedip / flicker / brightness tidak stabil",
+      "hasCategory": "cat:C01",
+      "categoryName": "Layar & Sentuh",
+      "hasSeverity": "vocab:Severity/Sedang",
+      "hasUrgency": "vocab:Urgensi/Sedang",
+      "hasDIYLevel": "vocab:Level_DIY/Mandiri_dengan_panduan",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah-Tinggi",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Dipandu_CS-helpdesk",
+      "hasDifficulty": "diff:2",
+      "requiresTechnicianLevel": "tech:L1",
+      "plainSymptom": "Layar berkedip terutama brightness rendah, atau auto-brightness liar.",
+      "probableCause": [
+        "Bug software/driver display",
+        "Sensor cahaya error",
+        "Panel mulai degradasi",
+        "Tegangan display tidak stabil"
+      ],
+      "solutionStep": [
+        "Update/flash firmware, matikan adaptive brightness",
+        "Kalibrasi/ganti sensor cahaya",
+        "Ganti panel bila hardware"
+      ],
+      "requiresTool": [
+        "Tool flashing",
+        "Obeng presisi"
+      ],
+      "mayReplaceComponent": [
+        "Panel (bila hardware)",
+        "Sensor cahaya"
+      ],
+      "estimatedTime": "20-60 mnt",
+      "tag": [
+        "berkedip",
+        "blank",
+        "brightness",
+        "flicker",
+        "garis",
+        "layar",
+        "lcd",
+        "oled",
+        "retak",
+        "sentuh",
+        "stabil",
+        "tidak",
+        "touchscreen"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C01-06",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C01-06",
+      "dct:title": "OLED burn-in / image retention",
+      "label": "OLED burn-in / image retention",
+      "hasCategory": "cat:C01",
+      "categoryName": "Layar & Sentuh",
+      "hasSeverity": "vocab:Severity/Sedang",
+      "hasUrgency": "vocab:Urgensi/Sedang",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah-Tinggi",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:3",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Bayangan tetap (status bar/navbar) menempel permanen pada OLED.",
+      "probableCause": [
+        "Tampilan statis lama + kecerahan tinggi",
+        "Usia panel OLED (umumnya 3+ tahun)"
+      ],
+      "solutionStep": [
+        "Tidak bisa diperbaiki — hanya disamarkan sementara",
+        "Ganti panel OLED",
+        "Saran preventif: auto-dim, dark mode"
+      ],
+      "requiresTool": [
+        "Obeng presisi",
+        "Heat plate",
+        "Vacuum"
+      ],
+      "mayReplaceComponent": [
+        "OLED assembly"
+      ],
+      "estimatedTime": "30-60 mnt",
+      "tag": [
+        "blank",
+        "burn-in",
+        "garis",
+        "image",
+        "layar",
+        "lcd",
+        "oled",
+        "retak",
+        "retention",
+        "sentuh",
+        "touchscreen"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C02-01",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C02-01",
+      "dct:title": "Baterai boros / drain cepat",
+      "label": "Baterai boros / drain cepat",
+      "hasCategory": "cat:C02",
+      "categoryName": "Baterai & Daya",
+      "hasSeverity": "vocab:Severity/Sedang",
+      "hasUrgency": "vocab:Urgensi/Sedang",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:2",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Baterai habis jauh lebih cepat dari normal, SoH menurun.",
+      "probableCause": [
+        "Siklus baterai tinggi (>500-800)",
+        "App boros/wakelock",
+        "Sinyal lemah memaksa radio kerja keras",
+        "Kalibrasi BMS melenceng"
+      ],
+      "solutionStep": [
+        "Cek SoH (kapasitas) & siklus",
+        "Bersihkan app boros, cek battery usage",
+        "Ganti baterai bila SoH < 80%"
+      ],
+      "requiresTool": [
+        "Obeng presisi",
+        "Heat gun",
+        "Plastik pengungkit",
+        "Alat ukur baterai"
+      ],
+      "mayReplaceComponent": [
+        "Baterai"
+      ],
+      "estimatedTime": "20-40 mnt",
+      "tag": [
+        "baterai",
+        "boros",
+        "cepat",
+        "daya",
+        "drain",
+        "drop",
+        "kembung",
+        "mati sendiri"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C02-02",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C02-02",
+      "dct:title": "Baterai kembung (swelling)",
+      "label": "Baterai kembung (swelling)",
+      "hasCategory": "cat:C02",
+      "categoryName": "Baterai & Daya",
+      "hasSeverity": "vocab:Severity/Berat",
+      "hasUrgency": "vocab:Urgensi/Segera",
+      "hasDIYLevel": "vocab:Level_DIY/Harus_teknisi_ahli",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Spesialis_board-data",
+      "hasDifficulty": "diff:2",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Baterai menggembung, layar/back cover terangkat, ada risiko bocor.",
+      "probableCause": [
+        "Overcharge kronis / charger buruk",
+        "Umur & panas berlebih",
+        "Sel rusak / gas buildup"
+      ],
+      "solutionStep": [
+        "SEGERA hentikan pemakaian (risiko kebakaran)",
+        "Ganti baterai original, buang sel kembung secara aman",
+        "Cek IC charging bila berulang"
+      ],
+      "requiresTool": [
+        "Obeng presisi",
+        "Heat gun",
+        "Plastik pengungkit",
+        "Sarung tangan/anti-statik"
+      ],
+      "mayReplaceComponent": [
+        "Baterai",
+        "Adhesive baterai"
+      ],
+      "estimatedTime": "20-40 mnt",
+      "tag": [
+        "baterai",
+        "boros",
+        "daya",
+        "drop",
+        "kembung",
+        "mati sendiri",
+        "swelling"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [
+        "kb:KB-C09-04"
+      ],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026",
+      "causes": [
+        "kb:KB-C09-04"
+      ]
+    },
+    {
+      "id": "kb:KB-C02-03",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C02-03",
+      "dct:title": "HP mati mendadak / restart saat baterai belum habis",
+      "label": "HP mati mendadak / restart saat baterai belum habis",
+      "hasCategory": "cat:C02",
+      "categoryName": "Baterai & Daya",
+      "hasSeverity": "vocab:Severity/Berat",
+      "hasUrgency": "vocab:Urgensi/Tinggi",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Tinggi-Variatif",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:2",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "HP mati pada 20-40% atau restart saat beban (kamera/game).",
+      "probableCause": [
+        "Sel baterai drop voltase di bawah beban",
+        "BMS/fuel gauge rusak",
+        "Konektor baterai longgar",
+        "PMIC bermasalah"
+      ],
+      "solutionStep": [
+        "Ganti baterai (paling umum)",
+        "Reseat/ganti konektor baterai",
+        "Cek PMIC bila baterai baru tetap"
+      ],
+      "requiresTool": [
+        "Obeng presisi",
+        "Heat gun",
+        "DC power supply (diagnosa)"
+      ],
+      "mayReplaceComponent": [
+        "Baterai",
+        "Konektor baterai",
+        "PMIC (board)"
+      ],
+      "estimatedTime": "20-50 mnt",
+      "tag": [
+        "baterai",
+        "belum",
+        "boros",
+        "daya",
+        "drop",
+        "habis",
+        "kembung",
+        "mati",
+        "mati sendiri",
+        "mendadak",
+        "restart",
+        "saat"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C02-04",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C02-04",
+      "dct:title": "Persentase baterai loncat / tidak akurat",
+      "label": "Persentase baterai loncat / tidak akurat",
+      "hasCategory": "cat:C02",
+      "categoryName": "Baterai & Daya",
+      "hasSeverity": "vocab:Severity/Ringan",
+      "hasUrgency": "vocab:Urgensi/Rendah",
+      "hasDIYLevel": "vocab:Level_DIY/Mandiri",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Rendah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Self-service",
+      "hasDifficulty": "diff:1",
+      "requiresTechnicianLevel": "tech:L1",
+      "plainSymptom": "Persentase loncat (mis. 50%→20%), atau stuck di angka tertentu.",
+      "probableCause": [
+        "Fuel gauge perlu kalibrasi",
+        "Sel menua",
+        "Firmware baterai korup"
+      ],
+      "solutionStep": [
+        "Kalibrasi baterai (charge-discharge penuh)",
+        "Reset statistik baterai",
+        "Ganti baterai bila sel tua"
+      ],
+      "requiresTool": [
+        "Charger",
+        "Tool software"
+      ],
+      "mayReplaceComponent": [
+        "Baterai (bila perlu)"
+      ],
+      "estimatedTime": "20-40 mnt",
+      "tag": [
+        "akurat",
+        "baterai",
+        "boros",
+        "daya",
+        "drop",
+        "kembung",
+        "loncat",
+        "mati sendiri",
+        "persentase",
+        "tidak"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C02-05",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C02-05",
+      "dct:title": "HP mati total tidak ada respons (no power)",
+      "label": "HP mati total tidak ada respons (no power)",
+      "hasCategory": "cat:C02",
+      "categoryName": "Baterai & Daya",
+      "hasSeverity": "vocab:Severity/Kritis",
+      "hasUrgency": "vocab:Urgensi/Tinggi",
+      "hasDIYLevel": "vocab:Level_DIY/Harus_teknisi_ahli",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Tinggi-Variatif",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Spesialis_board-data",
+      "hasDifficulty": "diff:5",
+      "requiresTechnicianLevel": "tech:L4",
+      "plainSymptom": "Tidak menyala, tidak ada lampu/getar, tidak terdeteksi PC.",
+      "probableCause": [
+        "Baterai 0/short",
+        "PMIC mati",
+        "Short di board",
+        "Jalur power putus akibat cairan/jatuh"
+      ],
+      "solutionStep": [
+        "Tes dengan DC power supply (lihat ampere)",
+        "Cari short (alkohol/thermal cam)",
+        "Rework/ganti PMIC atau IC short",
+        "Ganti baterai bila hanya baterai mati"
+      ],
+      "requiresTool": [
+        "DC power supply",
+        "Mikroskop",
+        "Hot air",
+        "Thermal camera",
+        "Skematik/boardview"
+      ],
+      "mayReplaceComponent": [
+        "PMIC",
+        "IC short",
+        "Baterai",
+        "Kapasitor/resistor"
+      ],
+      "estimatedTime": "1-4 jam",
+      "tag": [
+        "baterai",
+        "boros",
+        "daya",
+        "drop",
+        "kembung",
+        "mati",
+        "mati sendiri",
+        "power",
+        "respons",
+        "tidak",
+        "total"
+      ],
+      "audience": "CS/Teknisi",
+      "relatedArticle": [
+        "kb:KB-C03-01"
+      ],
+      "status": "Terbit",
+      "confidence": "Sedang",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C02-06",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C02-06",
+      "dct:title": "Fast charging tidak aktif (charging lambat)",
+      "label": "Fast charging tidak aktif (charging lambat)",
+      "hasCategory": "cat:C02",
+      "categoryName": "Baterai & Daya",
+      "hasSeverity": "vocab:Severity/Sedang",
+      "hasUrgency": "vocab:Urgensi/Sedang",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:3",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Hanya mengisi pelan walau pakai charger fast charging asli.",
+      "probableCause": [
+        "Kabel/charger tidak mendukung protokol",
+        "Port kotor/aus (resistensi)",
+        "IC charging/negotiation rusak",
+        "Firmware membatasi (suhu/SoH)"
+      ],
+      "solutionStep": [
+        "Tes charger & kabel original",
+        "Bersihkan/ganti port USB",
+        "Cek/ganti IC charging",
+        "Update firmware"
+      ],
+      "requiresTool": [
+        "Obeng",
+        "Hot air",
+        "USB tester (ukur watt)",
+        "Mikroskop"
+      ],
+      "mayReplaceComponent": [
+        "Port USB",
+        "IC charging",
+        "Kabel fleksibel charging"
+      ],
+      "estimatedTime": "30-90 mnt",
+      "tag": [
+        "aktif",
+        "baterai",
+        "boros",
+        "charging",
+        "daya",
+        "drop",
+        "fast",
+        "kembung",
+        "lambat",
+        "mati sendiri",
+        "tidak"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C03-01",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C03-01",
+      "dct:title": "Tidak mengisi sama sekali (no charging)",
+      "label": "Tidak mengisi sama sekali (no charging)",
+      "hasCategory": "cat:C03",
+      "categoryName": "Pengisian & Konektor",
+      "hasSeverity": "vocab:Severity/Berat",
+      "hasUrgency": "vocab:Urgensi/Tinggi",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:3",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Dicolok charger tidak ada indikator pengisian sama sekali.",
+      "probableCause": [
+        "Port USB rusak/kotor/aus",
+        "Kabel fleksibel charging putus",
+        "IC charging mati",
+        "Baterai/konektor baterai bermasalah",
+        "Pin port korosi"
+      ],
+      "solutionStep": [
+        "Bersihkan port (debu/serat)",
+        "Ganti port/fleksibel charging",
+        "Rework/ganti IC charging",
+        "Cek jalur VBUS di board"
+      ],
+      "requiresTool": [
+        "Obeng",
+        "Hot air",
+        "Mikroskop",
+        "DC power supply",
+        "Multimeter"
+      ],
+      "mayReplaceComponent": [
+        "Port USB/Type-C",
+        "Fleksibel charging",
+        "IC charging (charger IC)"
+      ],
+      "estimatedTime": "30-90 mnt",
+      "tag": [
+        "cas",
+        "charging",
+        "colokan",
+        "mengisi",
+        "ngecas",
+        "port",
+        "sama",
+        "sekali",
+        "tidak",
+        "tidak mengisi",
+        "usb"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [
+        "kb:KB-C02-05",
+        "kb:KB-C01-03",
+        "kb:KB-C02-05"
+      ],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C03-02",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C03-02",
+      "dct:title": "Port USB goyang / harus ditahan agar mengisi",
+      "label": "Port USB goyang / harus ditahan agar mengisi",
+      "hasCategory": "cat:C03",
+      "categoryName": "Pengisian & Konektor",
+      "hasSeverity": "vocab:Severity/Sedang",
+      "hasUrgency": "vocab:Urgensi/Sedang",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:3",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Kabel longgar, harus dipegang sudut tertentu agar mengisi/transfer.",
+      "probableCause": [
+        "Pin port aus/bengkok",
+        "Solder kaki port retak",
+        "Kotoran menumpuk di port"
+      ],
+      "solutionStep": [
+        "Bersihkan port",
+        "Reflow/ganti port USB",
+        "Pada model port di board: solder ulang/ganti konektor"
+      ],
+      "requiresTool": [
+        "Hot air",
+        "Soldering iron",
+        "Mikroskop",
+        "Sikat/cleaner"
+      ],
+      "mayReplaceComponent": [
+        "Port USB/Type-C"
+      ],
+      "estimatedTime": "30-60 mnt",
+      "tag": [
+        "agar",
+        "cas",
+        "charging",
+        "colokan",
+        "ditahan",
+        "goyang",
+        "harus",
+        "mengisi",
+        "ngecas",
+        "port",
+        "tidak mengisi",
+        "usb"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C03-03",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C03-03",
+      "dct:title": "HP panas berlebih saat mengisi",
+      "label": "HP panas berlebih saat mengisi",
+      "hasCategory": "cat:C03",
+      "categoryName": "Pengisian & Konektor",
+      "hasSeverity": "vocab:Severity/Sedang",
+      "hasUrgency": "vocab:Urgensi/Sedang",
+      "hasDIYLevel": "vocab:Level_DIY/Harus_teknisi_terampil",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_lanjutan_microsoldering",
+      "hasDifficulty": "diff:3",
+      "requiresTechnicianLevel": "tech:L3",
+      "plainSymptom": "Area charging/baterai sangat panas saat di-charge, kadang berhenti mengisi.",
+      "probableCause": [
+        "IC charging bocor/short ringan",
+        "Baterai menua/rusak",
+        "Port korosi resistif",
+        "Charger tidak sesuai"
+      ],
+      "solutionStep": [
+        "Tes charger original",
+        "Ganti baterai",
+        "Cek/ganti IC charging",
+        "Bersihkan/ganti port"
+      ],
+      "requiresTool": [
+        "Thermal camera",
+        "Hot air",
+        "DC power supply",
+        "Mikroskop"
+      ],
+      "mayReplaceComponent": [
+        "IC charging",
+        "Baterai",
+        "Port USB"
+      ],
+      "estimatedTime": "45-90 mnt",
+      "tag": [
+        "berlebih",
+        "cas",
+        "charging",
+        "colokan",
+        "mengisi",
+        "ngecas",
+        "panas",
+        "port",
+        "saat",
+        "tidak mengisi",
+        "usb"
+      ],
+      "audience": "CS/Teknisi",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C03-04",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C03-04",
+      "dct:title": "Wireless charging tidak berfungsi",
+      "label": "Wireless charging tidak berfungsi",
+      "hasCategory": "cat:C03",
+      "categoryName": "Pengisian & Konektor",
+      "hasSeverity": "vocab:Severity/Sedang",
+      "hasUrgency": "vocab:Urgensi/Sedang",
+      "hasDIYLevel": "vocab:Level_DIY/Harus_teknisi_terampil",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_lanjutan_microsoldering",
+      "hasDifficulty": "diff:3",
+      "requiresTechnicianLevel": "tech:L3",
+      "plainSymptom": "Tidak mengisi di wireless pad walau kabel normal.",
+      "probableCause": [
+        "Coil wireless (NFC/charging) putus/lepas",
+        "IC wireless charging rusak",
+        "Case tebal/logam menghalangi"
+      ],
+      "solutionStep": [
+        "Cek posisi & lepas case",
+        "Ganti coil wireless",
+        "Rework/ganti IC wireless charging"
+      ],
+      "requiresTool": [
+        "Obeng",
+        "Hot air",
+        "Mikroskop",
+        "Multimeter"
+      ],
+      "mayReplaceComponent": [
+        "Coil wireless charging",
+        "IC wireless charging"
+      ],
+      "estimatedTime": "45-90 mnt",
+      "tag": [
+        "berfungsi",
+        "cas",
+        "charging",
+        "colokan",
+        "ngecas",
+        "port",
+        "tidak",
+        "tidak mengisi",
+        "usb",
+        "wireless"
+      ],
+      "audience": "CS/Teknisi",
+      "relatedArticle": [
+        "kb:KB-C05-06"
+      ],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C03-05",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C03-05",
+      "dct:title": "Transfer data USB gagal (charging OK)",
+      "label": "Transfer data USB gagal (charging OK)",
+      "hasCategory": "cat:C03",
+      "categoryName": "Pengisian & Konektor",
+      "hasSeverity": "vocab:Severity/Ringan",
+      "hasUrgency": "vocab:Urgensi/Rendah",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:3",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Bisa mengisi tapi tidak terdeteksi PC / tidak bisa OTG.",
+      "probableCause": [
+        "Pin data (D+/D-) port aus/korosi",
+        "Driver/USB mode salah",
+        "IC USB / jalur data putus"
+      ],
+      "solutionStep": [
+        "Set mode USB (file transfer) & cek driver",
+        "Bersihkan/ganti port",
+        "Cek jalur data di board"
+      ],
+      "requiresTool": [
+        "Obeng",
+        "Hot air",
+        "Mikroskop",
+        "Multimeter",
+        "Kabel data"
+      ],
+      "mayReplaceComponent": [
+        "Port USB",
+        "Resistor/IC jalur data"
+      ],
+      "estimatedTime": "30-60 mnt",
+      "tag": [
+        "cas",
+        "charging",
+        "colokan",
+        "data",
+        "gagal",
+        "ngecas",
+        "port",
+        "tidak mengisi",
+        "transfer",
+        "usb"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C04-01",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C04-01",
+      "dct:title": "Bootloop hardware (mati-hidup di logo)",
+      "label": "Bootloop hardware (mati-hidup di logo)",
+      "hasCategory": "cat:C04",
+      "categoryName": "Mainboard & IC",
+      "hasSeverity": "vocab:Severity/Kritis",
+      "hasUrgency": "vocab:Urgensi/Tinggi",
+      "hasDIYLevel": "vocab:Level_DIY/Harus_teknisi_ahli",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Tinggi",
+      "hasCostBand": "vocab:Rentang_Biaya/Tinggi-Variatif",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Spesialis_board-data",
+      "hasDifficulty": "diff:5",
+      "requiresTechnicianLevel": "tech:L4",
+      "plainSymptom": "Berulang restart di logo, kadang setelah jatuh/kena air; flash tidak menyelesaikan.",
+      "probableCause": [
+        "Solder CPU/eMMC retak (cold joint)",
+        "PMIC drop",
+        "Tegangan rail tidak stabil",
+        "Komponen short ringan"
+      ],
+      "solutionStep": [
+        "Bedakan dengan bootloop software (coba flash dulu)",
+        "Reflow/reball CPU atau eMMC/UFS",
+        "Ganti PMIC",
+        "Cek rail dengan power supply"
+      ],
+      "requiresTool": [
+        "Reball station",
+        "Mikroskop",
+        "DC power supply",
+        "Skematik/boardview",
+        "Stencil BGA"
+      ],
+      "mayReplaceComponent": [
+        "CPU/SoC (reball)",
+        "eMMC/UFS",
+        "PMIC"
+      ],
+      "estimatedTime": "2-6 jam",
+      "tag": [
+        "board",
+        "bootloop",
+        "hardware",
+        "ic",
+        "logo",
+        "mati total",
+        "mati-hidup",
+        "mesin",
+        "short"
+      ],
+      "audience": "CS/Teknisi",
+      "relatedArticle": [
+        "kb:KB-C12-01",
+        "kb:KB-C14-03",
+        "kb:KB-C12-01"
+      ],
+      "status": "Terbit",
+      "confidence": "Sedang",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C04-02",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C04-02",
+      "dct:title": "Short circuit di board (konsumsi arus tinggi)",
+      "label": "Short circuit di board (konsumsi arus tinggi)",
+      "hasCategory": "cat:C04",
+      "categoryName": "Mainboard & IC",
+      "hasSeverity": "vocab:Severity/Kritis",
+      "hasUrgency": "vocab:Urgensi/Tinggi",
+      "hasDIYLevel": "vocab:Level_DIY/Harus_teknisi_ahli",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Menengah",
+      "hasCostBand": "vocab:Rentang_Biaya/Tinggi-Variatif",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Spesialis_board-data",
+      "hasDifficulty": "diff:5",
+      "requiresTechnicianLevel": "tech:L4",
+      "plainSymptom": "DC supply menunjukkan ampere tinggi tanpa booting; board panas di satu titik.",
+      "probableCause": [
+        "Kapasitor short (sering setelah cairan/jatuh)",
+        "IC short",
+        "Tin/solder bridge",
+        "Jalur terkelupas"
+      ],
+      "solutionStep": [
+        "Injeksi tegangan + thermal cam/alkohol cari titik panas",
+        "Angkat/ganti kapasitor/IC short",
+        "Bersihkan korosi"
+      ],
+      "requiresTool": [
+        "DC power supply",
+        "Thermal camera",
+        "Mikroskop",
+        "Hot air",
+        "Freeze spray"
+      ],
+      "mayReplaceComponent": [
+        "Kapasitor",
+        "IC bermasalah",
+        "Resistor"
+      ],
+      "estimatedTime": "1-4 jam",
+      "tag": [
+        "arus",
+        "board",
+        "bootloop",
+        "circuit",
+        "ic",
+        "konsumsi",
+        "mati total",
+        "mesin",
+        "short",
+        "tinggi"
+      ],
+      "audience": "CS/Teknisi",
+      "relatedArticle": [
+        "kb:KB-C11-01"
+      ],
+      "status": "Terbit",
+      "confidence": "Sedang",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C04-03",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C04-03",
+      "dct:title": "PMIC rusak (power management)",
+      "label": "PMIC rusak (power management)",
+      "hasCategory": "cat:C04",
+      "categoryName": "Mainboard & IC",
+      "hasSeverity": "vocab:Severity/Kritis",
+      "hasUrgency": "vocab:Urgensi/Tinggi",
+      "hasDIYLevel": "vocab:Level_DIY/Harus_teknisi_ahli",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Menengah",
+      "hasCostBand": "vocab:Rentang_Biaya/Tinggi-Variatif",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Spesialis_board-data",
+      "hasDifficulty": "diff:5",
+      "requiresTechnicianLevel": "tech:L4",
+      "plainSymptom": "Mati total / tidak naik tegangan / panas di area PMIC.",
+      "probableCause": [
+        "Overvoltage charger buruk",
+        "Cairan/korosi",
+        "Stress termal",
+        "ESD"
+      ],
+      "solutionStep": [
+        "Diagnosa rail output PMIC",
+        "Reball/ganti PMIC dengan donor/baru",
+        "Periksa komponen pendukung"
+      ],
+      "requiresTool": [
+        "Mikroskop",
+        "Hot air/reball",
+        "DC power supply",
+        "Skematik/boardview"
+      ],
+      "mayReplaceComponent": [
+        "PMIC",
+        "Komponen pasif sekitar"
+      ],
+      "estimatedTime": "2-5 jam",
+      "tag": [
+        "board",
+        "bootloop",
+        "ic",
+        "management",
+        "mati total",
+        "mesin",
+        "pmic",
+        "power",
+        "rusak",
+        "short"
+      ],
+      "audience": "CS/Teknisi",
+      "relatedArticle": [
+        "kb:KB-C11-02"
+      ],
+      "status": "Terbit",
+      "confidence": "Sedang",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C04-04",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C04-04",
+      "dct:title": "Jalur PCB putus / pad terkelupas",
+      "label": "Jalur PCB putus / pad terkelupas",
+      "hasCategory": "cat:C04",
+      "categoryName": "Mainboard & IC",
+      "hasSeverity": "vocab:Severity/Berat",
+      "hasUrgency": "vocab:Urgensi/Tinggi",
+      "hasDIYLevel": "vocab:Level_DIY/Harus_teknisi_ahli",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Menengah",
+      "hasCostBand": "vocab:Rentang_Biaya/Tinggi-Variatif",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Spesialis_board-data",
+      "hasDifficulty": "diff:5",
+      "requiresTechnicianLevel": "tech:L4",
+      "plainSymptom": "Fungsi tertentu hilang setelah ganti komponen / korosi; jalur fisik putus.",
+      "probableCause": [
+        "Cairan/korosi mengikis jalur",
+        "Over-heat saat rework",
+        "Cungkil paksa saat bongkar"
+      ],
+      "solutionStep": [
+        "Jumper jalur dengan kawat email",
+        "Rebuild pad (UV mask/copper)",
+        "Bersihkan & lapis ulang"
+      ],
+      "requiresTool": [
+        "Mikroskop",
+        "Kawat jumper (0.02mm)",
+        "UV solder mask",
+        "Hot air",
+        "Skematik/boardview"
+      ],
+      "mayReplaceComponent": [
+        "Kawat jumper",
+        "Solder mask"
+      ],
+      "estimatedTime": "1-3 jam",
+      "tag": [
+        "board",
+        "bootloop",
+        "ic",
+        "jalur",
+        "mati total",
+        "mesin",
+        "putus",
+        "short",
+        "terkelupas"
+      ],
+      "audience": "CS/Teknisi",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Sedang",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C04-05",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C04-05",
+      "dct:title": "HP hidup tapi tidak masuk sistem (stuck/hang logo) - perlu pisah HW/SW",
+      "label": "HP hidup tapi tidak masuk sistem (stuck/hang logo) - perlu pisah HW/SW",
+      "hasCategory": "cat:C04",
+      "categoryName": "Mainboard & IC",
+      "hasSeverity": "vocab:Severity/Berat",
+      "hasUrgency": "vocab:Urgensi/Tinggi",
+      "hasDIYLevel": "vocab:Level_DIY/Harus_teknisi_terampil",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Tinggi",
+      "hasCostBand": "vocab:Rentang_Biaya/Tinggi-Variatif",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_lanjutan_microsoldering",
+      "hasDifficulty": "diff:4",
+      "requiresTechnicianLevel": "tech:L3",
+      "plainSymptom": "Nyala, masuk recovery/fastboot bisa, tapi hang di boot animation.",
+      "probableCause": [
+        "Partisi/system korup (software)",
+        "eMMC/UFS mulai bad block (hardware)",
+        "Region storage rusak"
+      ],
+      "solutionStep": [
+        "Coba flash firmware penuh + format userdata",
+        "Test storage (CID/health)",
+        "Ganti & program ulang eMMC/UFS bila storage rusak"
+      ],
+      "requiresTool": [
+        "Tool flashing",
+        "eMMC/UFS programmer",
+        "Mikroskop",
+        "Hot air"
+      ],
+      "mayReplaceComponent": [
+        "eMMC/UFS (bila rusak)"
+      ],
+      "estimatedTime": "1-3 jam",
+      "tag": [
+        "board",
+        "bootloop",
+        "hang",
+        "hidup",
+        "ic",
+        "logo",
+        "masuk",
+        "mati total",
+        "mesin",
+        "perlu",
+        "pisah",
+        "short",
+        "sistem",
+        "stuck"
+      ],
+      "audience": "CS/Teknisi",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Sedang",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C04-06",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C04-06",
+      "dct:title": "Kerusakan setelah jatuh (komponen lepas/retak board)",
+      "label": "Kerusakan setelah jatuh (komponen lepas/retak board)",
+      "hasCategory": "cat:C04",
+      "categoryName": "Mainboard & IC",
+      "hasSeverity": "vocab:Severity/Berat",
+      "hasUrgency": "vocab:Urgensi/Tinggi",
+      "hasDIYLevel": "vocab:Level_DIY/Harus_teknisi_terampil",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Menengah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_lanjutan_microsoldering",
+      "hasDifficulty": "diff:4",
+      "requiresTechnicianLevel": "tech:L3",
+      "plainSymptom": "Beberapa fungsi hilang sekaligus pasca jatuh keras; kadang board retak.",
+      "probableCause": [
+        "Komponen SMD lepas dari pad",
+        "Solder shield retak",
+        "Microcrack jalur dalam PCB"
+      ],
+      "solutionStep": [
+        "Inspeksi mikroskop area benturan",
+        "Solder ulang/ganti komponen lepas",
+        "Jumper bila jalur dalam putus"
+      ],
+      "requiresTool": [
+        "Mikroskop",
+        "Hot air",
+        "Soldering iron",
+        "Skematik/boardview"
+      ],
+      "mayReplaceComponent": [
+        "Komponen SMD terkait",
+        "Shield"
+      ],
+      "estimatedTime": "1-3 jam",
+      "tag": [
+        "board",
+        "bootloop",
+        "ic",
+        "jatuh",
+        "kerusakan",
+        "komponen",
+        "lepas",
+        "mati total",
+        "mesin",
+        "retak",
+        "setelah",
+        "short"
+      ],
+      "audience": "CS/Teknisi",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Sedang",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C05-01",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C05-01",
+      "dct:title": "Tidak ada sinyal seluler / no service",
+      "label": "Tidak ada sinyal seluler / no service",
+      "hasCategory": "cat:C05",
+      "categoryName": "Konektivitas & Sinyal",
+      "hasSeverity": "vocab:Severity/Berat",
+      "hasUrgency": "vocab:Urgensi/Tinggi",
+      "hasDIYLevel": "vocab:Level_DIY/Harus_teknisi_terampil",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_lanjutan_microsoldering",
+      "hasDifficulty": "diff:4",
+      "requiresTechnicianLevel": "tech:L3",
+      "plainSymptom": "Sinyal silang, 'No service', atau cari jaringan terus.",
+      "probableCause": [
+        "Antena/konektor antena lepas",
+        "IC PA/RF rusak",
+        "IMEI null/baseband corrupt",
+        "Slot SIM rusak",
+        "Jalur RF putus pasca jatuh/air"
+      ],
+      "solutionStep": [
+        "Cek SIM & jaringan dulu",
+        "Reseat konektor antena & coaxial",
+        "Repair IMEI/baseband (NVRAM)",
+        "Rework/ganti IC PA atau RF transceiver"
+      ],
+      "requiresTool": [
+        "Tool QCN/baseband",
+        "Mikroskop",
+        "Hot air",
+        "Skematik/boardview"
+      ],
+      "mayReplaceComponent": [
+        "IC PA/RF",
+        "Antena/coaxial",
+        "Slot SIM"
+      ],
+      "estimatedTime": "1-3 jam",
+      "tag": [
+        "bluetooth",
+        "gps",
+        "imei",
+        "jaringan",
+        "nfc",
+        "no service",
+        "seluler",
+        "service",
+        "sinyal",
+        "tidak",
+        "wifi"
+      ],
+      "audience": "CS/Teknisi",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Sedang",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C05-02",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C05-02",
+      "dct:title": "Sinyal lemah / sering drop",
+      "label": "Sinyal lemah / sering drop",
+      "hasCategory": "cat:C05",
+      "categoryName": "Konektivitas & Sinyal",
+      "hasSeverity": "vocab:Severity/Sedang",
+      "hasUrgency": "vocab:Urgensi/Sedang",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:3",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Sinyal naik-turun, panggilan putus, internet lambat di area normal.",
+      "probableCause": [
+        "Konektor antena longgar",
+        "Kontak per antena pada frame kotor/bengkok",
+        "Degradasi modul RF",
+        "Software/band setting"
+      ],
+      "solutionStep": [
+        "Bersihkan & rapikan kontak antena",
+        "Reseat konektor coaxial",
+        "Cek band/APN, update firmware",
+        "Diagnosa RF bila tetap"
+      ],
+      "requiresTool": [
+        "Obeng",
+        "Mikroskop",
+        "Multimeter",
+        "Tool software"
+      ],
+      "mayReplaceComponent": [
+        "Antena/kontak per",
+        "Konektor coaxial"
+      ],
+      "estimatedTime": "30-60 mnt",
+      "tag": [
+        "bluetooth",
+        "drop",
+        "gps",
+        "imei",
+        "jaringan",
+        "lemah",
+        "nfc",
+        "no service",
+        "sering",
+        "sinyal",
+        "wifi"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C05-02b",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C05-02b",
+      "dct:title": "IMEI hilang / null (00) - invalid",
+      "label": "IMEI hilang / null (00) - invalid",
+      "hasCategory": "cat:C05",
+      "categoryName": "Konektivitas & Sinyal",
+      "hasSeverity": "vocab:Severity/Berat",
+      "hasUrgency": "vocab:Urgensi/Tinggi",
+      "hasDIYLevel": "vocab:Level_DIY/Harus_teknisi_terampil",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Tinggi",
+      "hasCostBand": "vocab:Rentang_Biaya/Rendah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_lanjutan_microsoldering",
+      "hasDifficulty": "diff:4",
+      "requiresTechnicianLevel": "tech:L3",
+      "plainSymptom": "IMEI menjadi 0 atau null, sinyal tidak bisa registrasi.",
+      "probableCause": [
+        "EFS/NVRAM korup",
+        "Flash salah / root gagal",
+        "Kerusakan storage area modem"
+      ],
+      "solutionStep": [
+        "Restore EFS/QCN backup",
+        "Repair IMEI sesuai stiker (legal: hanya kembalikan IMEI asli)",
+        "Flash modem firmware"
+      ],
+      "requiresTool": [
+        "Box/tool repair (QCN, dll)",
+        "Kabel data",
+        "PC tool"
+      ],
+      "mayReplaceComponent": [],
+      "estimatedTime": "30-90 mnt",
+      "tag": [
+        "bluetooth",
+        "gps",
+        "hilang",
+        "imei",
+        "invalid",
+        "jaringan",
+        "nfc",
+        "no service",
+        "null",
+        "sinyal",
+        "wifi"
+      ],
+      "audience": "CS/Teknisi",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Sedang",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C05-03",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C05-03",
+      "dct:title": "WiFi tidak bisa nyala / abu-abu / MAC null",
+      "label": "WiFi tidak bisa nyala / abu-abu / MAC null",
+      "hasCategory": "cat:C05",
+      "categoryName": "Konektivitas & Sinyal",
+      "hasSeverity": "vocab:Severity/Sedang",
+      "hasUrgency": "vocab:Urgensi/Sedang",
+      "hasDIYLevel": "vocab:Level_DIY/Harus_teknisi_terampil",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_lanjutan_microsoldering",
+      "hasDifficulty": "diff:4",
+      "requiresTechnicianLevel": "tech:L3",
+      "plainSymptom": "Toggle WiFi mati sendiri, tidak mencari, atau MAC 02:00:00...",
+      "probableCause": [
+        "IC WiFi/BT (combo) rusak",
+        "Solder IC retak (panas)",
+        "Firmware WiFi korup",
+        "Antena WiFi lepas"
+      ],
+      "solutionStep": [
+        "Flash/restore firmware WiFi",
+        "Reflow/ganti IC WiFi-BT combo",
+        "Cek antena & konektor"
+      ],
+      "requiresTool": [
+        "Mikroskop",
+        "Hot air",
+        "Tool software",
+        "Skematik"
+      ],
+      "mayReplaceComponent": [
+        "IC WiFi/BT combo",
+        "Antena WiFi"
+      ],
+      "estimatedTime": "1-2 jam",
+      "tag": [
+        "abu-abu",
+        "bisa",
+        "bluetooth",
+        "gps",
+        "imei",
+        "jaringan",
+        "nfc",
+        "no service",
+        "null",
+        "nyala",
+        "sinyal",
+        "tidak",
+        "wifi"
+      ],
+      "audience": "CS/Teknisi",
+      "relatedArticle": [
+        "kb:KB-C05-04"
+      ],
+      "status": "Terbit",
+      "confidence": "Sedang",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026",
+      "sharesComponentWith": [
+        "kb:KB-C05-04"
+      ]
+    },
+    {
+      "id": "kb:KB-C05-04",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C05-04",
+      "dct:title": "Bluetooth tidak berfungsi",
+      "label": "Bluetooth tidak berfungsi",
+      "hasCategory": "cat:C05",
+      "categoryName": "Konektivitas & Sinyal",
+      "hasSeverity": "vocab:Severity/Ringan",
+      "hasUrgency": "vocab:Urgensi/Rendah",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:3",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "BT tidak menyala / tidak pairing (sering bersama WiFi karena combo chip).",
+      "probableCause": [
+        "IC combo WiFi/BT rusak",
+        "Firmware/cache BT",
+        "Antena bersama bermasalah"
+      ],
+      "solutionStep": [
+        "Reset jaringan / clear cache BT",
+        "Flash firmware",
+        "Rework/ganti IC combo"
+      ],
+      "requiresTool": [
+        "Tool software",
+        "Mikroskop",
+        "Hot air"
+      ],
+      "mayReplaceComponent": [
+        "IC WiFi/BT combo"
+      ],
+      "estimatedTime": "30-90 mnt",
+      "tag": [
+        "berfungsi",
+        "bluetooth",
+        "gps",
+        "imei",
+        "jaringan",
+        "nfc",
+        "no service",
+        "sinyal",
+        "tidak",
+        "wifi"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [
+        "kb:KB-C05-03"
+      ],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C05-05",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C05-05",
+      "dct:title": "GPS tidak lock / lokasi melenceng",
+      "label": "GPS tidak lock / lokasi melenceng",
+      "hasCategory": "cat:C05",
+      "categoryName": "Konektivitas & Sinyal",
+      "hasSeverity": "vocab:Severity/Ringan",
+      "hasUrgency": "vocab:Urgensi/Rendah",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Tinggi-Variatif",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:3",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Peta tidak menemukan lokasi atau akurasi sangat buruk.",
+      "probableCause": [
+        "Antena GPS lepas",
+        "IC GNSS bermasalah",
+        "Software/AGPS cache",
+        "Casing logam menghalangi"
+      ],
+      "solutionStep": [
+        "Reset AGPS, kalibrasi kompas",
+        "Cek/ganti antena GPS",
+        "Diagnosa modul GNSS"
+      ],
+      "requiresTool": [
+        "Obeng",
+        "Tool software",
+        "Mikroskop"
+      ],
+      "mayReplaceComponent": [
+        "Antena GPS",
+        "Modul GNSS (board)"
+      ],
+      "estimatedTime": "30-60 mnt",
+      "tag": [
+        "bluetooth",
+        "gps",
+        "imei",
+        "jaringan",
+        "lock",
+        "lokasi",
+        "melenceng",
+        "nfc",
+        "no service",
+        "sinyal",
+        "tidak",
+        "wifi"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C05-06",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C05-06",
+      "dct:title": "NFC tidak terbaca",
+      "label": "NFC tidak terbaca",
+      "hasCategory": "cat:C05",
+      "categoryName": "Konektivitas & Sinyal",
+      "hasSeverity": "vocab:Severity/Ringan",
+      "hasUrgency": "vocab:Urgensi/Rendah",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:3",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "NFC tidak mendeteksi kartu/pembayaran.",
+      "probableCause": [
+        "Coil NFC (di back cover/baterai) lepas/putus",
+        "IC NFC rusak",
+        "Pengaturan/aplikasi"
+      ],
+      "solutionStep": [
+        "Cek toggle & app NFC",
+        "Ganti coil NFC / konektor",
+        "Rework/ganti IC NFC"
+      ],
+      "requiresTool": [
+        "Obeng",
+        "Hot air",
+        "Mikroskop",
+        "Multimeter"
+      ],
+      "mayReplaceComponent": [
+        "Coil NFC",
+        "IC NFC"
+      ],
+      "estimatedTime": "30-90 mnt",
+      "tag": [
+        "bluetooth",
+        "gps",
+        "imei",
+        "jaringan",
+        "nfc",
+        "no service",
+        "sinyal",
+        "terbaca",
+        "tidak",
+        "wifi"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [
+        "kb:KB-C03-04"
+      ],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026",
+      "sharesComponentWith": [
+        "kb:KB-C03-04"
+      ]
+    },
+    {
+      "id": "kb:KB-C06-01",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C06-01",
+      "dct:title": "Kamera belakang hitam / force close",
+      "label": "Kamera belakang hitam / force close",
+      "hasCategory": "cat:C06",
+      "categoryName": "Kamera",
+      "hasSeverity": "vocab:Severity/Sedang",
+      "hasUrgency": "vocab:Urgensi/Sedang",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah-Tinggi",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:2",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Aplikasi kamera hitam, error, atau menutup paksa.",
+      "probableCause": [
+        "Modul kamera rusak",
+        "Konektor FPC longgar/kotor",
+        "Bug software/cache",
+        "IC kamera/power kamera di board"
+      ],
+      "solutionStep": [
+        "Clear cache kamera / update",
+        "Reseat & bersihkan konektor",
+        "Ganti modul kamera",
+        "Cek jalur power kamera"
+      ],
+      "requiresTool": [
+        "Obeng",
+        "Pinset",
+        "Pick",
+        "Mikroskop (board)"
+      ],
+      "mayReplaceComponent": [
+        "Modul kamera belakang",
+        "Konektor FPC"
+      ],
+      "estimatedTime": "20-50 mnt",
+      "tag": [
+        "belakang",
+        "blur",
+        "close",
+        "fokus",
+        "force",
+        "foto",
+        "hitam",
+        "kamera",
+        "selfie"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C06-02",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C06-02",
+      "dct:title": "Kamera buram / tidak fokus (AF rusak)",
+      "label": "Kamera buram / tidak fokus (AF rusak)",
+      "hasCategory": "cat:C06",
+      "categoryName": "Kamera",
+      "hasSeverity": "vocab:Severity/Sedang",
+      "hasUrgency": "vocab:Urgensi/Sedang",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:2",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Hasil selalu blur, autofokus berdengung tidak mengunci.",
+      "probableCause": [
+        "Mekanisme VCM/AF macet",
+        "Debu/embun di lensa",
+        "Modul terbentur",
+        "OIS rusak"
+      ],
+      "solutionStep": [
+        "Bersihkan lensa/sensor",
+        "Ganti modul kamera (AF/OIS menyatu)"
+      ],
+      "requiresTool": [
+        "Obeng",
+        "Pinset",
+        "Blower",
+        "Cleaning kit"
+      ],
+      "mayReplaceComponent": [
+        "Modul kamera"
+      ],
+      "estimatedTime": "20-50 mnt",
+      "tag": [
+        "blur",
+        "buram",
+        "fokus",
+        "foto",
+        "kamera",
+        "rusak",
+        "selfie",
+        "tidak"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C06-03",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C06-03",
+      "dct:title": "Bintik/garis pada foto (sensor cacat)",
+      "label": "Bintik/garis pada foto (sensor cacat)",
+      "hasCategory": "cat:C06",
+      "categoryName": "Kamera",
+      "hasSeverity": "vocab:Severity/Ringan",
+      "hasUrgency": "vocab:Urgensi/Rendah",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:2",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Titik mati, garis, atau noda permanen di setiap foto.",
+      "probableCause": [
+        "Sensor CMOS cacat/debu di dalam",
+        "Modul cacat produksi/aus"
+      ],
+      "solutionStep": [
+        "Bersihkan bila debu di kaca luar",
+        "Ganti modul kamera bila sensor cacat"
+      ],
+      "requiresTool": [
+        "Obeng",
+        "Blower",
+        "Cleaning kit"
+      ],
+      "mayReplaceComponent": [
+        "Modul kamera"
+      ],
+      "estimatedTime": "20-50 mnt",
+      "tag": [
+        "bintik",
+        "blur",
+        "cacat",
+        "fokus",
+        "foto",
+        "garis",
+        "kamera",
+        "pada",
+        "selfie",
+        "sensor"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C06-04",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C06-04",
+      "dct:title": "Kamera depan tidak berfungsi",
+      "label": "Kamera depan tidak berfungsi",
+      "hasCategory": "cat:C06",
+      "categoryName": "Kamera",
+      "hasSeverity": "vocab:Severity/Ringan",
+      "hasUrgency": "vocab:Urgensi/Rendah",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:2",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Kamera selfie hitam/error sedangkan belakang normal.",
+      "probableCause": [
+        "Modul kamera depan rusak",
+        "Konektor longgar",
+        "Software"
+      ],
+      "solutionStep": [
+        "Reseat konektor",
+        "Ganti modul kamera depan",
+        "Clear cache/update"
+      ],
+      "requiresTool": [
+        "Obeng",
+        "Pinset",
+        "Pick"
+      ],
+      "mayReplaceComponent": [
+        "Modul kamera depan",
+        "Konektor FPC"
+      ],
+      "estimatedTime": "20-40 mnt",
+      "tag": [
+        "berfungsi",
+        "blur",
+        "depan",
+        "fokus",
+        "foto",
+        "kamera",
+        "selfie",
+        "tidak"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C06-05",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C06-05",
+      "dct:title": "Embun/kabut di dalam lensa",
+      "label": "Embun/kabut di dalam lensa",
+      "hasCategory": "cat:C06",
+      "categoryName": "Kamera",
+      "hasSeverity": "vocab:Severity/Ringan",
+      "hasUrgency": "vocab:Urgensi/Rendah",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:2",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Foto berkabut, ada uap air di balik kaca kamera.",
+      "probableCause": [
+        "Masuk lembap (segel kamera rusak)",
+        "Bekas kena air/perubahan suhu"
+      ],
+      "solutionStep": [
+        "Keringkan, ganti kaca kamera & segel",
+        "Ganti modul bila embun di dalam modul"
+      ],
+      "requiresTool": [
+        "Obeng",
+        "Heat gun",
+        "Lem segel",
+        "Kaca kamera"
+      ],
+      "mayReplaceComponent": [
+        "Kaca kamera",
+        "Modul kamera",
+        "Segel/gasket"
+      ],
+      "estimatedTime": "20-50 mnt",
+      "tag": [
+        "blur",
+        "dalam",
+        "embun",
+        "fokus",
+        "foto",
+        "kabut",
+        "kamera",
+        "lensa",
+        "selfie"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C07-01",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C07-01",
+      "dct:title": "Speaker tidak bunyi / pecah / kecil",
+      "label": "Speaker tidak bunyi / pecah / kecil",
+      "hasCategory": "cat:C07",
+      "categoryName": "Audio",
+      "hasSeverity": "vocab:Severity/Sedang",
+      "hasUrgency": "vocab:Urgensi/Sedang",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:2",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Loudspeaker bawah tidak bunyi, suara serak/pecah, atau volume kecil.",
+      "probableCause": [
+        "Modul speaker rusak/kemasukan debu",
+        "Grill tersumbat kotoran",
+        "IC audio (amplifier) rusak",
+        "Konektor/per kontak kotor"
+      ],
+      "solutionStep": [
+        "Bersihkan grill speaker",
+        "Ganti modul speaker",
+        "Rework/ganti IC audio amplifier"
+      ],
+      "requiresTool": [
+        "Obeng",
+        "Sikat",
+        "Hot air (board)",
+        "Mikroskop (board)"
+      ],
+      "mayReplaceComponent": [
+        "Modul speaker",
+        "IC audio amplifier"
+      ],
+      "estimatedTime": "20-50 mnt",
+      "tag": [
+        "audio",
+        "bunyi",
+        "earpiece",
+        "kecil",
+        "mic",
+        "pecah",
+        "speaker",
+        "suara",
+        "telepon",
+        "tidak"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C07-02",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C07-02",
+      "dct:title": "Earpiece tidak terdengar saat telepon",
+      "label": "Earpiece tidak terdengar saat telepon",
+      "hasCategory": "cat:C07",
+      "categoryName": "Audio",
+      "hasSeverity": "vocab:Severity/Sedang",
+      "hasUrgency": "vocab:Urgensi/Sedang",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:2",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Lawan bicara tidak terdengar di telinga (speakerphone normal).",
+      "probableCause": [
+        "Earpiece rusak/tersumbat",
+        "Konektor longgar",
+        "Jalur/IC audio earpiece"
+      ],
+      "solutionStep": [
+        "Bersihkan kasa earpiece",
+        "Ganti earpiece",
+        "Cek jalur/IC bila board-level"
+      ],
+      "requiresTool": [
+        "Obeng",
+        "Sikat",
+        "Mikroskop (board)"
+      ],
+      "mayReplaceComponent": [
+        "Earpiece/speaker atas",
+        "IC audio"
+      ],
+      "estimatedTime": "20-40 mnt",
+      "tag": [
+        "audio",
+        "earpiece",
+        "mic",
+        "saat",
+        "speaker",
+        "suara",
+        "telepon",
+        "terdengar",
+        "tidak"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C07-03",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C07-03",
+      "dct:title": "Mikrofon tidak menangkap suara",
+      "label": "Mikrofon tidak menangkap suara",
+      "hasCategory": "cat:C07",
+      "categoryName": "Audio",
+      "hasSeverity": "vocab:Severity/Sedang",
+      "hasUrgency": "vocab:Urgensi/Sedang",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:3",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Lawan bicara tidak mendengar; rekaman senyap (cek tiap mic).",
+      "probableCause": [
+        "Mic rusak/tersumbat",
+        "Konektor/jalur mic",
+        "IC audio (codec)",
+        "Software permission"
+      ],
+      "solutionStep": [
+        "Cek permission & bersihkan lubang mic",
+        "Ganti mic / modul",
+        "Rework codec audio bila board"
+      ],
+      "requiresTool": [
+        "Obeng",
+        "Sikat",
+        "Hot air",
+        "Mikroskop"
+      ],
+      "mayReplaceComponent": [
+        "Mikrofon",
+        "IC audio codec"
+      ],
+      "estimatedTime": "30-60 mnt",
+      "tag": [
+        "audio",
+        "earpiece",
+        "menangkap",
+        "mic",
+        "mikrofon",
+        "speaker",
+        "suara",
+        "telepon",
+        "tidak"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C07-04",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C07-04",
+      "dct:title": "Suara hanya keluar di salah satu mode / IC audio rusak",
+      "label": "Suara hanya keluar di salah satu mode / IC audio rusak",
+      "hasCategory": "cat:C07",
+      "categoryName": "Audio",
+      "hasSeverity": "vocab:Severity/Berat",
+      "hasUrgency": "vocab:Urgensi/Tinggi",
+      "hasDIYLevel": "vocab:Level_DIY/Harus_teknisi_terampil",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_lanjutan_microsoldering",
+      "hasDifficulty": "diff:4",
+      "requiresTechnicianLevel": "tech:L3",
+      "plainSymptom": "Tidak ada audio sama sekali (speaker, earpiece, mic semua mati).",
+      "probableCause": [
+        "IC audio codec/amplifier rusak",
+        "Jalur power audio putus",
+        "Cairan di area codec"
+      ],
+      "solutionStep": [
+        "Diagnosa rail audio",
+        "Reball/ganti IC audio codec",
+        "Bersihkan korosi"
+      ],
+      "requiresTool": [
+        "Mikroskop",
+        "Hot air",
+        "DC power supply",
+        "Skematik/boardview"
+      ],
+      "mayReplaceComponent": [
+        "IC audio codec",
+        "IC amplifier"
+      ],
+      "estimatedTime": "1-2 jam",
+      "tag": [
+        "audio",
+        "earpiece",
+        "hanya",
+        "keluar",
+        "mic",
+        "mode",
+        "rusak",
+        "salah",
+        "satu",
+        "speaker",
+        "suara",
+        "telepon"
+      ],
+      "audience": "CS/Teknisi",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Sedang",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C07-05",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C07-05",
+      "dct:title": "Jack headphone / suara via earphone bermasalah",
+      "label": "Jack headphone / suara via earphone bermasalah",
+      "hasCategory": "cat:C07",
+      "categoryName": "Audio",
+      "hasSeverity": "vocab:Severity/Ringan",
+      "hasUrgency": "vocab:Urgensi/Rendah",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:2",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Earphone tidak terdeteksi, mono, atau stuck mode headset.",
+      "probableCause": [
+        "Jack 3.5mm kotor/aus (model berjack)",
+        "IC jack-detect",
+        "Adaptor Type-C DAC rusak"
+      ],
+      "solutionStep": [
+        "Bersihkan/ganti jack",
+        "Cek IC deteksi headset",
+        "Tes adaptor/DAC"
+      ],
+      "requiresTool": [
+        "Obeng",
+        "Cleaner",
+        "Hot air",
+        "Mikroskop"
+      ],
+      "mayReplaceComponent": [
+        "Jack 3.5mm",
+        "IC detect",
+        "Adaptor DAC"
+      ],
+      "estimatedTime": "20-50 mnt",
+      "tag": [
+        "audio",
+        "bermasalah",
+        "earphone",
+        "earpiece",
+        "headphone",
+        "jack",
+        "mic",
+        "speaker",
+        "suara",
+        "telepon"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C08-01",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C08-01",
+      "dct:title": "Proximity error (layar tidak mati saat telepon)",
+      "label": "Proximity error (layar tidak mati saat telepon)",
+      "hasCategory": "cat:C08",
+      "categoryName": "Sensor",
+      "hasSeverity": "vocab:Severity/Sedang",
+      "hasUrgency": "vocab:Urgensi/Sedang",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:2",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Layar tetap menyala/tersentuh pipi saat menelepon, atau mati terus.",
+      "probableCause": [
+        "Sensor proximity kotor/tertutup pelindung",
+        "Modul sensor rusak",
+        "Kalibrasi software",
+        "Flex/konektor"
+      ],
+      "solutionStep": [
+        "Bersihkan area sensor & cek tempered glass",
+        "Kalibrasi sensor",
+        "Ganti modul/flex sensor"
+      ],
+      "requiresTool": [
+        "Obeng",
+        "Tool kalibrasi/engineering mode"
+      ],
+      "mayReplaceComponent": [
+        "Sensor proximity/flex",
+        "Earpiece-flex (bila menyatu)"
+      ],
+      "estimatedTime": "20-40 mnt",
+      "tag": [
+        "cahaya",
+        "error",
+        "kompas",
+        "layar",
+        "mati",
+        "proximity",
+        "rotasi",
+        "saat",
+        "sensor",
+        "telepon",
+        "tidak"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C08-02",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C08-02",
+      "dct:title": "Auto-rotate / game gerak tidak jalan (accel/gyro)",
+      "label": "Auto-rotate / game gerak tidak jalan (accel/gyro)",
+      "hasCategory": "cat:C08",
+      "categoryName": "Sensor",
+      "hasSeverity": "vocab:Severity/Ringan",
+      "hasUrgency": "vocab:Urgensi/Rendah",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:3",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Layar tidak berputar, game gerak tidak respons, kompas kacau.",
+      "probableCause": [
+        "Sensor IMU rusak",
+        "Kalibrasi melenceng",
+        "Solder sensor retak"
+      ],
+      "solutionStep": [
+        "Kalibrasi sensor",
+        "Cek di engineering mode",
+        "Rework/ganti IC sensor bila board"
+      ],
+      "requiresTool": [
+        "Tool software",
+        "Mikroskop",
+        "Hot air"
+      ],
+      "mayReplaceComponent": [
+        "IC sensor (IMU)"
+      ],
+      "estimatedTime": "30-60 mnt",
+      "tag": [
+        "accel",
+        "auto-rotate",
+        "cahaya",
+        "game",
+        "gerak",
+        "gyro",
+        "jalan",
+        "kompas",
+        "proximity",
+        "rotasi",
+        "sensor",
+        "tidak"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C08-03",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C08-03",
+      "dct:title": "Kompas tidak akurat / arah salah",
+      "label": "Kompas tidak akurat / arah salah",
+      "hasCategory": "cat:C08",
+      "categoryName": "Sensor",
+      "hasSeverity": "vocab:Severity/Ringan",
+      "hasUrgency": "vocab:Urgensi/Rendah",
+      "hasDIYLevel": "vocab:Level_DIY/Mandiri",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Tinggi-Variatif",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Self-service",
+      "hasDifficulty": "diff:1",
+      "requiresTechnicianLevel": "tech:L1",
+      "plainSymptom": "Arah peta salah, kompas berputar liar.",
+      "probableCause": [
+        "Perlu kalibrasi",
+        "Gangguan magnet (case/magnet)",
+        "Sensor magnetometer rusak"
+      ],
+      "solutionStep": [
+        "Kalibrasi gerakan angka-8",
+        "Jauhkan magnet",
+        "Ganti sensor bila rusak"
+      ],
+      "requiresTool": [
+        "Tool software"
+      ],
+      "mayReplaceComponent": [
+        "Magnetometer (board)"
+      ],
+      "estimatedTime": "10-30 mnt",
+      "tag": [
+        "akurat",
+        "arah",
+        "cahaya",
+        "kompas",
+        "proximity",
+        "rotasi",
+        "salah",
+        "sensor",
+        "tidak"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C08-04",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C08-04",
+      "dct:title": "Sensor cahaya / auto-brightness tidak jalan",
+      "label": "Sensor cahaya / auto-brightness tidak jalan",
+      "hasCategory": "cat:C08",
+      "categoryName": "Sensor",
+      "hasSeverity": "vocab:Severity/Ringan",
+      "hasUrgency": "vocab:Urgensi/Rendah",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:2",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Kecerahan tidak menyesuaikan cahaya sekitar.",
+      "probableCause": [
+        "Sensor cahaya tertutup/kotor",
+        "Modul sensor rusak",
+        "Software"
+      ],
+      "solutionStep": [
+        "Bersihkan area sensor",
+        "Toggle adaptive brightness/reset",
+        "Ganti modul sensor/flex"
+      ],
+      "requiresTool": [
+        "Obeng",
+        "Tool software"
+      ],
+      "mayReplaceComponent": [
+        "Sensor cahaya/flex"
+      ],
+      "estimatedTime": "20-40 mnt",
+      "tag": [
+        "auto-brightness",
+        "cahaya",
+        "jalan",
+        "kompas",
+        "proximity",
+        "rotasi",
+        "sensor",
+        "tidak"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C09-01",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C09-01",
+      "dct:title": "Tombol power / volume macet atau tidak respons",
+      "label": "Tombol power / volume macet atau tidak respons",
+      "hasCategory": "cat:C09",
+      "categoryName": "Tombol & Mekanik",
+      "hasSeverity": "vocab:Severity/Sedang",
+      "hasUrgency": "vocab:Urgensi/Sedang",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:2",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Tombol keras, tidak menekan, double-press, atau menekan sendiri.",
+      "probableCause": [
+        "Dome/switch aus",
+        "Flex tombol rusak",
+        "Debu/lem masuk",
+        "Frame bengkok menekan tombol"
+      ],
+      "solutionStep": [
+        "Bersihkan mekanik",
+        "Ganti flex tombol power/volume",
+        "Perbaiki/ganti frame bila bengkok"
+      ],
+      "requiresTool": [
+        "Obeng",
+        "Heat gun",
+        "Pinset",
+        "Pick"
+      ],
+      "mayReplaceComponent": [
+        "Flex tombol power/volume",
+        "Dome switch"
+      ],
+      "estimatedTime": "30-60 mnt",
+      "tag": [
+        "atau",
+        "casing",
+        "frame",
+        "getar",
+        "macet",
+        "power",
+        "respons",
+        "sim",
+        "tidak",
+        "tombol",
+        "volume"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C09-02",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C09-02",
+      "dct:title": "Motor getar tidak berfungsi",
+      "label": "Motor getar tidak berfungsi",
+      "hasCategory": "cat:C09",
+      "categoryName": "Tombol & Mekanik",
+      "hasSeverity": "vocab:Severity/Ringan",
+      "hasUrgency": "vocab:Urgensi/Rendah",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:2",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Tidak ada getar/haptic.",
+      "probableCause": [
+        "Motor vibrator rusak",
+        "Konektor lepas",
+        "Driver haptic IC",
+        "Setting"
+      ],
+      "solutionStep": [
+        "Cek setting haptic",
+        "Reseat/ganti motor getar",
+        "Cek IC haptic bila board"
+      ],
+      "requiresTool": [
+        "Obeng",
+        "Pinset",
+        "Hot air (board)"
+      ],
+      "mayReplaceComponent": [
+        "Motor getar (vibrator)",
+        "IC haptic"
+      ],
+      "estimatedTime": "20-40 mnt",
+      "tag": [
+        "berfungsi",
+        "casing",
+        "frame",
+        "getar",
+        "motor",
+        "power",
+        "sim",
+        "tidak",
+        "tombol",
+        "volume"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C09-03",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C09-03",
+      "dct:title": "SIM/SD tidak terbaca (slot rusak)",
+      "label": "SIM/SD tidak terbaca (slot rusak)",
+      "hasCategory": "cat:C09",
+      "categoryName": "Tombol & Mekanik",
+      "hasSeverity": "vocab:Severity/Sedang",
+      "hasUrgency": "vocab:Urgensi/Sedang",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:3",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "'No SIM' walau kartu OK, atau SD tidak terdeteksi.",
+      "probableCause": [
+        "Pin slot bengkok/patah",
+        "Slot kotor/korosi",
+        "Jalur slot putus",
+        "IC terkait"
+      ],
+      "solutionStep": [
+        "Bersihkan & luruskan pin",
+        "Ganti slot/konektor SIM-SD",
+        "Cek jalur ke board"
+      ],
+      "requiresTool": [
+        "Hot air",
+        "Mikroskop",
+        "Soldering",
+        "Pinset"
+      ],
+      "mayReplaceComponent": [
+        "Slot/konektor SIM-SD"
+      ],
+      "estimatedTime": "30-60 mnt",
+      "tag": [
+        "casing",
+        "frame",
+        "getar",
+        "power",
+        "rusak",
+        "sim",
+        "slot",
+        "terbaca",
+        "tidak",
+        "tombol",
+        "volume"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C09-04",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C09-04",
+      "dct:title": "Frame bengkok / casing renggang",
+      "label": "Frame bengkok / casing renggang",
+      "hasCategory": "cat:C09",
+      "categoryName": "Tombol & Mekanik",
+      "hasSeverity": "vocab:Severity/Sedang",
+      "hasUrgency": "vocab:Urgensi/Sedang",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:3",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Frame melengkung, back cover/layar terangkat, celah tidak rata.",
+      "probableCause": [
+        "Jatuh/tertekan",
+        "Baterai kembung (lihat C02-02)",
+        "Lem lepas karena panas"
+      ],
+      "solutionStep": [
+        "Cek baterai kembung dulu",
+        "Press/ganti frame (mid-frame)",
+        "Lem ulang assembly"
+      ],
+      "requiresTool": [
+        "Heat gun",
+        "Press/jig",
+        "Lem B-7000/frame adhesive"
+      ],
+      "mayReplaceComponent": [
+        "Mid-frame",
+        "Back cover",
+        "Adhesive"
+      ],
+      "estimatedTime": "30-90 mnt",
+      "tag": [
+        "bengkok",
+        "casing",
+        "frame",
+        "getar",
+        "power",
+        "renggang",
+        "sim",
+        "tombol",
+        "volume"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [
+        "kb:KB-C02-02"
+      ],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C09-05",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C09-05",
+      "dct:title": "Back cover pecah / kaca belakang retak",
+      "label": "Back cover pecah / kaca belakang retak",
+      "hasCategory": "cat:C09",
+      "categoryName": "Tombol & Mekanik",
+      "hasSeverity": "vocab:Severity/Ringan",
+      "hasUrgency": "vocab:Urgensi/Rendah",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:3",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Kaca belakang retak (tanpa pengaruh fungsi), bisa mengganggu wireless/NFC.",
+      "probableCause": [
+        "Jatuh",
+        "Tekanan"
+      ],
+      "solutionStep": [
+        "Lepas kaca belakang lama (heat + cut wire)",
+        "Pasang kaca belakang baru + lem",
+        "Pindah coil NFC/wireless bila menempel"
+      ],
+      "requiresTool": [
+        "Heat gun/plate",
+        "Cutting wire",
+        "Lem",
+        "Pick"
+      ],
+      "mayReplaceComponent": [
+        "Kaca/back cover",
+        "Adhesive",
+        "Coil NFC (bila perlu)"
+      ],
+      "estimatedTime": "30-90 mnt",
+      "tag": [
+        "back",
+        "belakang",
+        "casing",
+        "cover",
+        "frame",
+        "getar",
+        "kaca",
+        "pecah",
+        "power",
+        "retak",
+        "sim",
+        "tombol",
+        "volume"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C10-01",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C10-01",
+      "dct:title": "Bootloop software (setelah update/root/mod)",
+      "label": "Bootloop software (setelah update/root/mod)",
+      "hasCategory": "cat:C10",
+      "categoryName": "Software & Firmware",
+      "hasSeverity": "vocab:Severity/Berat",
+      "hasUrgency": "vocab:Urgensi/Tinggi",
+      "hasDIYLevel": "vocab:Level_DIY/Mandiri_dengan_panduan",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Tinggi",
+      "hasCostBand": "vocab:Rentang_Biaya/Rendah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Dipandu_CS-helpdesk",
+      "hasDifficulty": "diff:2",
+      "requiresTechnicianLevel": "tech:L1",
+      "plainSymptom": "Restart berulang di logo, masuk recovery bisa, sering pasca update/root.",
+      "probableCause": [
+        "System partition korup",
+        "OTA gagal",
+        "Modifikasi/root bentrok",
+        "Cache rusak"
+      ],
+      "solutionStep": [
+        "Wipe cache/dalvik",
+        "Flash firmware stock penuh",
+        "Format data bila perlu (backup dulu)"
+      ],
+      "requiresTool": [
+        "PC + tool flashing (Odin/Mi Flash/Fastboot/SP Flash)",
+        "Kabel data",
+        "Firmware stock"
+      ],
+      "mayReplaceComponent": [],
+      "estimatedTime": "30-90 mnt",
+      "tag": [
+        "bootloop",
+        "frp",
+        "lemot",
+        "lupa pola",
+        "reset",
+        "root",
+        "setelah",
+        "sistem",
+        "software",
+        "update",
+        "virus"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C10-02",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C10-02",
+      "dct:title": "Lupa pola/PIN/akun (FRP lock)",
+      "label": "Lupa pola/PIN/akun (FRP lock)",
+      "hasCategory": "cat:C10",
+      "categoryName": "Software & Firmware",
+      "hasSeverity": "vocab:Severity/Sedang",
+      "hasUrgency": "vocab:Urgensi/Sedang",
+      "hasDIYLevel": "vocab:Level_DIY/Mandiri_dengan_panduan",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Tinggi",
+      "hasCostBand": "vocab:Rentang_Biaya/Rendah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Dipandu_CS-helpdesk",
+      "hasDifficulty": "diff:2",
+      "requiresTechnicianLevel": "tech:L1",
+      "plainSymptom": "Terkunci akun Google (FRP) setelah reset, atau lupa kunci layar.",
+      "probableCause": [
+        "Reset tanpa hapus akun",
+        "Lupa kredensial"
+      ],
+      "solutionStep": [
+        "Verifikasi kepemilikan (WAJIB)",
+        "Login akun yang terdaftar",
+        "Hapus FRP via metode resmi/bukti pembelian"
+      ],
+      "requiresTool": [
+        "PC tool/kombinasi recovery",
+        "Kabel data"
+      ],
+      "mayReplaceComponent": [],
+      "estimatedTime": "20-60 mnt",
+      "tag": [
+        "akun",
+        "frp",
+        "lemot",
+        "lock",
+        "lupa",
+        "lupa pola",
+        "pola",
+        "reset",
+        "sistem",
+        "software",
+        "update",
+        "virus"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C10-03",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C10-03",
+      "dct:title": "HP lemot / lag berat (software)",
+      "label": "HP lemot / lag berat (software)",
+      "hasCategory": "cat:C10",
+      "categoryName": "Software & Firmware",
+      "hasSeverity": "vocab:Severity/Ringan",
+      "hasUrgency": "vocab:Urgensi/Rendah",
+      "hasDIYLevel": "vocab:Level_DIY/Mandiri",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Rendah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Self-service",
+      "hasDifficulty": "diff:1",
+      "requiresTechnicianLevel": "tech:L1",
+      "plainSymptom": "Lambat membuka app, animasi patah, storage penuh.",
+      "probableCause": [
+        "Storage hampir penuh",
+        "Banyak app background/bloatware",
+        "Cache menumpuk",
+        "OS lama / butuh update"
+      ],
+      "solutionStep": [
+        "Bersihkan storage & cache",
+        "Nonaktifkan app berlebih",
+        "Update OS / factory reset (backup)"
+      ],
+      "requiresTool": [
+        "-"
+      ],
+      "mayReplaceComponent": [],
+      "estimatedTime": "20-60 mnt",
+      "tag": [
+        "berat",
+        "frp",
+        "lemot",
+        "lupa pola",
+        "reset",
+        "sistem",
+        "software",
+        "update",
+        "virus"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C10-04",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C10-04",
+      "dct:title": "Aplikasi sering force close / sistem error",
+      "label": "Aplikasi sering force close / sistem error",
+      "hasCategory": "cat:C10",
+      "categoryName": "Software & Firmware",
+      "hasSeverity": "vocab:Severity/Ringan",
+      "hasUrgency": "vocab:Urgensi/Rendah",
+      "hasDIYLevel": "vocab:Level_DIY/Mandiri",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Rendah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Self-service",
+      "hasDifficulty": "diff:1",
+      "requiresTechnicianLevel": "tech:L1",
+      "plainSymptom": "App menutup sendiri, muncul pesan error sistem.",
+      "probableCause": [
+        "Cache/data app korup",
+        "Versi app tidak kompatibel",
+        "OS bug"
+      ],
+      "solutionStep": [
+        "Clear cache/data app",
+        "Update/reinstall app",
+        "Update OS / reset"
+      ],
+      "requiresTool": [
+        "-"
+      ],
+      "mayReplaceComponent": [],
+      "estimatedTime": "15-40 mnt",
+      "tag": [
+        "aplikasi",
+        "close",
+        "error",
+        "force",
+        "frp",
+        "lemot",
+        "lupa pola",
+        "reset",
+        "sering",
+        "sistem",
+        "software",
+        "update",
+        "virus"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C10-05",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C10-05",
+      "dct:title": "Malware / iklan pop-up / app mencurigakan",
+      "label": "Malware / iklan pop-up / app mencurigakan",
+      "hasCategory": "cat:C10",
+      "categoryName": "Software & Firmware",
+      "hasSeverity": "vocab:Severity/Sedang",
+      "hasUrgency": "vocab:Urgensi/Sedang",
+      "hasDIYLevel": "vocab:Level_DIY/Mandiri_dengan_panduan",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Tinggi",
+      "hasCostBand": "vocab:Rentang_Biaya/Rendah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Dipandu_CS-helpdesk",
+      "hasDifficulty": "diff:2",
+      "requiresTechnicianLevel": "tech:L1",
+      "plainSymptom": "Iklan muncul terus, app aneh terpasang, baterai/data boros.",
+      "probableCause": [
+        "Install APK tidak resmi",
+        "Izin berlebihan",
+        "Adware/spyware"
+      ],
+      "solutionStep": [
+        "Scan & hapus app mencurigakan",
+        "Cabut izin admin/aksesibilitas",
+        "Factory reset + flash stock bila parah"
+      ],
+      "requiresTool": [
+        "Antivirus mobile",
+        "PC tool flashing"
+      ],
+      "mayReplaceComponent": [],
+      "estimatedTime": "30-90 mnt",
+      "tag": [
+        "frp",
+        "iklan",
+        "lemot",
+        "lupa pola",
+        "malware",
+        "mencurigakan",
+        "pop-up",
+        "reset",
+        "sistem",
+        "software",
+        "update",
+        "virus"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C10-06",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C10-06",
+      "dct:title": "Update OS gagal / stuck (no command/recovery)",
+      "label": "Update OS gagal / stuck (no command/recovery)",
+      "hasCategory": "cat:C10",
+      "categoryName": "Software & Firmware",
+      "hasSeverity": "vocab:Severity/Sedang",
+      "hasUrgency": "vocab:Urgensi/Sedang",
+      "hasDIYLevel": "vocab:Level_DIY/Mandiri_dengan_panduan",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Menengah",
+      "hasCostBand": "vocab:Rentang_Biaya/Rendah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Dipandu_CS-helpdesk",
+      "hasDifficulty": "diff:2",
+      "requiresTechnicianLevel": "tech:L1",
+      "plainSymptom": "Stuck di 'No command', gagal pasang update, atau loop update.",
+      "probableCause": [
+        "OTA terputus",
+        "Storage penuh",
+        "Partisi recovery bermasalah"
+      ],
+      "solutionStep": [
+        "Masuk recovery, apply update via PC",
+        "Flash firmware lengkap",
+        "Cek storage"
+      ],
+      "requiresTool": [
+        "PC tool flashing",
+        "Kabel data",
+        "Firmware"
+      ],
+      "mayReplaceComponent": [],
+      "estimatedTime": "30-90 mnt",
+      "tag": [
+        "command",
+        "frp",
+        "gagal",
+        "lemot",
+        "lupa pola",
+        "recovery",
+        "reset",
+        "sistem",
+        "software",
+        "stuck",
+        "update",
+        "virus"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C11-01",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C11-01",
+      "dct:title": "Kemasukan air - HP masih hidup",
+      "label": "Kemasukan air - HP masih hidup",
+      "hasCategory": "cat:C11",
+      "categoryName": "Cairan & Korosi",
+      "hasSeverity": "vocab:Severity/Berat",
+      "hasUrgency": "vocab:Urgensi/Segera",
+      "hasDIYLevel": "vocab:Level_DIY/Harus_teknisi_ahli",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Menengah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Spesialis_board-data",
+      "hasDifficulty": "diff:4",
+      "requiresTechnicianLevel": "tech:L3",
+      "plainSymptom": "Habis kena air; sebagian fungsi mulai error (touch, mic, kamera berembun).",
+      "probableCause": [
+        "Cairan masuk via port/celah",
+        "Indikator LDI merah",
+        "Korosi mulai"
+      ],
+      "solutionStep": [
+        "SEGERA matikan, jangan charge",
+        "Bongkar, cuci board dengan IPA + ultrasonic",
+        "Keringkan & ganti komponen korosi"
+      ],
+      "requiresTool": [
+        "Ultrasonic cleaner",
+        "IPA 99%",
+        "Sikat anti-statik",
+        "Mikroskop",
+        "Hot air"
+      ],
+      "mayReplaceComponent": [
+        "Komponen terkorosi",
+        "Konektor",
+        "Baterai (bila perlu)"
+      ],
+      "estimatedTime": "1-3 jam",
+      "tag": [
+        "air",
+        "basah",
+        "cairan",
+        "hidup",
+        "kemasukan",
+        "kena air",
+        "korosi",
+        "masih"
+      ],
+      "audience": "CS/Teknisi",
+      "relatedArticle": [
+        "kb:KB-C04-02"
+      ],
+      "status": "Terbit",
+      "confidence": "Sedang",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026",
+      "causes": [
+        "kb:KB-C04-02"
+      ]
+    },
+    {
+      "id": "kb:KB-C11-02",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C11-02",
+      "dct:title": "Kemasukan air - HP mati total",
+      "label": "Kemasukan air - HP mati total",
+      "hasCategory": "cat:C11",
+      "categoryName": "Cairan & Korosi",
+      "hasSeverity": "vocab:Severity/Kritis",
+      "hasUrgency": "vocab:Urgensi/Segera",
+      "hasDIYLevel": "vocab:Level_DIY/Harus_teknisi_ahli",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Tinggi",
+      "hasCostBand": "vocab:Rentang_Biaya/Tinggi-Variatif",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Spesialis_board-data",
+      "hasDifficulty": "diff:5",
+      "requiresTechnicianLevel": "tech:L4",
+      "plainSymptom": "Mati setelah kena air; tidak menyala/charge.",
+      "probableCause": [
+        "Short akibat cairan",
+        "Korosi pada PMIC/jalur power",
+        "Baterai terproteksi short"
+      ],
+      "solutionStep": [
+        "Bongkar segera, cuci ultrasonic + IPA",
+        "Cari short (DC supply/thermal)",
+        "Rework komponen korosi, ganti yang rusak"
+      ],
+      "requiresTool": [
+        "Ultrasonic cleaner",
+        "IPA 99%",
+        "DC power supply",
+        "Thermal camera",
+        "Mikroskop",
+        "Hot air",
+        "Skematik"
+      ],
+      "mayReplaceComponent": [
+        "PMIC/IC korosi",
+        "Kapasitor",
+        "Baterai",
+        "Konektor"
+      ],
+      "estimatedTime": "2-5 jam",
+      "tag": [
+        "air",
+        "basah",
+        "cairan",
+        "kemasukan",
+        "kena air",
+        "korosi",
+        "mati",
+        "total"
+      ],
+      "audience": "CS/Teknisi",
+      "relatedArticle": [
+        "kb:KB-C04-03"
+      ],
+      "status": "Terbit",
+      "confidence": "Sedang",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026",
+      "causes": [
+        "kb:KB-C04-03"
+      ]
+    },
+    {
+      "id": "kb:KB-C11-03",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C11-03",
+      "dct:title": "Korosi pasca air (gejala muncul kemudian)",
+      "label": "Korosi pasca air (gejala muncul kemudian)",
+      "hasCategory": "cat:C11",
+      "categoryName": "Cairan & Korosi",
+      "hasSeverity": "vocab:Severity/Berat",
+      "hasUrgency": "vocab:Urgensi/Tinggi",
+      "hasDIYLevel": "vocab:Level_DIY/Harus_teknisi_terampil",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Menengah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_lanjutan_microsoldering",
+      "hasDifficulty": "diff:4",
+      "requiresTechnicianLevel": "tech:L3",
+      "plainSymptom": "Setelah beberapa hari/minggu kena air, fungsi menurun bertahap.",
+      "probableCause": [
+        "Korosi merambat di jalur/kaki IC",
+        "Garam/mineral konduktif"
+      ],
+      "solutionStep": [
+        "Bersihkan total korosi (ultrasonic+IPA)",
+        "Inspeksi mikroskop, rework kaki IC",
+        "Coating ulang bila perlu"
+      ],
+      "requiresTool": [
+        "Ultrasonic",
+        "IPA",
+        "Mikroskop",
+        "Hot air",
+        "Flux"
+      ],
+      "mayReplaceComponent": [
+        "IC terkorosi",
+        "Komponen pasif",
+        "Konektor"
+      ],
+      "estimatedTime": "1-3 jam",
+      "tag": [
+        "air",
+        "basah",
+        "cairan",
+        "gejala",
+        "kemudian",
+        "kena air",
+        "korosi",
+        "muncul",
+        "pasca"
+      ],
+      "audience": "CS/Teknisi",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Sedang",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C12-01",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C12-01",
+      "dct:title": "Storage korup / bad block eMMC-UFS",
+      "label": "Storage korup / bad block eMMC-UFS",
+      "hasCategory": "cat:C12",
+      "categoryName": "Penyimpanan & Memori",
+      "hasSeverity": "vocab:Severity/Kritis",
+      "hasUrgency": "vocab:Urgensi/Tinggi",
+      "hasDIYLevel": "vocab:Level_DIY/Harus_teknisi_ahli",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Tinggi",
+      "hasCostBand": "vocab:Rentang_Biaya/Tinggi-Variatif",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Spesialis_board-data",
+      "hasDifficulty": "diff:5",
+      "requiresTechnicianLevel": "tech:L4",
+      "plainSymptom": "Sering hang, file korup, gagal flash di alamat tertentu, bootloop.",
+      "probableCause": [
+        "eMMC/UFS aus (wear)",
+        "Bad block meluas",
+        "Stress termal"
+      ],
+      "solutionStep": [
+        "Cek health/CID storage",
+        "Repartition/rewrite bila ringan",
+        "Ganti & program ulang eMMC/UFS (re-hot, restore boot region)"
+      ],
+      "requiresTool": [
+        "eMMC/UFS programmer",
+        "Reball station",
+        "Mikroskop",
+        "Tool flashing",
+        "Boardview"
+      ],
+      "mayReplaceComponent": [
+        "eMMC/UFS chip"
+      ],
+      "estimatedTime": "2-5 jam",
+      "tag": [
+        "block",
+        "data",
+        "emmc",
+        "emmc-ufs",
+        "korup",
+        "memori",
+        "penuh",
+        "penyimpanan",
+        "storage",
+        "ufs"
+      ],
+      "audience": "CS/Teknisi",
+      "relatedArticle": [
+        "kb:KB-C04-01"
+      ],
+      "status": "Terbit",
+      "confidence": "Sedang",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C12-02",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C12-02",
+      "dct:title": "Storage penuh tidak bisa diapa-apakan",
+      "label": "Storage penuh tidak bisa diapa-apakan",
+      "hasCategory": "cat:C12",
+      "categoryName": "Penyimpanan & Memori",
+      "hasSeverity": "vocab:Severity/Ringan",
+      "hasUrgency": "vocab:Urgensi/Rendah",
+      "hasDIYLevel": "vocab:Level_DIY/Mandiri",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Tinggi",
+      "hasCostBand": "vocab:Rentang_Biaya/Rendah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Self-service",
+      "hasDifficulty": "diff:1",
+      "requiresTechnicianLevel": "tech:L1",
+      "plainSymptom": "Penyimpanan penuh, tidak bisa update/foto, lemot.",
+      "probableCause": [
+        "Data/cache menumpuk",
+        "Media besar",
+        "Sistem file fragmentasi"
+      ],
+      "solutionStep": [
+        "Bersihkan cache & media",
+        "Pindah ke cloud/SD",
+        "Factory reset bila perlu"
+      ],
+      "requiresTool": [
+        "-"
+      ],
+      "mayReplaceComponent": [
+        "MicroSD (opsi tambah)"
+      ],
+      "estimatedTime": "20-40 mnt",
+      "tag": [
+        "bisa",
+        "data",
+        "diapa-apakan",
+        "emmc",
+        "memori",
+        "penuh",
+        "penyimpanan",
+        "storage",
+        "tidak",
+        "ufs"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C12-03",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C12-03",
+      "dct:title": "Data recovery dari HP rusak (mati/board mati)",
+      "label": "Data recovery dari HP rusak (mati/board mati)",
+      "hasCategory": "cat:C12",
+      "categoryName": "Penyimpanan & Memori",
+      "hasSeverity": "vocab:Severity/Kritis",
+      "hasUrgency": "vocab:Urgensi/Tinggi",
+      "hasDIYLevel": "vocab:Level_DIY/Harus_teknisi_ahli",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Tinggi",
+      "hasCostBand": "vocab:Rentang_Biaya/Tinggi-Variatif",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Spesialis_board-data",
+      "hasDifficulty": "diff:5",
+      "requiresTechnicianLevel": "tech:L4",
+      "plainSymptom": "HP mati/board rusak tapi data penting harus diselamatkan.",
+      "probableCause": [
+        "Board mati namun chip storage utuh",
+        "Layar/charging rusak menghalangi akses"
+      ],
+      "solutionStep": [
+        "Perbaiki minimal board agar boot",
+        "Bila gagal: pindah eMMC/UFS ke board donor/programmer + dump (chip-off)",
+        "Ekstrak userdata (perlu kunci enkripsi/PIN)"
+      ],
+      "requiresTool": [
+        "eMMC/UFS programmer",
+        "Reball station",
+        "Mikroskop",
+        "Board donor",
+        "Tool dump"
+      ],
+      "mayReplaceComponent": [],
+      "estimatedTime": "2-8 jam",
+      "tag": [
+        "board",
+        "dari",
+        "data",
+        "emmc",
+        "mati",
+        "memori",
+        "penuh",
+        "penyimpanan",
+        "recovery",
+        "rusak",
+        "storage",
+        "ufs"
+      ],
+      "audience": "CS/Teknisi",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Sedang",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C12-04",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C12-04",
+      "dct:title": "RAM error / sering reboot acak (jarang, board-level)",
+      "label": "RAM error / sering reboot acak (jarang, board-level)",
+      "hasCategory": "cat:C12",
+      "categoryName": "Penyimpanan & Memori",
+      "hasSeverity": "vocab:Severity/Berat",
+      "hasUrgency": "vocab:Urgensi/Tinggi",
+      "hasDIYLevel": "vocab:Level_DIY/Harus_teknisi_ahli",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Tinggi",
+      "hasCostBand": "vocab:Rentang_Biaya/Tinggi-Variatif",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Spesialis_board-data",
+      "hasDifficulty": "diff:5",
+      "requiresTechnicianLevel": "tech:L4",
+      "plainSymptom": "Reboot acak, app crash tak beraturan, gagal stress test memori.",
+      "probableCause": [
+        "Solder LPDDR retak (PoP di atas CPU)",
+        "Stress termal",
+        "Cacat memori"
+      ],
+      "solutionStep": [
+        "Reflow PoP / reball CPU+RAM (sangat sulit)",
+        "Umumnya ganti board bila tidak ekonomis"
+      ],
+      "requiresTool": [
+        "Reball station",
+        "Mikroskop",
+        "Preheater",
+        "Boardview"
+      ],
+      "mayReplaceComponent": [
+        "Paket CPU+LPDDR (PoP)",
+        "Board (swap)"
+      ],
+      "estimatedTime": "2-6 jam",
+      "tag": [
+        "acak",
+        "board-level",
+        "data",
+        "emmc",
+        "error",
+        "jarang,",
+        "memori",
+        "penuh",
+        "penyimpanan",
+        "reboot",
+        "sering",
+        "storage",
+        "ufs"
+      ],
+      "audience": "CS/Teknisi",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Sedang",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C13-01",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C13-01",
+      "dct:title": "Fingerprint kapasitif (tombol) tidak berfungsi",
+      "label": "Fingerprint kapasitif (tombol) tidak berfungsi",
+      "hasCategory": "cat:C13",
+      "categoryName": "Biometrik",
+      "hasSeverity": "vocab:Severity/Sedang",
+      "hasUrgency": "vocab:Urgensi/Sedang",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:2",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Sensor sidik jari fisik tidak merespons / error enroll.",
+      "probableCause": [
+        "Modul sensor rusak",
+        "Flex putus",
+        "Sensor di-ganti non-paired (security)",
+        "Konektor longgar"
+      ],
+      "solutionStep": [
+        "Reseat konektor",
+        "Ganti modul fingerprint asli/paired",
+        "Catatan: banyak HP mengunci sensor non-original"
+      ],
+      "requiresTool": [
+        "Obeng",
+        "Pinset",
+        "Heat gun",
+        "Pick"
+      ],
+      "mayReplaceComponent": [
+        "Modul fingerprint",
+        "Flex fingerprint"
+      ],
+      "estimatedTime": "20-50 mnt",
+      "tag": [
+        "berfungsi",
+        "biometrik",
+        "face unlock",
+        "fingerprint",
+        "kapasitif",
+        "sidik jari",
+        "tidak",
+        "tombol",
+        "wajah"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C13-02",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C13-02",
+      "dct:title": "Fingerprint dalam layar (optik/ultrasonik) gagal",
+      "label": "Fingerprint dalam layar (optik/ultrasonik) gagal",
+      "hasCategory": "cat:C13",
+      "categoryName": "Biometrik",
+      "hasSeverity": "vocab:Severity/Sedang",
+      "hasUrgency": "vocab:Urgensi/Sedang",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Menengah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah-Tinggi",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:3",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "In-display fingerprint lambat/gagal setelah ganti LCD atau benturan.",
+      "probableCause": [
+        "Modul FP under-display rusak",
+        "Ganti panel tidak kompatibel/kalibrasi",
+        "Tempered glass tebal menghalangi optik",
+        "Kalibrasi software"
+      ],
+      "solutionStep": [
+        "Pakai panel original & kalibrasi FP",
+        "Ganti modul FP under-display",
+        "Lepas tempered tebal"
+      ],
+      "requiresTool": [
+        "Obeng",
+        "Heat plate",
+        "Tool kalibrasi",
+        "Vacuum"
+      ],
+      "mayReplaceComponent": [
+        "Modul fingerprint under-display",
+        "Panel OLED (kompatibel)"
+      ],
+      "estimatedTime": "30-60 mnt",
+      "tag": [
+        "biometrik",
+        "dalam",
+        "face unlock",
+        "fingerprint",
+        "gagal",
+        "layar",
+        "optik",
+        "sidik jari",
+        "ultrasonik",
+        "wajah"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [
+        "kb:KB-C01-02"
+      ],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026",
+      "dependsOn": [
+        "kb:KB-C01-02"
+      ]
+    },
+    {
+      "id": "kb:KB-C13-03",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C13-03",
+      "dct:title": "Face unlock tidak berfungsi",
+      "label": "Face unlock tidak berfungsi",
+      "hasCategory": "cat:C13",
+      "categoryName": "Biometrik",
+      "hasSeverity": "vocab:Severity/Ringan",
+      "hasUrgency": "vocab:Urgensi/Rendah",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:2",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Tidak mengenali wajah / kamera depan/IR error.",
+      "probableCause": [
+        "Modul kamera depan/IR rusak",
+        "Software/enroll",
+        "Sensor dot-projector (HP tertentu)"
+      ],
+      "solutionStep": [
+        "Re-enroll wajah",
+        "Cek/ganti kamera depan / modul IR",
+        "Update software"
+      ],
+      "requiresTool": [
+        "Obeng",
+        "Pinset",
+        "Tool software"
+      ],
+      "mayReplaceComponent": [
+        "Kamera depan/IR",
+        "Modul face"
+      ],
+      "estimatedTime": "20-50 mnt",
+      "tag": [
+        "berfungsi",
+        "biometrik",
+        "face",
+        "face unlock",
+        "fingerprint",
+        "sidik jari",
+        "tidak",
+        "unlock",
+        "wajah"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C14-01",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C14-01",
+      "dct:title": "Overheat saat ringan / panas tidak wajar",
+      "label": "Overheat saat ringan / panas tidak wajar",
+      "hasCategory": "cat:C14",
+      "categoryName": "Termal & Performa",
+      "hasSeverity": "vocab:Severity/Sedang",
+      "hasUrgency": "vocab:Urgensi/Sedang",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:3",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "Panas berlebih walau pemakaian ringan, throttle, baterai cepat habis.",
+      "probableCause": [
+        "Proses background liar/malware",
+        "Thermal pad/paste kering (gaming phone)",
+        "IC bocor arus",
+        "Baterai menua"
+      ],
+      "solutionStep": [
+        "Cek app & suhu (software)",
+        "Ganti thermal pad/paste pada model bercooling",
+        "Diagnosa arus idle (board)",
+        "Ganti baterai"
+      ],
+      "requiresTool": [
+        "Tool monitor",
+        "Obeng",
+        "Thermal paste/pad",
+        "DC power supply"
+      ],
+      "mayReplaceComponent": [
+        "Thermal pad/paste",
+        "Baterai",
+        "IC bocor"
+      ],
+      "estimatedTime": "30-90 mnt",
+      "tag": [
+        "lemot panas",
+        "overheat",
+        "panas",
+        "restart panas",
+        "ringan",
+        "saat",
+        "throttling",
+        "tidak",
+        "wajar"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C14-02",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C14-02",
+      "dct:title": "Throttling berat / performa turun saat panas",
+      "label": "Throttling berat / performa turun saat panas",
+      "hasCategory": "cat:C14",
+      "categoryName": "Termal & Performa",
+      "hasSeverity": "vocab:Severity/Ringan",
+      "hasUrgency": "vocab:Urgensi/Rendah",
+      "hasDIYLevel": "vocab:Level_DIY/Disarankan_teknisi",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Menengah",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_walk-in_hardware",
+      "hasDifficulty": "diff:3",
+      "requiresTechnicianLevel": "tech:L2",
+      "plainSymptom": "FPS/skor turun drastis saat suhu naik, padahal spesifikasi tinggi.",
+      "probableCause": [
+        "Pendinginan tidak optimal (paste kering)",
+        "Lingkungan panas",
+        "Firmware konservatif"
+      ],
+      "solutionStep": [
+        "Ganti thermal interface",
+        "Update firmware",
+        "Edukasi pemakaian (case, suhu)"
+      ],
+      "requiresTool": [
+        "Obeng",
+        "Thermal paste/pad"
+      ],
+      "mayReplaceComponent": [
+        "Thermal pad/paste"
+      ],
+      "estimatedTime": "30-60 mnt",
+      "tag": [
+        "berat",
+        "lemot panas",
+        "overheat",
+        "panas",
+        "performa",
+        "restart panas",
+        "saat",
+        "throttling",
+        "turun"
+      ],
+      "audience": "Umum/CS",
+      "relatedArticle": [],
+      "status": "Terbit",
+      "confidence": "Tinggi",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026"
+    },
+    {
+      "id": "kb:KB-C14-03",
+      "type": "KnowledgeArticle",
+      "dct:identifier": "KB-C14-03",
+      "dct:title": "Mati/restart sendiri saat beban berat (panas)",
+      "label": "Mati/restart sendiri saat beban berat (panas)",
+      "hasCategory": "cat:C14",
+      "categoryName": "Termal & Performa",
+      "hasSeverity": "vocab:Severity/Berat",
+      "hasUrgency": "vocab:Urgensi/Tinggi",
+      "hasDIYLevel": "vocab:Level_DIY/Harus_teknisi_terampil",
+      "hasDataLossRisk": "vocab:Risiko_Kehilangan_Data/Rendah",
+      "hasCostBand": "vocab:Rentang_Biaya/Tinggi-Variatif",
+      "recommendedChannel": "vocab:Jalur_Layanan_Channel/Service_lanjutan_microsoldering",
+      "hasDifficulty": "diff:4",
+      "requiresTechnicianLevel": "tech:L3",
+      "plainSymptom": "Shutdown/reboot saat gaming/kamera lama, terutama saat panas.",
+      "probableCause": [
+        "Proteksi termal",
+        "Baterai drop saat panas",
+        "PMIC/VRM bermasalah",
+        "Solder retak terpicu panas"
+      ],
+      "solutionStep": [
+        "Ganti baterai & thermal interface",
+        "Diagnosa rail saat beban",
+        "Reflow/reball bila solder retak"
+      ],
+      "requiresTool": [
+        "DC power supply",
+        "Thermal camera",
+        "Reball station",
+        "Mikroskop"
+      ],
+      "mayReplaceComponent": [
+        "Baterai",
+        "Thermal pad",
+        "CPU/PMIC (reball)"
+      ],
+      "estimatedTime": "1-3 jam",
+      "tag": [
+        "beban",
+        "berat",
+        "lemot panas",
+        "mati",
+        "overheat",
+        "panas",
+        "restart",
+        "restart panas",
+        "saat",
+        "sendiri",
+        "throttling"
+      ],
+      "audience": "CS/Teknisi",
+      "relatedArticle": [
+        "kb:KB-C04-01"
+      ],
+      "status": "Terbit",
+      "confidence": "Sedang",
+      "owner": "Tim Knowledge Management Layanan Purna Jual",
+      "dct:created": "2026-06-16",
+      "dct:modified": "2026-06-16",
+      "nextReview": "2026-12-16",
+      "coverage": "2016 - Juni 2026",
+      "triggeredBy": [
+        "kb:KB-C04-01"
+      ]
+    }
+  ]
+}

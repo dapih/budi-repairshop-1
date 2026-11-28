@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM Council Report — Current Works (SRO v2.0.0) vs. Old Works (KM Android)</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --accent-primary: #1d4ed8;
+    --agree-bg: #ecfdf5;
+    --agree-border: #10b981;
+    --clash-bg: #fffbeb;
+    --clash-border: #f59e0b;
+    --blind-bg: #fef2f2;
+    --blind-border: #ef4444;
+    --rec-bg: #f0f9ff;
+    --rec-border: #0284c7;
+    --first-bg: #1e293b;
+    --first-text: #f8fafc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 2rem 1.25rem 4rem;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+  }
+  .container { max-width: 1080px; margin: 0 auto; }
+  header { border-bottom: 2px solid var(--border); padding-bottom: 1.25rem; margin-bottom: 1.75rem; }
+  .eyebrow { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-primary); font-weight: 700; margin-bottom: 0.35rem; }
+  h1 { margin: 0 0 0.5rem; font-size: 1.85rem; line-height: 1.25; }
+  .meta-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; font-size: 0.85rem; color: var(--muted); }
+  .badge { display: inline-block; padding: 0.15rem 0.55rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.78rem; color: var(--text); }
+  .question-box { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent-primary); border-radius: 6px; padding: 1rem 1.25rem; margin-bottom: 2rem; }
+  .question-box h2 { margin: 0 0 0.5rem; font-size: 1.05rem; }
+  .section-title { font-size: 1.3rem; margin: 2rem 0 1rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--border); }
+  .verdict-grid { display: grid; grid-template-columns: 1fr; gap: 1.15rem; }
+  .card { border: 1px solid var(--border); border-radius: 8px; padding: 1.15rem 1.35rem; background: #fff; }
+  .card h3 { margin: 0 0 0.65rem; font-size: 1.1rem; }
+  .card.agree { background: var(--agree-bg); border-color: #a7f3d0; border-left: 4px solid var(--agree-border); }
+  .card.clash { background: var(--clash-bg); border-color: #fde68a; border-left: 4px solid var(--clash-border); }
+  .card.blind { background: var(--blind-bg); border-color: #fecaca; border-left: 4px solid var(--blind-border); }
+  .card.rec { background: var(--rec-bg); border-color: #bae6fd; border-left: 4px solid var(--rec-border); }
+  .card.first-step { background: var(--first-bg); color: var(--first-text); border-color: #0f172a; }
+  .card.first-step code { background: rgba(255,255,255,0.14); color: #93c5fd; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.86em; background: rgba(15, 23, 42, 0.06); padding: 0.1rem 0.35rem; border-radius: 4px; }
+  ul, ol { margin: 0.4rem 0 0.4rem 1.25rem; padding: 0; }
+  li { margin-bottom: 0.45rem; }
+  .matrix-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; margin: 1rem 0 1.75rem; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  th, td { padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+  th { background: var(--surface); font-weight: 600; }
+  .pill { display: inline-block; padding: 0.12rem 0.5rem; border-radius: 999px; font-size: 0.76rem; font-weight: 600; white-space: nowrap; }
+  .p-yes { background: #dcfce7; color: #166534; }
+  .p-split { background: #fef3c7; color: #92400e; }
+  .p-no { background: #fee2e2; color: #991b1b; }
+  .p-info { background: #dbeafe; color: #1e40af; }
+  details { border: 1px solid var(--border); border-radius: 8px; margin-bottom: 0.75rem; background: #fff; }
+  summary { cursor: pointer; padding: 0.85rem 1.1rem; font-weight: 600; background: var(--surface); border-radius: 8px; list-style-position: inside; }
+  details[open] summary { border-bottom: 1px solid var(--border); border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+  .details-body { padding: 1rem 1.25rem; font-size: 0.93rem; }
+  .adv-contrarian summary { border-left: 4px solid #dc2626; }
+  .adv-first summary { border-left: 4px solid #7c3aed; }
+  .adv-expand summary { border-left: 4px solid #059669; }
+  .adv-outsider summary { border-left: 4px solid #d97706; }
+  .adv-executor summary { border-left: 4px solid #2563eb; }
+  .adv-reviews summary { border-left: 4px solid #475569; }
+  .svg-box { border: 1px solid var(--border); border-radius: 8px; padding: 1rem; background: var(--surface); margin-bottom: 1.5rem; overflow-x: auto; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--border); font-size: 0.84rem; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="eyebrow">LLM Council Comparison Report (Karpathy Multi-Perspective + Blind Peer Review)</div>
+    <h1>Current Works (SRO v2.0.0) vs. Old Works (KM Android Corpus) &rarr; SRO v2.1.0</h1>
+    <div class="meta-row">
+      <span><strong>Timestamp:</strong> 2026-11-15T15:39:50+07:00</span>
+      <span class="badge">docs/council-results/ (SRO v2.0.0)</span>
+      <span class="badge">docs/old-works/ (Read-Only KM v1.0 / v2.0-KM)</span>
+      <span class="badge">5/5 Unanimous Peer Vote: Response D (Executor)</span>
+    </div>
+  </header>
+
+  <section class="question-box">
+    <h2>The Council Question</h2>
+    <p>Should and how should the legacy Android Knowledge Management &amp; repair corpus in <code>docs/old-works/</code> (14 categories <code>C01&ndash;C14</code>, 68 articles <code>KB-C01-01..KB-C14-03</code>, 10 cross-fault edges, 35 SKOS glossary terms, 8-step <code>Pohon Triase</code>, L1&ndash;L4 routing, and Section 10 B3/IMEI/FRP compliance rules) be synthesized into the verified <code>SRO v2.0.0</code> baseline in <code>docs/council-results/</code> as <code>v2.1.0</code> plus an offline HTML KB &amp; Topology Portal&mdash;with zero edits to <code>docs/old-works/</code>?</p>
+  </section>
+
+  <h2 class="section-title">Chairman&rsquo;s Verdict</h2>
+
+  <div class="verdict-grid">
+    <div class="card agree">
+      <h3>Where the Council Agrees</h3>
+      <ol>
+        <li><strong>No Raw Import of Legacy Turtle / JSON-LD:</strong> <code>KM_Ontologi_Android.ttl</code> breaks OWL 2 DL (declared <code>owl:ObjectProperty</code> predicates holding raw string literals like <code>"Ringan"</code>, dangling IRIs, 0 instances on <code>:TriageStep</code>/<code>:requiresTool</code>) and cannot enter <code>repair-shop-schema.json</code> (<code>additionalProperties: false</code>).</li>
+        <li><strong>Preserve the 12-Class <code>owl:AllDisjointClasses</code> Core:</strong> Model <code>KnowledgeArticle</code> (<code>KB-C01-01..KB-C14-03</code>), <code>GlossaryTerm</code>, <code>TriageStep</code>, and <code>FaultCategory</code> (<code>C01&ndash;C14</code>) under <code>sro:InformationEntity</code> / <code>skos:ConceptScheme</code>&mdash;never under <code>sro:Fault</code> or <code>sro:MaterialEntity</code>.</li>
+        <li><strong>Enforce Layer 0.5 Safety First:</strong> Reject legacy Step 1 (<em>"charge 15 minutes with original charger"</em>) when unresponsive; swollen Li-ion cells and liquid ingress (<code>SafetyHazardObservation</code>, <code>trg_block_power_test_on_hazard</code>) must run first before any charging test.</li>
+        <li><strong>English-Canonical Contracts, <code>@en</code>/<code>@id</code> Presentation:</strong> Keep SQL DDL, enums, JSON keys, and RDF IRIs English while embedding bilingual labels and SKOS synonyms for UI/CS toggling.</li>
+        <li><strong>Preserve Acyclic <code>sro:causes+</code> (<code>S4</code>):</strong> Forbid document-to-document causal edges (<code>:kb_* :causes :kb_*</code>).</li>
+      </ol>
+    </div>
+
+    <div class="card clash">
+      <h3>Where the Council Clashes</h3>
+      <ul>
+        <li><strong>Quarantine vs. Operational Dispatch:</strong> <em>Contrarian (A)</em> and <em>First Principles (C)</em> confine legacy articles inside <code>InformationEntity</code> and <code>technical_claim</code>/<code>applicability_scope</code>, whereas <em>Expansionist (B)</em> pushes active cross-fault inference, <code>L1&ndash;L4</code> dispatch, and <code>vw_donor_candidate_components</code> allocation.</li>
+        <li><strong>1:1 vs. 1:N Fault Mapping:</strong> <em>Executor (D)</em> maps <code>KB-*</code> 1:1 to <code>sro:Fault</code>, while <em>PR2</em> shows bundled articles (e.g., <code>KB-C01-02</code>) span multiple fault classes, symptoms, and procedures.</li>
+        <li><strong>Standalone <code>km_*</code> vs. Existing KM Tables:</strong> Adding five standalone <code>km_*</code> SQL tables risks drifting from <code>repair-shop-schema.sql</code>&rsquo;s existing <code>knowledge_source_revision</code>, <code>technical_claim</code>, <code>applicability_scope</code>, and <code>claim_review_decision</code>.</li>
+        <li><strong>Tier &amp; Enum Collisions:</strong> Legacy <code>L1&ndash;L4</code> and <code>kesulitan (1&ndash;5)</code> collide with <code>tech_skill_tier_enum</code> (3 tiers) and <code>repair_tier (1&ndash;4)</code>; <code>data_risk_enum</code> (<code>none/low/high</code>) omits <code>medium</code> and <code>critical</code>.</li>
+      </ul>
+    </div>
+
+    <div class="card blind">
+      <h3>Blind Spots Caught Through Blind Peer Review</h3>
+      <ul>
+        <li><strong>Unseeded SQL Catalogs &amp; Sparse SRO ABox:</strong> <code>repair-shop-schema.sql</code> has zero <code>INSERT</code> seeds (including <code>ontology_*</code> and <code>knowledge_source_revision</code> with <code>reuse_license_terms NOT NULL</code>), breaking FKs; <code>sro-ontology.ttl</code> only defines 5 <code>Symptom</code>/5 <code>Function</code> individuals and omits software/audio/camera fault classes.</li>
+        <li><strong>Hazards &amp; Misrouting Inside Playbooks:</strong> <code>KB-C02-02</code> lists <code>"Heat gun"</code> in tools for swollen Li-ion batteries and misroutes <code>L2</code>/<code>kesulitan: 2</code> to <code>L4</code> (<code>Spesialis board/data</code>); <code>KB-C04-02</code> advises uncapped <code>"Injeksi tegangan"</code>; <code>KB-C10-02</code> allows <code>L1</code> DIY unlock without <code>ownership_verified</code>; <code>KB-C01-01</code> labels OCA lamination as <code>microsoldering</code>.</li>
+        <li><strong>Inverted Topology &amp; Dropped JSON-LD Metadata:</strong> <code>C14-03 :triggeredBy C04-01</code> inverts thermal-to-solder-fatigue causality; <code>C13-02 :dependsOn C01-02</code> conflates <code>CalibrationAct</code> gating with broken-panel faults; <code>KM_Ontologi_Android.jsonld</code> (208 nodes) omits <code>vocab:</code>/<code>cat:</code>/<code>kb:</code> in <code>@context</code> yet preserves <code>alat</code>/<code>komponen</code>/<code>waktu</code> dropped by <code>.ttl</code>.</li>
+        <li><strong>Platform, Cryptography &amp; Compatibility Gaps:</strong> <code>KB-C12-03</code> ignores FBE encryption keys bound to <code>sro:SoC</code>; <code>KB-C05-02b</code> omits <code>0..N</code> <code>sro:IMEI</code> on <code>BasebandProcessor</code>; missing <code>os_family</code> tagging (<code>iOS</code> <code>ActivationLockFault</code>, <code>CryptographicQuartet</code>, Knox <code>0x1</code>), <code>v2.0.0 &rarr; v2.1.0</code> snapshot compatibility (<code>owl:priorVersion</code>), and offline CDN-free portal validation.</li>
+      </ul>
+    </div>
+
+    <div class="card rec">
+      <h3>The Recommendation: Hazard-Scrubbed SRO v2.1.0 Two-Plane Synthesis</h3>
+      <ul>
+        <li><strong>OWL (`sro-ontology.ttl` v2.1.0):</strong> Set <code>owl:priorVersion &lt;https://example.org/sro/2.0.0&gt;</code>; keep 12-class <code>AllDisjointClasses</code>. Put <code>KnowledgeArticle</code>, <code>TriageStep</code>, and SKOS <code>DamageCategory</code> (<code>C01&ndash;C14</code>) + 35 <code>GlossaryTerm</code>s (<code>@en</code>/<code>@id</code>) under <code>InformationEntity</code>; put <code>UrgencyLevel</code>, <code>DIYLevel</code>, <code>CostBand</code>, <code>ServiceChannel</code>, <code>TechnicianLevel</code> (<code>L1&ndash;L4</code>), <code>DifficultyLevel</code> under <code>StateType</code>. Add missing audio/camera/sensor/software fault classes, 1:N article links, and non-transitive <code>sro:kbTopologyLink</code> alongside corrected causal relations.</li>
+        <li><strong>SHACL/SPARQL (`sro-shapes-and-queries.ttl`):</strong> Add <code>S8</code> (KM governance &amp; IRI enums), <code>S9</code> (Section 10 legal IMEI/ownership &amp; swollen-cell B3 safety gates banning heat guns), <code>S10</code> (6-month review SLA), and <code>CQ11&ndash;CQ14</code>.</li>
+        <li><strong>SQL (`repair-shop-schema.sql` v2.1.0):</strong> Keep <code>DEFAULT '2.0.0'</code> backward compatibility on <code>visit_snapshot</code>, extend <code>data_risk_enum</code> (<code>none/low/medium/high/critical</code>), unify <code>L1&ndash;L4</code> mapping, seed base <code>ontology_*</code> &amp; <code>knowledge_source_revision</code> rows, project the 68 playbooks into <code>technical_claim</code> + <code>applicability_scope</code> alongside seeded KM/triage/glossary tables, and enforce Layer 0.5 ordering.</li>
+        <li><strong>JSON Schema, Docs &amp; Offline Portal:</strong> Update <code>repair-shop-schema.json</code> with <code>kb_article_id</code> + <code>allOf</code> consent/hazmat gates, upgrade all Markdown/Mermaid docs to <code>v2.1.0</code>, and ship offline CDN-free <code>sro-kb-portal.html</code> embedding the canonical JSON dataset, <code>@en</code>/<code>@id</code> toggle, Frontline-vs-Developer views, and PII-free JSON-LD export.</li>
+      </ul>
+    </div>
+
+    <div class="card first-step">
+      <h3>The One Thing to Do First</h3>
+      <p style="margin:0;"><strong>Audit all <code>docs/old-works/</code> variants and build one hazard-scrubbed canonical JSON master dataset (plus SQL base catalog seeds)</strong>&mdash;fixing Step 1 charging, <code>KB-C02-02</code> Heat gun removal &amp; L2 routing, <code>KB-C04-02</code> voltage/current cap, <code>C14-03</code> causality, 1:N fault mappings, <code>os_family</code> tags, and enum reconciliations before regenerating downstream deliverables.</p>
+    </div>
+  </div>
+
+  <h2 class="section-title">Advisor &amp; Peer Review Alignment Matrix (Unanimous 5/5 Vote for Response D)</h2>
+
+  <div class="matrix-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Architectural Dimension</th>
+          <th>Contrarian (A)</th>
+          <th>Expansionist (B)</th>
+          <th>First Principles (C)</th>
+          <th>Executor (D) &mdash; #1 (5/5 Votes)</th>
+          <th>Outsider (E)</th>
+          <th>Chairman Resolution</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Integration Mode</strong></td>
+          <td><span class="pill p-no">Reject Raw Merge</span></td>
+          <td><span class="pill p-split">Deep Inference Layer</span></td>
+          <td><span class="pill p-yes">Map vs. Territory Split</span></td>
+          <td><span class="pill p-yes">ADR-001 Two-Plane v2.1</span></td>
+          <td><span class="pill p-yes">Frontline KM Intake</span></td>
+          <td><span class="pill p-info">Refactored Two-Plane v2.1.0</span></td>
+        </tr>
+        <tr>
+          <td><strong>Legacy Turtle / JSON-LD</strong></td>
+          <td><span class="pill p-no">Fails OWL 2 DL</span></td>
+          <td><span class="pill p-no">Direct Edge Reuse</span></td>
+          <td><span class="pill p-no">Category Errors</span></td>
+          <td><span class="pill p-yes">Re-anchor InfoEntity</span></td>
+          <td><span class="pill p-split">Keep JSON/SQL English</span></td>
+          <td><span class="pill p-info">Re-encode Clean Under InfoEntity</span></td>
+        </tr>
+        <tr>
+          <td><strong>Layer 0.5 Safety Fixes</strong></td>
+          <td><span class="pill p-yes">No Charge / No Heat Gun</span></td>
+          <td><span class="pill p-no">Missed Legacy Bugs</span></td>
+          <td><span class="pill p-yes">Enforce Hazard Hold</span></td>
+          <td><span class="pill p-yes">Steps 1&ndash;2 First</span></td>
+          <td><span class="pill p-yes">Safety Gate First</span></td>
+          <td><span class="pill p-info">Scrub Heat Gun + Step 1 + Amp Cap</span></td>
+        </tr>
+        <tr>
+          <td><strong>KM vs. Fault Mapping</strong></td>
+          <td><span class="pill p-yes">technical_claim</span></td>
+          <td><span class="pill p-split">Direct Causes Edge</span></td>
+          <td><span class="pill p-yes">SKOS + Outward Link</span></td>
+          <td><span class="pill p-split">1:1 Fault + kbLink</span></td>
+          <td><span class="pill p-split">os_family + Triage</span></td>
+          <td><span class="pill p-info">1:N Links + Non-Transitive Edge</span></td>
+        </tr>
+        <tr>
+          <td><strong>Peer Review Rank</strong></td>
+          <td><span class="pill p-info">2nd / 3rd</span></td>
+          <td><span class="pill p-no">5th (5/5)</span></td>
+          <td><span class="pill p-info">2nd / 3rd</span></td>
+          <td><span class="pill p-yes">1st (5/5)</span></td>
+          <td><span class="pill p-split">3rd / 4th</span></td>
+          <td><span class="pill p-info">D Base + C/A/PR Hardening</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="section-title">Advisor Perspectives &amp; Peer Reviews</h2>
+
+  <details class="adv-executor">
+    <summary>Advisor 5: The Executor (Unanimous Peer Review Consensus #1 &mdash; 5/5 Votes as Response D)</summary>
+    <div class="details-body">
+      <p>Integrate via ADR-001's two-plane contract as SRO <code>v2.1.0</code>; never merge <code>docs/old-works/</code> verbatim. Re-anchor <code>KnowledgeArticle</code>, <code>GlossaryTerm</code>, <code>TriageStep</code>, and <code>FaultCategory</code> (<code>C01&ndash;C14</code>) under <code>InformationEntity</code>; put KM enums (<code>UrgencyLevel</code>, <code>DIYLevel</code>, <code>CostBand</code>, <code>ServiceChannel</code>, <code>L1&ndash;L4</code>, <code>Difficulty 1&ndash;5</code>) under <code>StateType</code>; model the 10 relations via non-transitive <code>sro:kbTopologyLink</code>; add SHACL <code>S8&ndash;S10</code> &amp; <code>CQ11&ndash;CQ14</code>; seed SQL KM/triage tables with Layer 0.5 first; add JSON <code>allOf</code> consent/hazard gates; and embed portal data as JSON inside <code>&lt;script type="application/json"&gt;</code>.</p>
+    </div>
+  </details>
+
+  <details class="adv-contrarian">
+    <summary>Advisor 1: The Contrarian (Response A &mdash; Top Bug &amp; Hazard Audit)</summary>
+    <div class="details-body">
+      <p>Exposed critical hidden defects in <code>docs/old-works/</code>: OWL 2 DL breakage (literals on <code>owl:ObjectProperty</code>, undeclared IRIs), lethal Step 1 charging before liquid/swelling checks, <code>"Heat gun"</code> listed in <code>KB-C02-02</code> (swollen Li-ion), uncapped <code>"Injeksi tegangan"</code> in <code>KB-C04-02</code>, inverted <code>C14-03 :triggeredBy C04-01</code> causality, <code>KB-C12-03</code> ignoring SoC-bound FBE encryption, <code>KB-C01-01</code> OCA misrouting, and omission of iOS <code>CryptographicQuartet</code>/<code>ActivationLockFault</code>/Knox <code>0x1</code>.</p>
+    </div>
+  </details>
+
+  <details class="adv-first">
+    <summary>Advisor 2: The First Principles Thinker (Response C &mdash; Map vs. Territory Boundary)</summary>
+    <div class="details-body">
+      <p>Separated <em>Map</em> (<code>InformationEntity</code>: articles, SKOS categories/glossary, channels) from <em>Territory</em> (<code>MaterialEntity</code>, <code>Fault</code>, <code>UsageEvent</code>, causal chains). Showed that <code>KnowledgeArticle :causes KnowledgeArticle</code> is a category error and flat <code>C01&ndash;C14</code> buckets conflate events, locks, procedures, and faults.</p>
+    </div>
+  </details>
+
+  <details class="adv-outsider">
+    <summary>Advisor 4: The Outsider (Response E &mdash; Usability, Enum &amp; Language Hygiene)</summary>
+    <div class="details-body">
+      <p>Caught concrete usability traps: Heidegger/BFO curse of knowledge hiding plain symptoms, <code>KB-C02-02</code> routing <code>L2</code> work to <code>Spesialis board/data</code> (L4), <code>KB-C10-02</code> FRP missing <code>ownership_verified</code>, <code>data_risk_enum</code> mismatch (<code>none/low/high</code> vs <code>medium/critical</code>), Android-only bias (<code>os_family</code> needed), and bilingual UI toggling vs interleaved prose.</p>
+    </div>
+  </details>
+
+  <details class="adv-expand">
+    <summary>Advisor 3: The Expansionist (Response B &mdash; Flagged #5 for Uncritical Fusion)</summary>
+    <div class="details-body">
+      <p>Highlighted high-value operational synergies (shared-IC co-occurrence inference, 35-term SKOS layman symptom resolution, L1&ndash;L4 routing, Section 10 compliance portal, salvage feedback), while peer reviewers unanimously rejected naive direct edge mapping onto <code>sro:directlyCauses</code> without safety sanitization and DL fixes.</p>
+    </div>
+  </details>
+
+  <details class="adv-reviews">
+    <summary>Blind Peer Review Highlights &amp; Caught Blind Spots (5 Reviewers)</summary>
+    <div class="details-body">
+      <p><strong>Anonymization Key:</strong> <code>A</code> = Contrarian &bull; <code>B</code> = Expansionist &bull; <code>C</code> = First Principles &bull; <code>D</code> = Executor &bull; <code>E</code> = Outsider</p>
+      <ul>
+        <li><strong>Unanimous 5/5 First Place:</strong> <code>Response D</code> (Executor). <strong>Unanimous 5/5 Fifth Place:</strong> <code>Response B</code> (Expansionist).</li>
+        <li><strong>Critical Catch Across PR1&ndash;PR5:</strong> Existing <code>repair-shop-schema.sql</code> had <code>0</code> seed <code>INSERT</code>s on <code>ontology_*</code> / <code>knowledge_source_revision</code> (breaking new FKs) and already defined <code>technical_claim</code> / <code>applicability_scope</code>; <code>sro-ontology.ttl</code> lacked audio/camera/software fault classes; <code>KB-C01-02</code> bundles map <code>1:N</code> to multiple faults; <code>sro-kb-portal.html</code> must run 100% offline with zero external CDN scripts; and <code>v2.0.0</code> snapshots must retain backward compatibility.</li>
+      </ul>
+    </div>
+  </details>
+
+  <footer>
+    <span>Generated via <code>/llm-council</code> methodology &bull; Full transcript: <code>docs/council-results/council-old-vs-current-transcript-20261115.md</code></span>
+    <span>2026-11-15</span>
+  </footer>
+</div>
+</body>
+</html>

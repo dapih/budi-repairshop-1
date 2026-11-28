@@ -1,0 +1,140 @@
+flowchart LR
+  ROOT(["Smartphone Android<br/>Kerusakan & Perbaikan"])
+  subgraph C01["C01 · Layar & Sentuh"]
+    direction TB
+    F_C01_01["C01-01 · Kaca retak/pecah, LCD & touch normal<br/>D=4 · L3"]:::sevR
+    F_C01_02["C01-02 · LCD bergaris / blank / bayangan (display rus…<br/>D=3 · L2"]:::sevB
+    F_C01_03["C01-03 · Touchscreen tidak respons / ghost touch<br/>D=3 · L2"]:::sevB
+    F_C01_04["C01-04 · Backlight mati (LCD gelap tapi ada tampilan …<br/>D=4 · L3"]:::sevB
+    F_C01_05["C01-05 · Layar berkedip / flicker / brightness tidak …<br/>D=2 · L1"]:::sevS
+    F_C01_06["C01-06 · OLED burn-in / image retention<br/>D=3 · L2"]:::sevS
+  end
+  ROOT --> C01
+  subgraph C02["C02 · Baterai & Daya"]
+    direction TB
+    F_C02_01["C02-01 · Baterai boros / drain cepat<br/>D=2 · L2"]:::sevS
+    F_C02_02["C02-02 · Baterai kembung (swelling)<br/>D=2 · L2"]:::sevB
+    F_C02_03["C02-03 · HP mati mendadak / restart saat baterai belu…<br/>D=2 · L2"]:::sevB
+    F_C02_04["C02-04 · Persentase baterai loncat / tidak akurat<br/>D=1 · L1"]:::sevR
+    F_C02_05["C02-05 · HP mati total tidak ada respons (no power)<br/>D=5 · L4"]:::sevK
+    F_C02_06["C02-06 · Fast charging tidak aktif (charging lambat)<br/>D=3 · L2"]:::sevS
+  end
+  ROOT --> C02
+  subgraph C03["C03 · Pengisian & Konektor"]
+    direction TB
+    F_C03_01["C03-01 · Tidak mengisi sama sekali (no charging)<br/>D=3 · L2"]:::sevB
+    F_C03_02["C03-02 · Port USB goyang / harus ditahan agar mengisi<br/>D=3 · L2"]:::sevS
+    F_C03_03["C03-03 · HP panas berlebih saat mengisi<br/>D=3 · L3"]:::sevS
+    F_C03_04["C03-04 · Wireless charging tidak berfungsi<br/>D=3 · L3"]:::sevS
+    F_C03_05["C03-05 · Transfer data USB gagal (charging OK)<br/>D=3 · L2"]:::sevR
+  end
+  ROOT --> C03
+  subgraph C04["C04 · Mainboard & IC"]
+    direction TB
+    F_C04_01["C04-01 · Bootloop hardware (mati-hidup di logo)<br/>D=5 · L4"]:::sevK
+    F_C04_02["C04-02 · Short circuit di board (konsumsi arus tinggi)<br/>D=5 · L4"]:::sevK
+    F_C04_03["C04-03 · PMIC rusak (power management)<br/>D=5 · L4"]:::sevK
+    F_C04_04["C04-04 · Jalur PCB putus / pad terkelupas<br/>D=5 · L4"]:::sevB
+    F_C04_05["C04-05 · HP hidup tapi tidak masuk sistem (stuck/hang…<br/>D=4 · L3"]:::sevB
+    F_C04_06["C04-06 · Kerusakan setelah jatuh (komponen lepas/reta…<br/>D=4 · L3"]:::sevB
+  end
+  ROOT --> C04
+  subgraph C05["C05 · Konektivitas & Sinyal"]
+    direction TB
+    F_C05_01["C05-01 · Tidak ada sinyal seluler / no service<br/>D=4 · L3"]:::sevB
+    F_C05_02["C05-02 · Sinyal lemah / sering drop<br/>D=3 · L2"]:::sevS
+    F_C05_02b["C05-02b · IMEI hilang / null (00) - invalid<br/>D=4 · L3"]:::sevB
+    F_C05_03["C05-03 · WiFi tidak bisa nyala / abu-abu / MAC null<br/>D=4 · L3"]:::sevS
+    F_C05_04["C05-04 · Bluetooth tidak berfungsi<br/>D=3 · L2"]:::sevR
+    F_C05_05["C05-05 · GPS tidak lock / lokasi melenceng<br/>D=3 · L2"]:::sevR
+    F_C05_06["C05-06 · NFC tidak terbaca<br/>D=3 · L2"]:::sevR
+  end
+  ROOT --> C05
+  subgraph C06["C06 · Kamera"]
+    direction TB
+    F_C06_01["C06-01 · Kamera belakang hitam / force close<br/>D=2 · L2"]:::sevS
+    F_C06_02["C06-02 · Kamera buram / tidak fokus (AF rusak)<br/>D=2 · L2"]:::sevS
+    F_C06_03["C06-03 · Bintik/garis pada foto (sensor cacat)<br/>D=2 · L2"]:::sevR
+    F_C06_04["C06-04 · Kamera depan tidak berfungsi<br/>D=2 · L2"]:::sevR
+    F_C06_05["C06-05 · Embun/kabut di dalam lensa<br/>D=2 · L2"]:::sevR
+  end
+  ROOT --> C06
+  subgraph C07["C07 · Audio"]
+    direction TB
+    F_C07_01["C07-01 · Speaker tidak bunyi / pecah / kecil<br/>D=2 · L2"]:::sevS
+    F_C07_02["C07-02 · Earpiece tidak terdengar saat telepon<br/>D=2 · L2"]:::sevS
+    F_C07_03["C07-03 · Mikrofon tidak menangkap suara<br/>D=3 · L2"]:::sevS
+    F_C07_04["C07-04 · Suara hanya keluar di salah satu mode / IC a…<br/>D=4 · L3"]:::sevB
+    F_C07_05["C07-05 · Jack headphone / suara via earphone bermasalah<br/>D=2 · L2"]:::sevR
+  end
+  ROOT --> C07
+  subgraph C08["C08 · Sensor"]
+    direction TB
+    F_C08_01["C08-01 · Proximity error (layar tidak mati saat telep…<br/>D=2 · L2"]:::sevS
+    F_C08_02["C08-02 · Auto-rotate / game gerak tidak jalan (accel/…<br/>D=3 · L2"]:::sevR
+    F_C08_03["C08-03 · Kompas tidak akurat / arah salah<br/>D=1 · L1"]:::sevR
+    F_C08_04["C08-04 · Sensor cahaya / auto-brightness tidak jalan<br/>D=2 · L2"]:::sevR
+  end
+  ROOT --> C08
+  subgraph C09["C09 · Tombol & Mekanik"]
+    direction TB
+    F_C09_01["C09-01 · Tombol power / volume macet atau tidak respons<br/>D=2 · L2"]:::sevS
+    F_C09_02["C09-02 · Motor getar tidak berfungsi<br/>D=2 · L2"]:::sevR
+    F_C09_03["C09-03 · SIM/SD tidak terbaca (slot rusak)<br/>D=3 · L2"]:::sevS
+    F_C09_04["C09-04 · Frame bengkok / casing renggang<br/>D=3 · L2"]:::sevS
+    F_C09_05["C09-05 · Back cover pecah / kaca belakang retak<br/>D=3 · L2"]:::sevR
+  end
+  ROOT --> C09
+  subgraph C10["C10 · Software & Firmware"]
+    direction TB
+    F_C10_01["C10-01 · Bootloop software (setelah update/root/mod)<br/>D=2 · L1"]:::sevB
+    F_C10_02["C10-02 · Lupa pola/PIN/akun (FRP lock)<br/>D=2 · L1"]:::sevS
+    F_C10_03["C10-03 · HP lemot / lag berat (software)<br/>D=1 · L1"]:::sevR
+    F_C10_04["C10-04 · Aplikasi sering force close / sistem error<br/>D=1 · L1"]:::sevR
+    F_C10_05["C10-05 · Malware / iklan pop-up / app mencurigakan<br/>D=2 · L1"]:::sevS
+    F_C10_06["C10-06 · Update OS gagal / stuck (no command/recovery)<br/>D=2 · L1"]:::sevS
+  end
+  ROOT --> C10
+  subgraph C11["C11 · Cairan & Korosi"]
+    direction TB
+    F_C11_01["C11-01 · Kemasukan air - HP masih hidup<br/>D=4 · L3"]:::sevB
+    F_C11_02["C11-02 · Kemasukan air - HP mati total<br/>D=5 · L4"]:::sevK
+    F_C11_03["C11-03 · Korosi pasca air (gejala muncul kemudian)<br/>D=4 · L3"]:::sevB
+  end
+  ROOT --> C11
+  subgraph C12["C12 · Penyimpanan & Memori"]
+    direction TB
+    F_C12_01["C12-01 · Storage korup / bad block eMMC-UFS<br/>D=5 · L4"]:::sevK
+    F_C12_02["C12-02 · Storage penuh tidak bisa diapa-apakan<br/>D=1 · L1"]:::sevR
+    F_C12_03["C12-03 · Data recovery dari HP rusak (mati/board mati)<br/>D=5 · L4"]:::sevK
+    F_C12_04["C12-04 · RAM error / sering reboot acak (jarang, boar…<br/>D=5 · L4"]:::sevB
+  end
+  ROOT --> C12
+  subgraph C13["C13 · Biometrik"]
+    direction TB
+    F_C13_01["C13-01 · Fingerprint kapasitif (tombol) tidak berfungsi<br/>D=2 · L2"]:::sevS
+    F_C13_02["C13-02 · Fingerprint dalam layar (optik/ultrasonik) g…<br/>D=3 · L2"]:::sevS
+    F_C13_03["C13-03 · Face unlock tidak berfungsi<br/>D=2 · L2"]:::sevR
+  end
+  ROOT --> C13
+  subgraph C14["C14 · Termal & Performa"]
+    direction TB
+    F_C14_01["C14-01 · Overheat saat ringan / panas tidak wajar<br/>D=3 · L2"]:::sevS
+    F_C14_02["C14-02 · Throttling berat / performa turun saat panas<br/>D=3 · L2"]:::sevR
+    F_C14_03["C14-03 · Mati/restart sendiri saat beban berat (panas)<br/>D=4 · L3"]:::sevB
+  end
+  ROOT --> C14
+  F_C01_03 -.->|berkaitan| F_C03_01
+  F_C02_02 -.->|menyebabkan| F_C09_04
+  F_C03_01 -.->|berkaitan| F_C02_05
+  F_C04_01 -.->|berkaitan| F_C12_01
+  F_C05_03 -.->|berbagi komponen| F_C05_04
+  F_C05_06 -.->|berbagi komponen| F_C03_04
+  F_C11_01 -.->|menyebabkan| F_C04_02
+  F_C11_02 -.->|menyebabkan| F_C04_03
+  F_C13_02 -.->|bergantung| F_C01_02
+  F_C14_03 -.->|dipicu| F_C04_01
+  classDef sevR fill:#dff0d8,stroke:#3c763d,color:#222
+  classDef sevS fill:#fcf3cf,stroke:#7d6608,color:#222
+  classDef sevB fill:#fdebd0,stroke:#a04000,color:#222
+  classDef sevK fill:#f9d6d5,stroke:#922b21,color:#222
