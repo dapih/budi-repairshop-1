@@ -1,4 +1,4 @@
-import { act, render, renderHook, screen, fireEvent } from '@testing-library/react';
+import { act, render, renderHook, screen, fireEvent, within } from '@testing-library/react';
 import React from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ACTOR_SHELLS, getAllowedModulesForRole } from './rbac';
@@ -92,6 +92,11 @@ describe('9-Actor Auth, RBAC, Approvals & Customer Portal', () => {
     fireEvent.click(screen.getByRole('button', { name: /Sign Out/i }));
     fireEvent.click(screen.getByText(/Superadmin Root/i));
     expect(screen.getByText(/Superadmin Root Mode/i)).toBeInTheDocument();
+    expect(screen.getByTestId('topbar-primary')).toBeInTheDocument();
+    const topbarContext = screen.getByTestId('topbar-context');
+    expect(topbarContext).toBeInTheDocument();
+    expect(within(topbarContext).getAllByLabelText(/Branch/i)).toHaveLength(1);
+    expect(within(topbarContext).getAllByLabelText(/Active Ticket/i)).toHaveLength(1);
 
     // Impersonate Customer Portal & exit back
     fireEvent.change(screen.getByLabelText(/View As Role/i), {

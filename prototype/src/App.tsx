@@ -155,59 +155,65 @@ const ShellContent: React.FC = () => {
     <div className="flex min-h-screen flex-col bg-slate-50 pb-16 text-slate-900 lg:pb-0">
       {/* Superadmin Impersonation Strip */}
       {currentUser.role === 'superadmin' && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-300 bg-amber-100 px-3 py-1.5 text-xs text-amber-950">
-          <div className="flex items-center gap-2 font-semibold">
-            <Eye className="h-3.5 w-3.5 text-amber-700" />
-            <span>
-              {impersonatedRole
-                ? `${dict.impersonatingPrefix}: ${ROLE_LABELS[impersonatedRole][lang]}`
-                : 'Superadmin Root Mode'}
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <select
-              aria-label="View As Role"
-              value={impersonatedRole ?? 'superadmin'}
-              onChange={(e) => {
-                const v = e.target.value as UserRole;
-                setImpersonatedRole(v === 'superadmin' ? null : v);
-              }}
-              className="rounded border border-amber-400 bg-white px-2 py-0.5 text-xs font-medium text-slate-900"
-            >
-              {ALL_ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {ROLE_LABELS[r][lang]}
-                </option>
-              ))}
-            </select>
-            {impersonatedRole && (
-              <button
-                type="button"
-                onClick={() => setImpersonatedRole(null)}
-                className="rounded bg-slate-900 px-2 py-0.5 text-[11px] font-semibold text-white"
+        <div className="border-b border-amber-300 bg-amber-100 text-xs text-amber-950">
+          <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4">
+            <div className="flex min-w-0 items-center gap-2 font-semibold">
+              <Eye className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+              <span className="truncate">
+                {impersonatedRole
+                  ? `${dict.impersonatingPrefix}: ${ROLE_LABELS[impersonatedRole][lang]}`
+                  : 'Superadmin Root Mode'}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="View As Role"
+                value={impersonatedRole ?? 'superadmin'}
+                onChange={(e) => {
+                  const v = e.target.value as UserRole;
+                  setImpersonatedRole(v === 'superadmin' ? null : v);
+                }}
+                className="rounded border border-amber-400 bg-white px-2 py-0.5 text-xs font-medium text-slate-900"
               >
-                {dict.exitImpersonation}
-              </button>
-            )}
+                {ALL_ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {ROLE_LABELS[r][lang]}
+                  </option>
+                ))}
+              </select>
+              {impersonatedRole && (
+                <button
+                  type="button"
+                  onClick={() => setImpersonatedRole(null)}
+                  className="shrink-0 whitespace-nowrap rounded bg-slate-900 px-2 py-0.5 text-[11px] font-semibold text-white"
+                >
+                  {dict.exitImpersonation}
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}
 
-      {/* Mobile-First Compact Sticky Topbar */}
-      <header className="sticky top-0 z-40 border-b-2 border-[#2563eb] bg-[#0f172a] text-slate-100 shadow-md">
-        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2 px-3 py-2 sm:px-4">
+      {/* Responsive 2-Row Sticky Topbar (Primary Actions + Context Bar) */}
+      <header className="sticky [inset-block-start:0] z-40 overflow-x-clip border-b-2 border-[#2563eb] bg-[#0f172a] text-slate-100 shadow-md">
+        {/* Row 1: Primary Brand + Action Controls */}
+        <div
+          data-testid="topbar-primary"
+          className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2 sm:px-4"
+        >
           {/* Left: Hamburger (mobile) + Brand + Role */}
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label={dict.moreMenu}
-              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-200 hover:text-white lg:hidden"
+              className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-200 hover:text-white lg:hidden"
             >
               <Menu className="h-5 w-5" />
             </button>
 
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex min-w-0 items-center gap-2">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#2563eb] text-xs font-bold text-white">
                 BR
               </div>
@@ -220,44 +226,10 @@ const ShellContent: React.FC = () => {
                 </div>
               </div>
             </div>
-
-            {/* Desktop Branch & Ticket Selectors */}
-            <div className="hidden items-center gap-2 pl-2 lg:flex">
-              <div className="h-6 w-px bg-slate-700" />
-              <label className="flex items-center gap-1.5 text-xs text-slate-300">
-                <span className="text-slate-400">{dict.branchLabel}:</span>
-                <select
-                  value={branchId}
-                  onChange={(e) => setBranchId(e.target.value as BranchId)}
-                  className="rounded border border-slate-700 bg-slate-800 px-2 py-1 text-xs font-medium text-white focus:border-blue-500 focus:outline-none"
-                >
-                  {branches.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="flex items-center gap-1.5 text-xs text-slate-300">
-                <span className="text-slate-400">{dict.ticketLabel}:</span>
-                <select
-                  value={selectedTicketId}
-                  onChange={(e) => setSelectedTicketId(e.target.value)}
-                  className="max-w-[230px] rounded border border-slate-700 bg-slate-800 px-2 py-1 text-xs font-medium text-blue-300 focus:border-blue-500 focus:outline-none"
-                >
-                  {tickets.filter((t) => !t.archivedAt).map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.id} · {t.device.model} ({STAGE_LABELS[t.stage][lang]})
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
           </div>
 
           {/* Right Controls */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
             {pendingApprovalsCount > 0 && (
               <button
                 type="button"
@@ -270,42 +242,21 @@ const ShellContent: React.FC = () => {
                         : currentModule?.id ?? 'ops'
                   )
                 }
-                className="flex min-h-[36px] items-center gap-1 rounded-full border border-amber-400/50 bg-amber-500/20 px-2.5 py-1 text-xs font-semibold text-amber-200 hover:bg-amber-500/30"
+                className="flex min-h-[36px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-amber-400/50 bg-amber-500/20 px-2.5 py-1 text-xs font-semibold text-amber-200 hover:bg-amber-500/30"
                 title={dict.pendingApprovals}
               >
-                <Bell className="h-3.5 w-3.5 text-amber-300" />
+                <Bell className="h-3.5 w-3.5 shrink-0 text-amber-300" />
                 <span>{pendingApprovalsCount}</span>
                 <span className="hidden sm:inline">{dict.pendingApprovals}</span>
-              </button>
-            )}
-
-            <span className="hidden items-center gap-1 rounded-full border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] text-emerald-300 xl:inline-flex">
-              <Database className="h-3 w-3" />
-              {dict.sqliteReady}: {dbStatus}
-            </span>
-
-            {allowedIds.includes('admin') && (
-              <button
-                type="button"
-                onClick={() => setActiveModule('admin')}
-                className="hidden items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800/90 px-2.5 py-1 text-xs font-medium text-slate-200 hover:border-blue-500 hover:text-white md:flex"
-                title={dict.policiesLabel}
-              >
-                <Sliders className="h-3.5 w-3.5 text-blue-400" />
-                <span>
-                  {policy.workflowEnforcement === 'hard_gates'
-                    ? dict.hardGatesActive
-                    : dict.flexibleKanbanActive}
-                </span>
               </button>
             )}
 
             <button
               type="button"
               onClick={() => setLang(lang === 'en' ? 'id' : 'en')}
-              className="flex min-h-[36px] items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2 py-1 text-xs font-semibold text-white hover:bg-slate-700"
+              className="flex min-h-[36px] shrink-0 items-center gap-1 whitespace-nowrap rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-700"
             >
-              <Globe className="h-3.5 w-3.5 text-blue-400" />
+              <Globe className="h-3.5 w-3.5 shrink-0 text-blue-400" />
               <span>{lang.toUpperCase()}</span>
             </button>
 
@@ -313,9 +264,9 @@ const ShellContent: React.FC = () => {
               <button
                 type="button"
                 onClick={resetDemoData}
-                className="hidden min-h-[36px] items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-300 hover:border-red-500/60 hover:text-white sm:flex"
+                className="hidden min-h-[36px] shrink-0 items-center gap-1 whitespace-nowrap rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-300 hover:border-red-500/60 hover:text-white sm:flex"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
+                <RotateCcw className="h-3.5 w-3.5 shrink-0" />
                 <span className="hidden md:inline">{dict.resetDemo}</span>
               </button>
             )}
@@ -323,41 +274,90 @@ const ShellContent: React.FC = () => {
             <button
               type="button"
               onClick={logout}
-              className="flex min-h-[36px] items-center gap-1 rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-200 hover:border-red-400 hover:text-white"
+              className="flex min-h-[36px] shrink-0 items-center gap-1 whitespace-nowrap rounded border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-200 hover:border-red-400 hover:text-white"
               title={dict.signOut}
             >
-              <LogOut className="h-3.5 w-3.5" />
+              <LogOut className="h-3.5 w-3.5 shrink-0" />
               <span className="hidden sm:inline">{dict.signOut}</span>
             </button>
           </div>
         </div>
 
-        {/* Mobile Compact Context Bar (Branch + Active Ticket) */}
-        <div className="flex items-center gap-2 border-t border-slate-800 bg-slate-900/90 px-3 py-1.5 lg:hidden">
-          <select
-            aria-label={dict.branchLabel}
-            value={branchId}
-            onChange={(e) => setBranchId(e.target.value as BranchId)}
-            className="min-h-[34px] max-w-[42%] rounded border border-slate-700 bg-slate-800 px-2 text-xs text-white"
-          >
-            {branches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.city}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label={dict.ticketLabel}
-            value={selectedTicketId}
-            onChange={(e) => setSelectedTicketId(e.target.value)}
-            className="min-h-[34px] min-w-0 flex-1 rounded border border-slate-700 bg-slate-800 px-2 text-xs font-medium text-blue-300"
-          >
-            {tickets.filter((t) => !t.archivedAt).map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.id} · {t.device.model}
-              </option>
-            ))}
-          </select>
+        {/* Row 2: Unified Context Bar (Branch + Active Ticket + Policy & SQLite Status) */}
+        <div
+          data-testid="topbar-context"
+          className="border-t border-slate-800 bg-slate-900/95"
+        >
+          <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              <label className="flex min-w-0 items-center gap-1.5 text-xs text-slate-300">
+                <span className="hidden shrink-0 text-slate-400 sm:inline">
+                  {dict.branchLabel}:
+                </span>
+                <select
+                  aria-label={dict.branchLabel}
+                  value={branchId}
+                  onChange={(e) => setBranchId(e.target.value as BranchId)}
+                  className="min-h-[34px] max-w-[180px] rounded border border-slate-700 bg-slate-800 px-2 py-1 text-xs font-medium text-white focus:border-blue-500 focus:outline-none sm:max-w-[220px]"
+                >
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-slate-300">
+                <span className="hidden shrink-0 text-slate-400 sm:inline">
+                  {dict.ticketLabel}:
+                </span>
+                <select
+                  aria-label={dict.ticketLabel}
+                  value={selectedTicketId}
+                  onChange={(e) => setSelectedTicketId(e.target.value)}
+                  className="min-h-[34px] min-w-0 flex-1 max-w-md rounded border border-slate-700 bg-slate-800 px-2 py-1 text-xs font-medium text-blue-300 focus:border-blue-500 focus:outline-none"
+                >
+                  {tickets
+                    .filter((t) => !t.archivedAt)
+                    .map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.id} · {t.device.model} ({STAGE_LABELS[t.stage][lang]})
+                      </option>
+                    ))}
+                </select>
+              </label>
+            </div>
+
+            <div className="hidden shrink-0 items-center gap-2 md:flex">
+              {allowedIds.includes('admin') && (
+                <button
+                  type="button"
+                  onClick={() => setActiveModule('admin')}
+                  className="flex min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-700 bg-slate-800/90 px-2.5 py-1 text-xs font-medium text-slate-200 hover:border-blue-500 hover:text-white"
+                  title={dict.policiesLabel}
+                >
+                  <Sliders className="h-3.5 w-3.5 shrink-0 text-blue-400" />
+                  <span>
+                    {policy.workflowEnforcement === 'hard_gates'
+                      ? dict.hardGatesActive
+                      : dict.flexibleKanbanActive}
+                  </span>
+                  <span className="text-slate-500">|</span>
+                  <span>
+                    {policy.shopMode === 'solo_counter'
+                      ? dict.soloCounterActive
+                      : dict.multiRoleActive}
+                  </span>
+                </button>
+              )}
+
+              <span className="inline-flex min-h-[32px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] text-emerald-300">
+                <Database className="h-3 w-3 shrink-0" />
+                {dict.sqliteReady}: {dbStatus}
+              </span>
+            </div>
+          </div>
         </div>
       </header>
 
@@ -442,8 +442,8 @@ const ShellContent: React.FC = () => {
       {/* Main Content Layout */}
       <div className="mx-auto flex w-full max-w-[1600px] flex-1 gap-4 px-3 py-3 sm:px-4 sm:py-4">
         {/* Desktop Role-Scoped Sidebar */}
-        <aside className="hidden w-60 shrink-0 lg:block">
-          <div className="sticky top-20 space-y-3">
+        <aside className="hidden w-60 shrink-0 self-start lg:block">
+          <div className="sticky [inset-block-start:7.5rem] space-y-3">
             <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-xs">
               <div className="text-xs font-bold text-slate-900">{currentUser.displayName}</div>
               <div className="mt-0.5 text-[11px] font-medium text-blue-700">
