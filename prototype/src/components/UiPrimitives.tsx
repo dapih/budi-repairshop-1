@@ -2,9 +2,17 @@ import React, { useState } from 'react';
 import { CheckCircle2, ShieldAlert, X, XCircle } from 'lucide-react';
 import { ROLE_LABELS, UI_DICT, formatIdr } from '../i18n/translations';
 import { useShopStore } from '../store/shopStore';
-import type { UserRole } from '../types/domain';
+import type { Lang, UserRole } from '../types/domain';
 
 export { formatIdr };
+
+function useSafeLang(): Lang {
+  try {
+    return useShopStore().lang;
+  } catch {
+    return 'en';
+  }
+}
 
 export type BadgeVariant = 'neutral' | 'blue' | 'green' | 'amber' | 'red' | 'purple';
 
@@ -59,6 +67,7 @@ export const Modal: React.FC<{
   children: React.ReactNode;
   footer?: React.ReactNode;
 }> = ({ open, onClose, title, children, footer }) => {
+  const lang = useSafeLang();
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4">
@@ -69,7 +78,7 @@ export const Modal: React.FC<{
             type="button"
             onClick={onClose}
             className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-            aria-label="Close"
+            aria-label={lang === 'en' ? 'Close' : 'Tutup'}
           >
             <X className="h-4 w-4" />
           </button>
@@ -100,11 +109,13 @@ export const FormSheet: React.FC<{
   title,
   subtitle,
   onSubmit,
-  submitLabel = 'Save',
+  submitLabel,
   submitVariant = 'primary',
   children,
 }) => {
+  const lang = useSafeLang();
   if (!open) return null;
+  const resolvedSubmitLabel = submitLabel ?? (lang === 'en' ? 'Save' : 'Simpan');
   const btnCls =
     submitVariant === 'danger'
       ? 'bg-red-600 hover:bg-red-700 text-white'
@@ -127,7 +138,7 @@ export const FormSheet: React.FC<{
             type="button"
             onClick={onClose}
             className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-            aria-label="Close"
+            aria-label={lang === 'en' ? 'Close' : 'Tutup'}
           >
             <X className="h-4 w-4" />
           </button>
@@ -139,13 +150,13 @@ export const FormSheet: React.FC<{
             onClick={onClose}
             className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
-            Cancel
+            {lang === 'en' ? 'Cancel' : 'Batal'}
           </button>
           <button
             type="submit"
             className={`min-h-[40px] rounded-lg px-4 py-2 text-sm font-semibold shadow-xs ${btnCls}`}
           >
-            {submitLabel}
+            {resolvedSubmitLabel}
           </button>
         </div>
       </form>
@@ -167,20 +178,29 @@ export const ConfirmActionModal: React.FC<{
   onClose,
   title,
   description,
-  confirmLabel = 'Confirm',
+  confirmLabel,
   requireReason = true,
-  reasonLabel = 'Reason / Notes',
+  reasonLabel,
   onConfirm,
 }) => {
+  const lang = useSafeLang();
   const [reason, setReason] = useState('');
   const [err, setErr] = useState('');
 
   if (!open) return null;
 
+  const resolvedConfirmLabel = confirmLabel ?? (lang === 'en' ? 'Confirm' : 'Konfirmasi');
+  const resolvedReasonLabel =
+    reasonLabel ?? (lang === 'en' ? 'Reason / Notes' : 'Alasan / Catatan');
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (requireReason && !reason.trim()) {
-      setErr('Reason is required for audit compliance.');
+      setErr(
+        lang === 'en'
+          ? 'Reason is required for audit compliance.'
+          : 'Alasan wajib diisi untuk kepatuhan audit.'
+      );
       return;
     }
     onConfirm(reason.trim());
@@ -195,13 +215,15 @@ export const ConfirmActionModal: React.FC<{
       onClose={onClose}
       title={title}
       onSubmit={handleSubmit}
-      submitLabel={confirmLabel}
+      submitLabel={resolvedConfirmLabel}
       submitVariant="danger"
     >
       <p className="text-sm text-slate-700">{description}</p>
       {requireReason && (
         <div>
-          <label className="mb-1 block text-xs font-medium text-slate-700">{reasonLabel}</label>
+          <label className="mb-1 block text-xs font-medium text-slate-700">
+            {resolvedReasonLabel}
+          </label>
           <textarea
             rows={3}
             value={reason}
@@ -209,7 +231,7 @@ export const ConfirmActionModal: React.FC<{
               setReason(e.target.value);
               setErr('');
             }}
-            placeholder="Enter audit reason..."
+            placeholder={lang === 'en' ? 'Enter audit reason...' : 'Masukkan alasan audit...'}
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
           />
           {err && <p className="mt-1 text-xs font-medium text-red-600">{err}</p>}
@@ -226,6 +248,7 @@ export const ApprovalDecisionModal: React.FC<{
   summary: string;
   onDecide: (decision: 'approved' | 'rejected', reason: string) => void;
 }> = ({ open, onClose, title, summary, onDecide }) => {
+  const lang = useSafeLang();
   const [reason, setReason] = useState('');
   const [err, setErr] = useState('');
 
@@ -233,10 +256,14 @@ export const ApprovalDecisionModal: React.FC<{
 
   const submitDecision = (decision: 'approved' | 'rejected') => {
     if (decision === 'rejected' && !reason.trim()) {
-      setErr('Rejection reason is mandatory.');
+      setErr(
+        lang === 'en' ? 'Rejection reason is mandatory.' : 'Alasan penolakan wajib diisi.'
+      );
       return;
     }
-    onDecide(decision, reason.trim() || 'Approved by authorized reviewer');
+    const defaultNote =
+      lang === 'en' ? 'Approved by authorized reviewer' : 'Disetujui oleh peninjau berwenang';
+    onDecide(decision, reason.trim() || defaultNote);
     setReason('');
     setErr('');
     onClose();
@@ -255,7 +282,7 @@ export const ApprovalDecisionModal: React.FC<{
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
           >
             <XCircle className="h-4 w-4" />
-            Reject
+            {lang === 'en' ? 'Reject' : 'Tolak'}
           </button>
           <button
             type="button"
@@ -263,7 +290,7 @@ export const ApprovalDecisionModal: React.FC<{
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
           >
             <CheckCircle2 className="h-4 w-4" />
-            Approve
+            {lang === 'en' ? 'Approve' : 'Setujui'}
           </button>
         </>
       }
@@ -272,7 +299,9 @@ export const ApprovalDecisionModal: React.FC<{
         <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">{summary}</p>
         <div>
           <label className="mb-1 block text-xs font-medium text-slate-700">
-            Decision Notes / Rejection Reason
+            {lang === 'en'
+              ? 'Decision Notes / Rejection Reason'
+              : 'Catatan Keputusan / Alasan Penolakan'}
           </label>
           <textarea
             rows={3}
@@ -281,7 +310,11 @@ export const ApprovalDecisionModal: React.FC<{
               setReason(e.target.value);
               setErr('');
             }}
-            placeholder="Required when rejecting; optional note when approving..."
+            placeholder={
+              lang === 'en'
+                ? 'Required when rejecting; optional note when approving...'
+                : 'Wajib diisi saat menolak; opsional saat menyetujui...'
+            }
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
           />
           {err && <p className="mt-1 text-xs font-medium text-red-600">{err}</p>}

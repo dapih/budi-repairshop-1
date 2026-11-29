@@ -7,9 +7,11 @@ import {
 } from '../auth/rbac';
 import {
   exportDatabaseBytes,
+  flushStateToSqliteSync,
   getTableSummaries,
   importDatabaseBytes,
   initSqliteDb,
+  readStateFromSqlite,
   resetSqliteDatabase,
   runReadOnlyQuery,
   syncStateToSqlite,
@@ -100,6 +102,7 @@ interface PersistedState {
   impersonatedRole: UserRole | null;
   branchId: BranchId;
   selectedTicketId: string;
+  branches: ShopBranch[];
   policy: PolicyConfig;
   users: UserAccount[];
   tickets: RepairTicket[];
@@ -132,6 +135,7 @@ function createDefaultState(): PersistedState {
     impersonatedRole: null,
     branchId: 'jkt-pusat',
     selectedTicketId: 'TKT-2026-001',
+    branches: structuredClone(INITIAL_BRANCHES),
     policy: { ...DEFAULT_POLICY_CONFIG },
     users: createSeedUsers(),
     tickets: createInitialTickets(),
@@ -158,7 +162,7 @@ function createDefaultState(): PersistedState {
 
 function toSqlitePayload(st: PersistedState): SqliteStatePayload {
   return {
-    branches: INITIAL_BRANCHES,
+    branches: st.branches,
     users: st.users,
     sessions: st.currentUserId
       ? [
@@ -176,6 +180,7 @@ function toSqlitePayload(st: PersistedState): SqliteStatePayload {
     skus: st.skus,
     partInstances: st.partInstances,
     movements: st.movements,
+    reservations: st.reservations,
     stockOpnames: st.stockOpnames,
     suppliers: st.suppliers,
     purchaseOrders: st.purchaseOrders,
@@ -184,6 +189,8 @@ function toSqlitePayload(st: PersistedState): SqliteStatePayload {
     testJigs: st.testJigs,
     kbClaims: st.kbClaims,
     channelOrders: st.channelOrders,
+    outbox: st.outbox,
+    offlineQueue: st.offlineQueue,
     invoices: st.invoices,
     cashUps: st.cashUps,
     auditLogs: st.auditLogs,
@@ -200,6 +207,7 @@ function loadInitialState(): PersistedState {
     return {
       ...defaults,
       ...parsed,
+      branches: parsed.branches && parsed.branches.length > 0 ? parsed.branches : defaults.branches,
       policy: { ...defaults.policy, ...(parsed.policy ?? {}) },
     };
   } catch {
@@ -409,6 +417,10 @@ export interface ShopStoreContextValue extends PersistedState {
 
 const ShopStoreContext = createContext<ShopStoreContextValue | null>(null);
 
+function getEffectiveActorRole(prev: PersistedState): UserRole {
+  return prev.impersonatedRole ?? prev.role;
+}
+
 function appendAudit(
   logs: AuditLogEntry[],
   actorRole: UserRole,
@@ -615,7 +627,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       role: 'owner',
       auditLogs: appendAudit(
         prev.auditLogs,
-        prev.impersonatedRole ?? prev.role,
+        getEffectiveActorRole(prev),
         'AUTH_LOGOUT',
         prev.currentUserId ?? 'session',
         'Signed out of session'
@@ -667,7 +679,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       users: [...prev.users, newUser],
       auditLogs: appendAudit(
         prev.auditLogs,
-        effectiveRole,
+        getEffectiveActorRole(prev),
         'USER_CREATED',
         newUser.id,
         `Created user ${newUser.username} (${newUser.role})`
@@ -704,7 +716,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }),
       auditLogs: appendAudit(
         prev.auditLogs,
-        effectiveRole,
+        getEffectiveActorRole(prev),
         'USER_UPDATED',
         userId,
         `Updated user ${userId}`
@@ -721,7 +733,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ),
       auditLogs: appendAudit(
         prev.auditLogs,
-        effectiveRole,
+        getEffectiveActorRole(prev),
         'USER_TOGGLE_ACTIVE',
         userId,
         `Toggled active status for ${userId}`
@@ -730,10 +742,58 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const runSqlQuery = (sql: string): SqlQueryResult => runReadOnlyQuery(sql);
-  const exportSqlite = (): Uint8Array | null => exportDatabaseBytes();
+  const exportSqlite = (): Uint8Array | null => {
+    if (sqliteReadyRef.current) {
+      flushStateToSqliteSync(toSqlitePayload(state));
+    }
+    return exportDatabaseBytes();
+  };
   const importSqlite = async (bytes: Uint8Array): Promise<GateResult> => {
     const res = await importDatabaseBytes(bytes);
     if (res.ok) {
+      const hydrated = readStateFromSqlite();
+      if (hydrated) {
+        setState((prev) => {
+          const nextBranches =
+            hydrated.branches && hydrated.branches.length > 0 ? hydrated.branches : prev.branches;
+          const nextTickets = hydrated.tickets ?? prev.tickets;
+          const nextBranchId = nextBranches.some((b) => b.id === prev.branchId)
+            ? prev.branchId
+            : (nextBranches[0]?.id ?? prev.branchId);
+          const nextSelectedTicketId = nextTickets.some((t) => t.id === prev.selectedTicketId)
+            ? prev.selectedTicketId
+            : (nextTickets[0]?.id ?? prev.selectedTicketId);
+          return {
+            ...prev,
+            branches: nextBranches,
+            users: hydrated.users && hydrated.users.length > 0 ? hydrated.users : prev.users,
+            policy: hydrated.policy ? { ...prev.policy, ...hydrated.policy } : prev.policy,
+            tickets: nextTickets,
+            skus: hydrated.skus ?? prev.skus,
+            partInstances: hydrated.partInstances ?? prev.partInstances,
+            movements: hydrated.movements ?? prev.movements,
+            reservations: hydrated.reservations ?? prev.reservations,
+            stockOpnames: hydrated.stockOpnames ?? prev.stockOpnames,
+            suppliers: hydrated.suppliers ?? prev.suppliers,
+            purchaseOrders: hydrated.purchaseOrders ?? prev.purchaseOrders,
+            vendorRmas: hydrated.vendorRmas ?? prev.vendorRmas,
+            donorBoards: hydrated.donorBoards ?? prev.donorBoards,
+            testJigs: hydrated.testJigs ?? prev.testJigs,
+            kbClaims: hydrated.kbClaims ?? prev.kbClaims,
+            channelOrders: hydrated.channelOrders ?? prev.channelOrders,
+            outbox: hydrated.outbox ?? prev.outbox,
+            offlineQueue: hydrated.offlineQueue ?? prev.offlineQueue,
+            invoices: hydrated.invoices ?? prev.invoices,
+            cashUps: hydrated.cashUps ?? prev.cashUps,
+            auditLogs: hydrated.auditLogs ?? prev.auditLogs,
+            approvalRequests: hydrated.approvalRequests ?? prev.approvalRequests,
+            branchId: nextBranchId,
+            selectedTicketId: nextSelectedTicketId,
+          };
+        });
+      }
+      sqliteReadyRef.current = true;
+      setDbStatus('ready');
       setSqliteTables(getTableSummaries());
     }
     return res;
@@ -745,7 +805,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       policy: { ...prev.policy, [key]: value },
       auditLogs: appendAudit(
         prev.auditLogs,
-        prev.role,
+        getEffectiveActorRole(prev),
         'POLICY_UPDATE',
         key,
         `Updated policy ${key} -> ${String(value)}`
@@ -883,7 +943,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       selectedTicketId: newTicket.id,
       auditLogs: appendAudit(
         prev.auditLogs,
-        prev.role,
+        getEffectiveActorRole(prev),
         'TICKET_INTAKE',
         newTicket.id,
         `Created walk-in ticket ${newTicket.id} for ${input.brand} ${input.model}`
@@ -964,7 +1024,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }),
       auditLogs: appendAudit(
         prev.auditLogs,
-        prev.role,
+        getEffectiveActorRole(prev),
         'SAFETY_HOLD_MITIGATED',
         ticketId,
         `Mitigated SafetyHold: ${notes}`
@@ -1004,7 +1064,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }),
       auditLogs: appendAudit(
         prev.auditLogs,
-        prev.role,
+        getEffectiveActorRole(prev),
         'LOCK_GATE_CHECK',
         ticketId,
         `Ownership=${ownershipVerified}, StolenCheck=${stolenCheckPassed}`
@@ -1114,7 +1174,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }),
       auditLogs: appendAudit(
         prev.auditLogs,
-        prev.role,
+        getEffectiveActorRole(prev),
         'REPAIR_ACTION',
         ticketId,
         `${action.description} (prior QA invalidated)`
@@ -1163,7 +1223,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ],
         auditLogs: appendAudit(
           prev.auditLogs,
-          prev.role,
+          getEffectiveActorRole(prev),
           'DOA_VENDOR_RMA',
           ticketId,
           `Quarantined ${partInstanceId} -> ${rmaId}: ${defectReason}`
@@ -1197,7 +1257,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ],
       auditLogs: appendAudit(
         prev.auditLogs,
-        prev.role,
+        getEffectiveActorRole(prev),
         'SHOP_DAMAGE',
         ticketId,
         `Recorded shop breakage (${skuId}): ${notes}`
@@ -1252,7 +1312,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }),
       auditLogs: appendAudit(
         prev.auditLogs,
-        prev.role,
+        getEffectiveActorRole(prev),
         'QUOTATION_REVISED',
         ticketId,
         `Sent quotation with ${options.length} option(s)`
@@ -1282,7 +1342,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }),
       auditLogs: appendAudit(
         prev.auditLogs,
-        prev.role,
+        getEffectiveActorRole(prev),
         'QUOTATION_APPROVED',
         ticketId,
         `Approved option ${optionId} via ${viaChannel}`
@@ -1309,7 +1369,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }),
       auditLogs: appendAudit(
         prev.auditLogs,
-        prev.role,
+        getEffectiveActorRole(prev),
         'QUOTATION_DECLINED',
         ticketId,
         `Customer declined quote; diagnostic fee ${feeIdr} IDR`
@@ -1348,7 +1408,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ),
       auditLogs: appendAudit(
         prev.auditLogs,
-        prev.role,
+        getEffectiveActorRole(prev),
         'POS_CHECKOUT',
         ticketId,
         `Processed invoice ${inv.id} for ${totalIdr} IDR`
@@ -1382,7 +1442,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ),
       auditLogs: appendAudit(
         prev.auditLogs,
-        prev.role,
+        getEffectiveActorRole(prev),
         'HANDOVER_COMPLETED',
         ticketId,
         'Verified OTP handover & auto-purged passcode vault token.'
@@ -1433,7 +1493,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       selectedTicketId: id,
       auditLogs: appendAudit(
         prev.auditLogs,
-        prev.role,
+        getEffectiveActorRole(prev),
         'WARRANTY_RETURN_CREATED',
         id,
         `Created Rp 0 warranty return linked to ${priorTicketId}: ${reason}`
@@ -1451,7 +1511,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const entry: ShiftCashUp = {
       id: `CASHUP-${Date.now()}`,
       branchId: state.branchId,
-      cashierRole: state.role,
+      cashierRole: effectiveRole,
       expectedCashIdr: cashSales,
       countedCashIdr,
       varianceIdr: countedCashIdr - cashSales,
@@ -1463,7 +1523,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       cashUps: [entry, ...prev.cashUps],
       auditLogs: appendAudit(
         prev.auditLogs,
-        prev.role,
+        getEffectiveActorRole(prev),
         'SHIFT_CASH_UP',
         entry.id,
         `Counted ${countedCashIdr} IDR (variance ${entry.varianceIdr} IDR)`
@@ -1546,7 +1606,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }),
       auditLogs: appendAudit(
         prev.auditLogs,
-        prev.role,
+        getEffectiveActorRole(prev),
         'QA_SIGNOFF',
         ticketId,
         `${tier.toUpperCase()} signed off by ${approver}`
@@ -1582,7 +1642,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }),
       auditLogs: appendAudit(
         prev.auditLogs,
-        prev.role,
+        getEffectiveActorRole(prev),
         'INTERNAL_REWORK',
         ticketId,
         `Routed to Internal Rework (${causeCode}): ${notes}`
@@ -1839,7 +1899,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ),
       auditLogs: appendAudit(
         prev.auditLogs,
-        prev.role,
+        getEffectiveActorRole(prev),
         'DONOR_IC_HARVEST',
         targetTicketId,
         `Harvested ${icName} from ${donorId} for ${targetTicketId}`
@@ -1922,7 +1982,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ),
       auditLogs: appendAudit(
         prev.auditLogs,
-        prev.role,
+        getEffectiveActorRole(prev),
         'UU_PDP_DSR_ERASURE',
         customerId,
         `Anonymized PII for ${customerId} under UU PDP No. 27/2022; statutory ledgers preserved.`
@@ -1958,7 +2018,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ),
       auditLogs: appendAudit(
         prev.auditLogs,
-        prev.role,
+        getEffectiveActorRole(prev),
         'OFFLINE_QUEUE_SYNC',
         'PWA-SYNC',
         `Synchronized ${prev.offlineQueue.filter((q) => q.status === 'queued').length} offline item(s).`
@@ -2003,7 +2063,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ),
       auditLogs: appendAudit(
         prev.auditLogs,
-        prev.role,
+        getEffectiveActorRole(prev),
         'STAGE_TRANSITION',
         ticketId,
         `Moved ${ticketId} ${ticket.stage} -> ${nextStage}`
@@ -2042,7 +2102,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ),
       auditLogs: appendAudit(
         prev.auditLogs,
-        effectiveRole,
+        getEffectiveActorRole(prev),
         'TICKET_UPDATED',
         ticketId,
         `Updated ticket details for ${ticketId}`
@@ -2062,7 +2122,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ),
       auditLogs: appendAudit(
         prev.auditLogs,
-        effectiveRole,
+        getEffectiveActorRole(prev),
         'TICKET_ARCHIVED',
         ticketId,
         `Voided/Archived ${ticketId}: ${reason.trim()}`
@@ -2089,7 +2149,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ),
       auditLogs: appendAudit(
         prev.auditLogs,
-        effectiveRole,
+        getEffectiveActorRole(prev),
         'TICKET_REASSIGNED',
         ticketId,
         `Assigned ${ticketId} -> ${techId}${skillTier ? ` (${skillTier})` : ''}`
@@ -2113,7 +2173,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ),
       auditLogs: appendAudit(
         prev.auditLogs,
-        effectiveRole,
+        getEffectiveActorRole(prev),
         'QUOTATION_REJECTED',
         ticketId,
         `Quotation rejected: ${reason}`
@@ -2131,7 +2191,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ),
       auditLogs: appendAudit(
         prev.auditLogs,
-        effectiveRole,
+        getEffectiveActorRole(prev),
         'QUOTATION_DELETED',
         ticketId,
         `Removed unapproved quotation from ${ticketId}`
@@ -2160,7 +2220,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setState((prev) => ({
       ...prev,
       skus: [sku, ...prev.skus],
-      auditLogs: appendAudit(prev.auditLogs, effectiveRole, 'SKU_CREATED', sku.id, `Created SKU ${sku.name}`),
+      auditLogs: appendAudit(prev.auditLogs, getEffectiveActorRole(prev), 'SKU_CREATED', sku.id, `Created SKU ${sku.name}`),
     }));
     return sku;
   };
@@ -2169,7 +2229,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setState((prev) => ({
       ...prev,
       skus: prev.skus.map((s) => (s.id === skuId ? { ...s, ...patch } : s)),
-      auditLogs: appendAudit(prev.auditLogs, effectiveRole, 'SKU_UPDATED', skuId, `Updated SKU ${skuId}`),
+      auditLogs: appendAudit(prev.auditLogs, getEffectiveActorRole(prev), 'SKU_UPDATED', skuId, `Updated SKU ${skuId}`),
     }));
   };
 
@@ -2180,7 +2240,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       skus: prev.skus.map((s) =>
         s.id === skuId ? { ...s, archivedAt: now, archiveReason: reason } : s
       ),
-      auditLogs: appendAudit(prev.auditLogs, effectiveRole, 'SKU_ARCHIVED', skuId, `Archived SKU ${skuId}: ${reason}`),
+      auditLogs: appendAudit(prev.auditLogs, getEffectiveActorRole(prev), 'SKU_ARCHIVED', skuId, `Archived SKU ${skuId}: ${reason}`),
     }));
   };
 
@@ -2189,7 +2249,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setState((prev) => ({
       ...prev,
       suppliers: [sup, ...prev.suppliers],
-      auditLogs: appendAudit(prev.auditLogs, effectiveRole, 'SUPPLIER_CREATED', sup.id, `Added supplier ${sup.name}`),
+      auditLogs: appendAudit(prev.auditLogs, getEffectiveActorRole(prev), 'SUPPLIER_CREATED', sup.id, `Added supplier ${sup.name}`),
     }));
     return sup;
   };
@@ -2244,7 +2304,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       approvalRequests: [apr, ...prev.approvalRequests],
       auditLogs: appendAudit(
         prev.auditLogs,
-        effectiveRole,
+        getEffectiveActorRole(prev),
         'OPNAME_SUBMITTED',
         opname.id,
         `Submitted Stock Opname for ${skuId} (variance ${opname.varianceQty})`
@@ -2271,7 +2331,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setState((prev) => ({
       ...prev,
       vendorRmas: [rma, ...prev.vendorRmas],
-      auditLogs: appendAudit(prev.auditLogs, effectiveRole, 'VENDOR_RMA_CREATED', rma.id, `Created RMA for ${skuId}: ${reason}`),
+      auditLogs: appendAudit(prev.auditLogs, getEffectiveActorRole(prev), 'VENDOR_RMA_CREATED', rma.id, `Created RMA for ${skuId}: ${reason}`),
     }));
     return rma;
   };
@@ -2292,7 +2352,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setState((prev) => ({
       ...prev,
       purchaseOrders: prev.purchaseOrders.filter((po) => po.id !== poId),
-      auditLogs: appendAudit(prev.auditLogs, effectiveRole, 'PO_CANCELLED', poId, `Cancelled ${poId}: ${reason}`),
+      auditLogs: appendAudit(prev.auditLogs, getEffectiveActorRole(prev), 'PO_CANCELLED', poId, `Cancelled ${poId}: ${reason}`),
     }));
   };
 
@@ -2301,7 +2361,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setState((prev) => ({
       ...prev,
       channelOrders: [order, ...prev.channelOrders],
-      auditLogs: appendAudit(prev.auditLogs, effectiveRole, 'CHANNEL_ORDER_CREATED', order.id, `Created ${order.type} order ${order.referenceCode}`),
+      auditLogs: appendAudit(prev.auditLogs, getEffectiveActorRole(prev), 'CHANNEL_ORDER_CREATED', order.id, `Created ${order.type} order ${order.referenceCode}`),
     }));
     return order;
   };
@@ -2335,7 +2395,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setState((prev) => ({
       ...prev,
       kbClaims: prev.kbClaims.filter((c) => c.id !== claimId),
-      auditLogs: appendAudit(prev.auditLogs, effectiveRole, 'KB_CLAIM_DELETED', claimId, `Deleted KB Claim ${claimId}`),
+      auditLogs: appendAudit(prev.auditLogs, getEffectiveActorRole(prev), 'KB_CLAIM_DELETED', claimId, `Deleted KB Claim ${claimId}`),
     }));
   };
 
@@ -2356,7 +2416,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setState((prev) => ({
       ...prev,
       approvalRequests: [req, ...prev.approvalRequests],
-      auditLogs: appendAudit(prev.auditLogs, effectiveRole, 'APPROVAL_REQUESTED', req.id, `Requested ${req.kind} approval: ${req.title}`),
+      auditLogs: appendAudit(prev.auditLogs, getEffectiveActorRole(prev), 'APPROVAL_REQUESTED', req.id, `Requested ${req.kind} approval: ${req.title}`),
     }));
     return req;
   };
@@ -2462,7 +2522,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ),
         auditLogs: appendAudit(
           prev.auditLogs,
-          effectiveRole,
+          getEffectiveActorRole(prev),
           decision === 'approved' ? 'APPROVAL_GRANTED' : 'APPROVAL_REJECTED',
           req.id,
           `${decision.toUpperCase()} ${req.kind} (${req.targetId}): ${reason}`
@@ -2474,7 +2534,6 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const value: ShopStoreContextValue = {
     ...state,
-    branches: INITIAL_BRANCHES,
     selectedTicket,
     currentUser,
     effectiveRole,

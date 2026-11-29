@@ -157,6 +157,17 @@ CREATE TABLE IF NOT EXISTS stock_movements (
   cost_idr INTEGER
 );
 
+CREATE TABLE IF NOT EXISTS stock_reservations (
+  id TEXT PRIMARY KEY,
+  sku_id TEXT NOT NULL,
+  part_instance_id TEXT,
+  branch_id TEXT NOT NULL,
+  ticket_id TEXT NOT NULL,
+  qty INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1
+);
+
 CREATE TABLE IF NOT EXISTS stock_opnames (
   id TEXT PRIMARY KEY,
   branch_id TEXT NOT NULL,
@@ -248,6 +259,26 @@ CREATE TABLE IF NOT EXISTS channel_orders (
   archive_reason TEXT
 );
 
+CREATE TABLE IF NOT EXISTS notification_outbox (
+  id TEXT PRIMARY KEY,
+  ticket_id TEXT NOT NULL,
+  channel TEXT NOT NULL,
+  recipient TEXT NOT NULL,
+  message TEXT NOT NULL,
+  timestamp TEXT NOT NULL,
+  status TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS offline_sync_queue (
+  id TEXT PRIMARY KEY,
+  action TEXT NOT NULL,
+  target_id TEXT NOT NULL,
+  timestamp TEXT NOT NULL,
+  status TEXT NOT NULL,
+  conflict_reason TEXT,
+  payload_json TEXT
+);
+
 CREATE TABLE IF NOT EXISTS pos_invoices (
   id TEXT PRIMARY KEY,
   ticket_id TEXT NOT NULL,
@@ -312,6 +343,7 @@ export const SQLITE_TABLE_NAMES = [
   'stock_skus',
   'part_instances',
   'stock_movements',
+  'stock_reservations',
   'stock_opnames',
   'suppliers',
   'purchase_orders',
@@ -320,6 +352,8 @@ export const SQLITE_TABLE_NAMES = [
   'test_jigs',
   'kb_claims',
   'channel_orders',
+  'notification_outbox',
+  'offline_sync_queue',
   'pos_invoices',
   'shift_cashups',
   'audit_logs',

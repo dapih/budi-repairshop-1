@@ -1,4 +1,5 @@
 import type { ModuleId, UserAccount, UserRole } from '../types/domain';
+import { sha256Hex } from '../utils/sha256';
 
 export interface ActorShellConfig {
   role: UserRole;
@@ -298,19 +299,7 @@ export const ACTOR_SHELLS: Record<UserRole, ActorShellConfig> = {
 };
 
 export function hashPasswordSync(password: string, salt: string): string {
-  const input = `budi-v2:${salt}:${password}`;
-  let h1 = 0x811c9dc5;
-  let h2 = 0x9e3779b9;
-  for (let i = 0; i < input.length; i++) {
-    const ch = input.charCodeAt(i);
-    h1 = Math.imul(h1 ^ ch, 16777619);
-    h2 = Math.imul(h2 ^ (ch + i), 2246822519);
-  }
-  const part1 = (h1 >>> 0).toString(16).padStart(8, '0');
-  const part2 = (h2 >>> 0).toString(16).padStart(8, '0');
-  const part3 = ((h1 ^ h2) >>> 0).toString(16).padStart(8, '0');
-  const part4 = ((h1 + h2) >>> 0).toString(16).padStart(8, '0');
-  return `sha256-salt-${part1}${part2}${part3}${part4}`;
+  return `sha256-${sha256Hex(`${salt}:${password}`)}`;
 }
 
 export function verifyPassword(password: string, user: UserAccount): boolean {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   CreditCard,
@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { STAGE_LABELS, formatIdr } from '../i18n/translations';
 import { useShopStore } from '../store/shopStore';
+import type { Quotation } from '../types/domain';
 
 const TIMELINE_STEPS = [
   { stage: 'intake', en: 'Checked In & Custody Verified', id: 'Diterima & Kondisi Tercatat' },
@@ -21,6 +22,13 @@ const TIMELINE_STEPS = [
   { stage: 'ready_for_pickup', en: 'Ready for Pickup', id: 'Siap Diambil' },
   { stage: 'closed', en: 'Handed Over & Warranty Active', id: 'Diserahkan & Garansi Aktif' },
 ] as const;
+
+const QUOTE_STATUS_LABELS: Record<Quotation['status'], { en: string; id: string }> = {
+  draft: { en: 'Draft', id: 'Draf' },
+  sent: { en: 'Pending Approval', id: 'Menunggu Persetujuan' },
+  approved: { en: 'Approved', id: 'Disetujui' },
+  declined: { en: 'Declined', id: 'Ditolak' },
+};
 
 export const CustomerPortalShell: React.FC = () => {
   const {
@@ -40,7 +48,12 @@ export const CustomerPortalShell: React.FC = () => {
     outbox,
   } = useShopStore();
 
-  const portalTickets = tickets.filter((t) => !t.archivedAt);
+  const activeTickets = tickets.filter((t) => !t.archivedAt);
+  const scopedCustomerTickets = currentUser?.linkedCustomerId
+    ? activeTickets.filter((t) => t.customer.id === currentUser.linkedCustomerId)
+    : activeTickets;
+  const portalTickets =
+    scopedCustomerTickets.length > 0 ? scopedCustomerTickets : activeTickets;
   const ticket =
     portalTickets.find((t) => t.id === selectedTicketId) ??
     portalTickets.find((t) => t.id === 'TKT-2026-003') ??
@@ -49,11 +62,32 @@ export const CustomerPortalShell: React.FC = () => {
   const [selectedOptId, setSelectedOptId] = useState<string>(
     ticket?.quotation?.selectedOptionId ?? ticket?.quotation?.options[0]?.id ?? ''
   );
-  const [signature, setSignature] = useState(ticket?.customer.name ?? '');
+  const [signature, setSignature] = useState(
+    ticket?.customer.name ?? currentUser?.displayName ?? ''
+  );
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
   const [feedbackMsg, setFeedbackMsg] = useState('');
   const [waMessage, setWaMessage] = useState('');
+
+  const ticketId = ticket?.id;
+  const ticketCustomerName = ticket?.customer.name;
+  const quoteVersion = ticket?.quotation?.version;
+  const quoteSelectedOptionId = ticket?.quotation?.selectedOptionId;
+  const quoteFirstOptionId = ticket?.quotation?.options[0]?.id ?? '';
+  const currentUserDisplayName = currentUser?.displayName;
+
+  useEffect(() => {
+    setSelectedOptId(quoteSelectedOptionId ?? quoteFirstOptionId);
+  }, [ticketId, quoteVersion, quoteSelectedOptionId, quoteFirstOptionId]);
+
+  useEffect(() => {
+    setSignature(ticketCustomerName ?? currentUserDisplayName ?? '');
+    setRejectOpen(false);
+    setRejectReason('');
+    setWaMessage('');
+    setFeedbackMsg('');
+  }, [ticketId, ticketCustomerName, currentUserDisplayName]);
 
   if (!ticket) return null;
 
@@ -109,13 +143,17 @@ export const CustomerPortalShell: React.FC = () => {
       {/* Superadmin Impersonation Strip */}
       {impersonatedRole === 'customer_portal' && (
         <div className="flex items-center justify-between bg-amber-500 px-4 py-2 text-xs font-semibold text-slate-950">
-          <span>Superadmin View-As: Customer Portal</span>
+          <span>
+            {lang === 'en'
+              ? 'Superadmin View-As: Customer Portal'
+              : 'Simulasi Superadmin: Portal Pelanggan'}
+          </span>
           <button
             type="button"
             onClick={() => setImpersonatedRole(null)}
             className="rounded bg-slate-900 px-2.5 py-1 text-white"
           >
-            Exit View-As
+            {lang === 'en' ? 'Exit View-As' : 'Tutup Simulasi'}
           </button>
         </div>
       )}
@@ -128,7 +166,9 @@ export const CustomerPortalShell: React.FC = () => {
               BR
             </div>
             <div>
-              <div className="text-sm font-bold">Budi Repair Tracker</div>
+              <div className="text-sm font-bold">
+                {lang === 'en' ? 'Budi Repair Tracker' : 'Pelacak Servis Budi'}
+              </div>
               <div className="text-[11px] text-slate-300">
                 {currentUser?.displayName ?? ticket.customer.name}
               </div>
@@ -158,10 +198,14 @@ export const CustomerPortalShell: React.FC = () => {
       <main className="mx-auto max-w-lg space-y-4 px-4 pt-4">
         {/* Ticket Selector */}
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-          <label className="mb-1 block text-xs font-semibold text-slate-500">
+          <label
+            htmlFor="portal-ticket-select"
+            className="mb-1 block text-xs font-semibold text-slate-500"
+          >
             {lang === 'en' ? 'Your Repair Ticket' : 'Tiket Perbaikan Anda'}
           </label>
           <select
+            id="portal-ticket-select"
             value={ticket.id}
             onChange={(e) => {
               setSelectedTicketId(e.target.value);
@@ -205,12 +249,22 @@ export const CustomerPortalShell: React.FC = () => {
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
             <div>
               <div className="font-bold">
-                {ticket.triage.safetyHoldActive ? 'Safety Hold Active' : 'Ownership / Lock Hold'}
+                {ticket.triage.safetyHoldActive
+                  ? lang === 'en'
+                    ? 'Safety Hold Active'
+                    : 'Penahanan Keamanan Aktif'
+                  : lang === 'en'
+                    ? 'Ownership / Lock Hold'
+                    : 'Penahanan Kepemilikan / Kunci'}
               </div>
               <p className="mt-0.5">
                 {ticket.triage.safetyHoldActive
-                  ? 'Swollen battery / liquid safety protocol in progress before power-on.'
-                  : 'Please present proof of purchase / ID at counter to unlock FRP / Activation Lock.'}
+                  ? lang === 'en'
+                    ? 'Swollen battery / liquid safety protocol in progress before power-on.'
+                    : 'Protokol keamanan baterai kembung / cairan sedang berjalan sebelum perangkat dinyalakan.'
+                  : lang === 'en'
+                    ? 'Please present proof of purchase / ID at counter to unlock FRP / Activation Lock.'
+                    : 'Harap tunjukkan bukti pembelian / KTP di konter untuk membuka FRP / Activation Lock.'}
               </p>
             </div>
           </div>
@@ -252,7 +306,7 @@ export const CustomerPortalShell: React.FC = () => {
                 {lang === 'en' ? `Quotation v${quote.version}` : `Penawaran v${quote.version}`}
               </h2>
               <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold uppercase text-slate-700">
-                {quote.status}
+                {QUOTE_STATUS_LABELS[quote.status][lang]}
               </span>
             </div>
 
@@ -280,7 +334,9 @@ export const CustomerPortalShell: React.FC = () => {
                           {lang === 'en' ? opt.labelEn : opt.labelId}
                         </div>
                         <div className="text-[11px] text-slate-500">
-                          {opt.warrantyDays}d warranty · ~{opt.etaHours}h ETA
+                          {lang === 'en'
+                            ? `${opt.warrantyDays}d warranty · ~${opt.etaHours}h ETA`
+                            : `${opt.warrantyDays}h garansi · ~${opt.etaHours}j estimasi`}
                         </div>
                       </div>
                     </div>
@@ -298,7 +354,11 @@ export const CustomerPortalShell: React.FC = () => {
                   type="text"
                   value={signature}
                   onChange={(e) => setSignature(e.target.value)}
-                  placeholder={lang === 'en' ? 'Type full name to e-sign' : 'Ketik nama untuk tanda tangan'}
+                  placeholder={
+                    lang === 'en'
+                      ? 'Type full name to e-sign'
+                      : 'Ketik nama lengkap untuk tanda tangan'
+                  }
                   className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 text-xs"
                 />
                 <div className="grid grid-cols-2 gap-2">
@@ -326,15 +386,29 @@ export const CustomerPortalShell: React.FC = () => {
                       rows={2}
                       value={rejectReason}
                       onChange={(e) => setRejectReason(e.target.value)}
-                      placeholder="Reason for declining..."
+                      placeholder={
+                        lang === 'en' ? 'Reason for declining...' : 'Alasan penolakan...'
+                      }
                       className="w-full rounded border border-red-200 bg-white p-2 text-xs"
                     />
-                    <button
-                      type="submit"
-                      className="min-h-[36px] w-full rounded bg-red-600 text-xs font-semibold text-white"
-                    >
-                      Confirm Decline
-                    </button>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRejectOpen(false);
+                          setRejectReason('');
+                        }}
+                        className="min-h-[36px] rounded border border-red-200 bg-white text-xs font-semibold text-slate-700"
+                      >
+                        {lang === 'en' ? 'Cancel' : 'Batal'}
+                      </button>
+                      <button
+                        type="submit"
+                        className="min-h-[36px] rounded bg-red-600 text-xs font-semibold text-white"
+                      >
+                        {lang === 'en' ? 'Confirm Decline' : 'Konfirmasi Tolak'}
+                      </button>
+                    </div>
                   </form>
                 )}
               </div>
@@ -344,23 +418,53 @@ export const CustomerPortalShell: React.FC = () => {
 
         {/* QRIS Payment & Warranty Card */}
         <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <FileCheck2 className="h-4 w-4 text-emerald-600" />
               <h2 className="text-sm font-bold text-slate-900">
                 {lang === 'en' ? 'Payment & Digital Warranty' : 'Pembayaran & Kartu Garansi'}
               </h2>
             </div>
-            {ticket.handoverOtp && (
-              <span className="rounded bg-slate-900 px-2 py-0.5 font-mono text-xs font-bold text-white">
-                OTP: {ticket.handoverOtp}
-              </span>
-            )}
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                ticket.posInvoiceId
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : 'bg-amber-100 text-amber-800'
+              }`}
+            >
+              {ticket.posInvoiceId
+                ? lang === 'en'
+                  ? 'Paid'
+                  : 'Lunas'
+                : lang === 'en'
+                  ? 'Unpaid'
+                  : 'Belum Lunas'}
+            </span>
           </div>
-          <p className="mt-1 text-xs text-slate-500">
+
+          {(ticket.handoverOtp || ticket.qaSignoff?.tamperSealId) && (
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {ticket.handoverOtp && (
+                <span className="rounded bg-slate-900 px-2 py-0.5 font-mono text-xs font-bold text-white">
+                  {lang === 'en' ? 'Handover OTP' : 'OTP Serah Terima'}: {ticket.handoverOtp}
+                </span>
+              )}
+              {ticket.qaSignoff?.tamperSealId && (
+                <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
+                  {lang === 'en' ? 'Tamper Seal' : 'Segel Garansi'}: {ticket.qaSignoff.tamperSealId}
+                </span>
+              )}
+            </div>
+          )}
+
+          <p className="mt-2 text-xs text-slate-500">
             {ticket.posInvoiceId
-              ? `Paid (${ticket.posInvoiceId}). Digital warranty active; IP water-resistance not recertified.`
-              : 'Pay instantly via QRIS once repair is approved or ready for pickup.'}
+              ? lang === 'en'
+                ? `Digital Warranty Card active (${ticket.posInvoiceId}). IP water-resistance not recertified.`
+                : `Kartu Garansi Digital aktif (${ticket.posInvoiceId}). Ketahanan air IP tidak disertifikasi ulang.`
+              : lang === 'en'
+                ? 'Pay instantly via QRIS once repair is approved or ready for pickup.'
+                : 'Bayar instan via QRIS setelah penawaran disetujui atau perangkat siap diambil.'}
           </p>
           {!ticket.posInvoiceId && (
             <button
@@ -378,11 +482,17 @@ export const CustomerPortalShell: React.FC = () => {
         <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
           <div className="mb-2 flex items-center gap-2">
             <MessageSquare className="h-4 w-4 text-emerald-600" />
-            <h2 className="text-sm font-bold text-slate-900">WhatsApp Updates</h2>
+            <h2 className="text-sm font-bold text-slate-900">
+              {lang === 'en' ? 'WhatsApp Updates' : 'Pembaruan WhatsApp'}
+            </h2>
           </div>
           <div className="space-y-2">
             {ticketMessages.length === 0 ? (
-              <p className="text-xs text-slate-400">No messages for this ticket yet.</p>
+              <p className="text-xs text-slate-400">
+                {lang === 'en'
+                  ? 'No messages for this ticket yet.'
+                  : 'Belum ada pesan untuk tiket ini.'}
+              </p>
             ) : (
               ticketMessages.map((m) => (
                 <div key={m.id} className="rounded-lg bg-emerald-50 p-2.5 text-xs text-slate-800">
@@ -405,14 +515,14 @@ export const CustomerPortalShell: React.FC = () => {
               type="text"
               value={waMessage}
               onChange={(e) => setWaMessage(e.target.value)}
-              placeholder="Reply to Budi CS..."
+              placeholder={lang === 'en' ? 'Reply to Budi CS...' : 'Balas CS Budi...'}
               className="min-h-[40px] flex-1 rounded-lg border border-slate-300 px-3 text-xs"
             />
             <button
               type="submit"
               className="min-h-[40px] rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white"
             >
-              Send
+              {lang === 'en' ? 'Send' : 'Kirim'}
             </button>
           </form>
         </section>

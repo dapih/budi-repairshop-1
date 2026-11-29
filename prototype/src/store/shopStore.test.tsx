@@ -1,8 +1,11 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
 import { describe, expect, it, beforeEach } from 'vitest';
+import { createSeedUsers, hashPasswordSync, verifyPassword } from '../auth/rbac';
 import sroCanonical from '../data/sroCanonical.json';
-import { createInitialTickets } from '../data/seedData';
+import { computeAuditHash, createInitialTickets } from '../data/seedData';
+import { clearSqliteMemoryForTests } from '../db/sqliteEngine';
+import { sha256Hex } from '../utils/sha256';
 import { ShopProvider, STORAGE_KEY, useShopStore } from './shopStore';
 
 const wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
@@ -12,6 +15,7 @@ const wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 describe('Foundation: SRO Canonical Data, Seed Data & ShopStore', () => {
   beforeEach(() => {
     window.localStorage.removeItem(STORAGE_KEY);
+    clearSqliteMemoryForTests();
   });
 
   it('verifies sroCanonical.json counts and CorruptedBitFault -> NormativeFault drift fix', () => {
@@ -104,5 +108,130 @@ describe('Foundation: SRO Canonical Data, Seed Data & ShopStore', () => {
     const check = result.current.verifyAuditChain();
     expect(check.valid).toBe(true);
     expect(check.checkedCount).toBeGreaterThanOrEqual(4);
+  });
+
+  it('computes real FIPS 180-4 SHA-256 digests for passwords and audit chain', () => {
+    // NIST FIPS 180-4 test vectors
+    expect(sha256Hex('')).toBe(
+      'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+    );
+    expect(sha256Hex('abc')).toBe(
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+    );
+    expect(sha256Hex('abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq')).toBe(
+      '248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1'
+    );
+
+    const pwHash = hashPasswordSync('budi123', 'salt-superadmin');
+    expect(pwHash).toMatch(/^sha256-[0-9a-f]{64}$/);
+    const seededUsers = createSeedUsers();
+    expect(verifyPassword('budi123', seededUsers[0])).toBe(true);
+    expect(verifyPassword('wrong', seededUsers[0])).toBe(false);
+
+    const auditHash = computeAuditHash(
+      'GENESIS-BUDI-REPAIR-2026',
+      1,
+      '2026-11-28T08:16:00Z',
+      'front_desk',
+      'TICKET_INTAKE',
+      'TKT-2026-001',
+      'Test summary'
+    );
+    expect(auditHash).toMatch(/^sha256-[0-9a-f]{64}$/);
+
+    const { result } = renderHook(() => useShopStore(), { wrapper });
+    expect(result.current.auditLogs[0].hash).toMatch(/^sha256-[0-9a-f]{64}$/);
+    expect(result.current.verifyAuditChain().valid).toBe(true);
+  });
+
+  it('hydrates live React state on importSqlite and survives subsequent UI mutations', async () => {
+    const { result } = renderHook(() => useShopStore(), { wrapper });
+
+    await waitFor(() => {
+      expect(result.current.dbStatus).toBe('ready');
+    });
+
+    // Mutate TKT-2026-002 stage from diagnosis -> in_repair
+    act(() => {
+      const moveRes = result.current.moveTicketStage('TKT-2026-002', 'in_repair');
+      expect(moveRes.ok).toBe(true);
+    });
+    expect(result.current.tickets.find((t) => t.id === 'TKT-2026-002')?.stage).toBe('in_repair');
+
+    // Export .sqlite snapshot
+    const exportedBytes = result.current.exportSqlite();
+    expect(exportedBytes).toBeInstanceOf(Uint8Array);
+    expect(exportedBytes!.length).toBeGreaterThan(1024);
+
+    // Reset demo DB -> stage returns to seeded 'diagnosis'
+    act(() => {
+      result.current.resetDemoData();
+    });
+    expect(result.current.tickets.find((t) => t.id === 'TKT-2026-002')?.stage).toBe('diagnosis');
+
+    // Import exported .sqlite -> live React tickets state must restore to 'in_repair'
+    await act(async () => {
+      const impRes = await result.current.importSqlite(exportedBytes!);
+      expect(impRes.ok).toBe(true);
+    });
+    expect(result.current.tickets.find((t) => t.id === 'TKT-2026-002')?.stage).toBe('in_repair');
+
+    // Subsequent unrelated UI mutation must preserve the imported ticket state
+    act(() => {
+      result.current.setLang('id');
+      result.current.setActiveModule('admin');
+    });
+    expect(result.current.lang).toBe('id');
+    expect(result.current.activeModule).toBe('admin');
+    expect(result.current.tickets.find((t) => t.id === 'TKT-2026-002')?.stage).toBe('in_repair');
+    expect(result.current.verifyAuditChain().valid).toBe(true);
+  });
+
+  it('logs impersonated effectiveRole on v1 mutations during Superadmin View-As', () => {
+    const { result } = renderHook(() => useShopStore(), { wrapper });
+
+    // Sign in as Superadmin and impersonate front_desk
+    act(() => {
+      const loginRes = result.current.demoLogin('USR-SUPER');
+      expect(loginRes.ok).toBe(true);
+    });
+    act(() => {
+      result.current.setImpersonatedRole('front_desk');
+    });
+    expect(result.current.effectiveRole).toBe('front_desk');
+
+    act(() => {
+      result.current.updatePolicy('pricingPolicy', 'single_itemized');
+      result.current.moveTicketStage('TKT-2026-002', 'awaiting_parts');
+    });
+
+    const policyLog = [...result.current.auditLogs]
+      .reverse()
+      .find((a) => a.action === 'POLICY_UPDATE');
+    const stageLog = [...result.current.auditLogs]
+      .reverse()
+      .find((a) => a.action === 'STAGE_TRANSITION');
+    expect(policyLog?.actorRole).toBe('front_desk');
+    expect(stageLog?.actorRole).toBe('front_desk');
+
+    // Switch View-As to tech_l2 and record a repair action
+    act(() => {
+      result.current.setImpersonatedRole('tech_l2');
+    });
+    expect(result.current.effectiveRole).toBe('tech_l2');
+
+    act(() => {
+      result.current.recordRepairAction('TKT-2026-005', {
+        technicianId: 'tech-l2-andi',
+        skillTier: 'L2',
+        description: 'Cleaned display connector under View-As tech_l2',
+      });
+    });
+
+    const repairLog = [...result.current.auditLogs]
+      .reverse()
+      .find((a) => a.action === 'REPAIR_ACTION');
+    expect(repairLog?.actorRole).toBe('tech_l2');
+    expect(result.current.verifyAuditChain().valid).toBe(true);
   });
 });
