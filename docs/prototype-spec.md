@@ -5,8 +5,8 @@ Build a modular, stateful, mobile-first frontend web prototype in `prototype/` s
 
 - **Brand & Locale**: **Budi Repair Shop** (Indonesia), integer **IDR (`Rp`)** currency formatting, Indonesian market compliance (WhatsApp Business notifications, QRIS / Cash / Bank Transfer split checkout, B3 hazmat Li-ion disposal, Kemenperin original-IMEI check, UU PDP No. 27/2022 PII masking/erasure).
 - **Bilingual UI**: Live `EN / ID` toggle in the global topbar (defaults to `EN`, switching both UI chrome and SRO v2.1.0 bilingual content).
-- **Persistence & Database**: Browser-only **WASM SQLite (`sql.js` + `public/sql-wasm.wasm`)** persisted to **IndexedDB** (`budi-repair-sqlite-v2`) with 24 normalized SQLite tables + reactive React Context store (`useShopStore()`), 1-click **Reset Demo DB**, and `.sqlite` export/import. Built for zero-backend deployment to **GitHub Pages** (`.github/workflows/deploy-pages.yml` with hash routing `#/login`, `#/portal`, `#/<module>`).
-- **Mobile-First & 9-Actor Auth**: Responsive `375px` mobile-first layout (compact topbar, sticky bottom tab bar, slide-over drawer, `FormSheet` bottom-sheet CRUD/approval dialogs) with real SQLite-backed SHA-256 salted login + 1-click Demo Login cards for **9 actors** (`superadmin`, `owner`, `front_desk`, `lead_tech`, `tech_l1..l4`, `qc_tester`, `warehouse`, `procurement`, and standalone `customer_portal`), plus Superadmin View-As impersonation.
+- **Persistence & Database**: Browser-only **WASM SQLite (`sql.js` + `public/sql-wasm.wasm`)** persisted to **IndexedDB** (`budi-repair-sqlite-v2`) with 27 normalized SQLite tables + reactive React Context store (`useShopStore()`), 1-click **Reset Demo DB**, and bi-directional `.sqlite` export/import hydration (with legacy 24-table import compatibility). Built for zero-backend deployment to **GitHub Pages** (`.github/workflows/deploy-pages.yml` with hash routing `#/login`, `#/portal`, `#/<module>`).
+- **Mobile-First & 9-Actor Auth**: Responsive `375px` mobile-first layout (compact topbar, sticky bottom tab bar, slide-over drawer, `FormSheet` bottom-sheet CRUD/approval dialogs) with real SQLite-backed FIPS 180-4 SHA-256 salted login (`src/utils/sha256.ts`) + 1-click Demo Login cards for **9 actors** (`superadmin`, `owner`, `front_desk`, `lead_tech`, `tech_l1..l4`, `qc_tester`, `warehouse`, `procurement`, and standalone `customer_portal`), plus Superadmin View-As impersonation.
 
 ---
 
@@ -32,12 +32,14 @@ prototype/
     ├── App.tsx                       # Auth guard, hash router, mobile bottom bar + drawer + desktop sidebar, ICON_MAP
     ├── test/setup.ts
     ├── auth/
-    │   ├── rbac.ts                   # 9-actor ACTOR_SHELLS, salted SHA-256 helpers, 12 seeded accounts
+    │   ├── rbac.ts                   # 9-actor ACTOR_SHELLS, salted FIPS 180-4 SHA-256 helpers, 12 seeded accounts
     │   └── rbac.test.tsx
     ├── db/
-    │   ├── schema.ts                 # 24 normalized SQLite DDL tables
-    │   ├── sqliteEngine.ts           # sql.js + IndexedDB bridge, read-only SQL guard, export/import
+    │   ├── schema.ts                 # 27 normalized SQLite DDL tables
+    │   ├── sqliteEngine.ts           # sql.js + IndexedDB bridge, read-only SQL guard, bi-directional export/import
     │   └── sqliteEngine.test.ts
+    ├── utils/
+    │   └── sha256.ts                 # Synchronous pure-TypeScript FIPS 180-4 SHA-256 utility
     ├── data/
     │   ├── sroCanonical.json         # Extracted SRO v2.1.0 (14 cats, 68 articles, 8 steps, 10 edges, 35 glossary)
     │   └── seedData.ts               # 9 scenarios (TKT-2026-001..009), stock, donors, jigs, approvals, audit chain
@@ -131,10 +133,10 @@ All 8 researcher tensions are live-configurable and immediately affect module UI
 | `procurement` | `inventory`, `analytics` | Visible | Suppliers, PO create/edit/cancel, special-order deposits, Vendor RMA |
 | `customer_portal` | Standalone `<CustomerPortalShell />` | N/A | Approves/declines multi-tier `quotation` directly |
 
-### 3.5 24-Table WASM SQLite Engine (`src/db/`)
-`sqliteEngine.ts` initializes `sql.js` (`public/sql-wasm.wasm`) from IndexedDB (`budi-repair-sqlite-v2`) or seeds 24 normalized tables:
-`branches`, `users`, `sessions`, `policies`, `customers`, `devices`, `tickets`, `quotations`, `quality_checks`, `stock_skus`, `part_instances`, `stock_movements`, `stock_opnames`, `suppliers`, `purchase_orders`, `vendor_rmas`, `donor_boards`, `test_jigs`, `kb_claims`, `channel_orders`, `pos_invoices`, `shift_cashups`, `audit_logs`, `approval_requests`.
-Includes a read-only SQL guard (`SELECT`/`WITH`/`PRAGMA`/`EXPLAIN` only), `.sqlite` binary export/import, and Vitest `jsdom` compatibility via `fs.readFileSync`.
+### 3.5 27-Table WASM SQLite Engine (`src/db/`)
+`sqliteEngine.ts` initializes `sql.js` (`public/sql-wasm.wasm`) from IndexedDB (`budi-repair-sqlite-v2`) or seeds 27 normalized tables:
+`branches`, `users`, `sessions`, `policies`, `customers`, `devices`, `tickets`, `quotations`, `quality_checks`, `stock_skus`, `part_instances`, `stock_movements`, `stock_reservations`, `stock_opnames`, `suppliers`, `purchase_orders`, `vendor_rmas`, `donor_boards`, `test_jigs`, `kb_claims`, `channel_orders`, `notification_outbox`, `offline_sync_queue`, `pos_invoices`, `shift_cashups`, `audit_logs`, `approval_requests`.
+Includes a read-only SQL guard (`SELECT`/`WITH`/`PRAGMA`/`EXPLAIN` only), synchronous state flush (`flushStateToSqliteSync`) before `.sqlite` export, bi-directional `.sqlite` import hydration (`readStateFromSqlite` + `ensureOptionalColumns` for legacy 24-table snapshots), and Vitest `jsdom` compatibility via `fs.readFileSync`.
 
 ---
 
@@ -149,7 +151,7 @@ Includes a read-only SQL guard (`SELECT`/`WITH`/`PRAGMA`/`EXPLAIN` only), `.sqli
 7. **`tkms` — TKMS & SRO Ontology**: 68 bilingual `@en`/`@id` playbooks (`sroCanonical.json`), 35 SKOS glossary terms, interactive 10-edge Topology SVG (`overflow-x-auto`), SQL/SHACL `S2`-aligned 8 `EOLState`s & Diode/Quartet reference, Ticket-to-KB flywheel + **Edit/Delete KB Claim** forms + Lead Tech/Owner **KB Claim Approval**, Cited RAG Bench Copilot w/ Strict Abstention, Link-First vs. Multimodal Ingestion (`tkmsMode`), and live `VisitSnapshot` JSON-LD Section 10 validator.
 8. **`channels` — Extended Channels & Customer Portal**: Mobile-frame Customer Portal preview + simulated WhatsApp/SMS/Email outbox (`commsChannel`), Mail-In, On-Site, Trade-In/Refurb (80-pt + NIST SP 800-88 wipe cert), B2B Fleet, Loaner (`LOAN-01`), L4 Outsource (`OUT-01`), plus **Create / Edit / Archive Channel Order** `FormSheet`s.
 9. **`analytics` — Analytics, KPIs & Commissions**: Mobile-responsive KPI cards (P50/P90 TAT excluding holds, FPY, Escape rate, Stock Turns), Rework Pareto chart, role-based financial masking (hidden for `front_desk`, `lead_tech`, `tech_*`, `qc_tester`, `warehouse`; visible for `owner`, `superadmin`, `procurement`), Technician Commission Calculator, and Accounting/Tax CSV exports (`Jurnal`, `Accurate`, `Coretax`, `QuickBooks`, `Xero`).
-10. **`admin` — Admin, Audit & Policy Lab**: 8 Contesting Policy toggles, **Users & Roles CRUD** tab (`createUser`, `updateUser`, `toggleUserActive`), **Approvals Console** tab (`decideApproval`), **Superadmin-gated SQLite WASM DB Inspector** (24 table counts, read-only SQL runner, `.sqlite` export/import, Reset Demo DB), Hash-Chain Audit Log + integrity verifier, Offline PWA Sync Queue Simulator, and UU PDP No. 27/2022 DSR PII Erasure.
+10. **`admin` — Admin, Audit & Policy Lab**: 8 Contesting Policy toggles, **Users & Roles CRUD** tab (`createUser`, `updateUser`, `toggleUserActive`), **Approvals Console** tab (`decideApproval`), **Superadmin-gated SQLite WASM DB Inspector** (27 table counts, read-only SQL runner, bi-directional `.sqlite` export/import, Reset Demo DB), FIPS 180-4 SHA-256 Hash-Chain Audit Log + integrity verifier, Offline PWA Sync Queue Simulator, and UU PDP No. 27/2022 DSR PII Erasure.
 
 ---
 
@@ -175,6 +177,6 @@ Includes a read-only SQL guard (`SELECT`/`WITH`/`PRAGMA`/`EXPLAIN` only), `.sqli
 
 ## 7. Verification & GitHub Pages Deployment
 - **Typecheck**: `npm.cmd run typecheck` (`tsc -b --noEmit`) — exit 0
-- **Tests**: `vitest run` — **14 test files, 81 tests passing** (`sqliteEngine`, `shopStore`, `rbac`, `moduleLoader`, plus all 10 modules)
+- **Tests**: `vitest run` — **14 test files, 88 tests passing** (`sqliteEngine`, `shopStore`, `rbac`, `moduleLoader`, plus all 10 modules)
 - **Production Pages Build**: `npm.cmd run build:pages` (`vite build --base=/budi-repairshop-1/`) outputting `dist/index.html` and `dist/sql-wasm.wasm`
 - **Live URL**: https://dapih.github.io/budi-repairshop-1/ (deployed via `.github/workflows/deploy-pages.yml`)
