@@ -23,14 +23,14 @@ Use the table below to jump straight to the guide that matches what you need rig
 | Learn how a typical shift works for your specific job role | [Workflows by Role](./workflows-by-role.md) |
 | Follow step-by-step instructions for one specific task | [Task How-To Guides](./how-to-guides.md) |
 | Understand why safety gates, 9 roles, and shop policies exist | [Concepts and Principles](./concepts-and-principles.md) |
-| Walk through all 9 pre-seeded shop scenarios and Policy Lab tips | [Scenario Walkthroughs and Tips](./walkthroughs-and-tips.md) |
+| Walk through all 9 pre-seeded shop scenarios and Shop Settings tips | [Scenario Walkthroughs and Tips](./walkthroughs-and-tips.md) |
 | Look up any screen, tab, status badge, or role permission | [Product Feature Reference](./feature-reference.md) |
 | Fix an error message, reset demo data, or check prototype limits | [Troubleshooting and FAQ](./troubleshooting-and-faq.md) |
 | Look up a repair term like `BER`, `LCI`, or `QC-2` | [Domain Glossary](../../GLOSSARY.md) |
 
 ## Who This Guide Is For
 
-Budi Repair Shop separates daily work across 9 actor interfaces so every person sees only the screens and approvals relevant to their job. Every seeded demo account uses the password `budi123`, or you can tap its card under **1-Click Quick Demo Login (9 Actors)** on the login screen (`#/login`). The login screen presents **9 actor cards** (including Tech L3 Budi) plus **3 quick chips** for Tech L1, L2, and L4, totaling **12 seeded demo accounts**.
+Budi Repair Shop separates daily work across 9 actor interfaces so every person sees only the screens and approvals relevant to their job. Every seeded demo account uses the password `budi123`, or you can launch a role directly from the **4 starter persona cards** (with **Sari (Front Desk CS)** highlighted as **Recommended Start**) or expand **Explore All 12 Shop & Admin Roles** on the login screen (`#/login`), covering all **12 seeded demo accounts**.
 
 | Actor Interface | Demo Account Name | Username | What You Do Here |
 | --- | --- | --- | --- |
@@ -57,7 +57,7 @@ You do not need to install desktop software, create a cloud account, or configur
 
 These guidelines follow consistent formatting and accessibility conventions so every reader can follow them reliably on screen or with assistive technology.
 
-- Exact buttons, tabs, field labels, and screen badges appear in **bold** (for example, select **Process Split Checkout** or open **3. Handover & Warranty**).
+- Exact buttons, tabs, field labels, and screen badges appear in **bold** (for example, select **Process Split Checkout** or open **2. Checkout & Handover**).
 - Ticket numbers, usernames, routes, and system codes appear in inline code (for example, `TKT-2026-007`, `cs_sari`, `#/pos`).
 - Critical safety and compliance rules appear in **bold** so life-safety warnings (such as **never using a heat gun on a swollen battery**) stand out immediately.
 - Instructions always identify controls by their exact text label rather than color or screen position alone, so every step works reliably on mobile phones, tablets, desktops, and screen readers.

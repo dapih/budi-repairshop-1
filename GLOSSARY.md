@@ -33,7 +33,7 @@ Canonical vocabulary for the **Budi Repair Shop** prototype, aligned with **SRO 
 
 ## 9-Actor RBAC Roles
 
-- **`Superadmin`**: Root platform access across all branches, all 10 modules, User/Role CRUD, Contesting Policy Lab, SQLite WASM DB Inspector, and View-As role impersonation.
+- **`Superadmin`**: Root platform access across all branches, all 10 modules, User/Role CRUD, Shop Operating Policies, System Diagnostics (Offline Sync & SQLite WASM DB Inspector), and View-As role impersonation.
 - **`Owner / Manager`**: Multi-branch oversight, financial margins, analytics, commissions, cash-up, and commercial approvals (Purchase Orders, Stock Opname variances, `Rp 0` Warranty Return coverage).
 - **`Front Desk / Cashier (CS)`**: Counter intake, Layer 0.5 triage, quoting, split POS checkout, handover, and customer comms (cost/margin fields masked).
 - **`Lead Technician`**: Supervises `L1`–`L4` technicians and `QC / Tester`s, assigns/reassigns bench queue, reviews timebox escalations & `SHOP_DAMAGE` breakage, and approves QA pre-existing exceptions & KB claim promotions.

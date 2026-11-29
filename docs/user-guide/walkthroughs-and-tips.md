@@ -4,11 +4,11 @@ This guide walks you through all 9 pre-seeded Indonesian repair scenarios (`TKT-
 
 ## Before You Start
 
-Open the live prototype or local build and review two navigation habits that keep every walkthrough smooth. All 12 seeded accounts use the universal demo password `budi123` on the login screen (`#/login`), and you can sign in with a single click from the **1-Click Quick Demo Login (9 Actors)** cards or the **Technician Skill Tiers (L1–L4 Quick Switch)** chips. If you change data during a walkthrough and want a clean slate, sign in as `superadmin` or `owner` and select **Reset Demo DB** in the top navigation bar (or in the mobile **Menu** drawer).
+Open the live prototype or local build and review two navigation habits that keep every walkthrough smooth. All 12 seeded accounts use the universal demo password `budi123` on the login screen (`#/login`), and you can launch a role directly from the **4 starter persona cards** or expand **Explore All 12 Shop & Admin Roles**. If you change data during a walkthrough and want a clean slate, sign in as `superadmin` or `owner`, open **Demo Tools** in the top navigation bar (or the mobile **Menu** drawer), select **Reset Demo DB**, and confirm in the dialog.
 
 ## Guided Walkthroughs of the 9 Pre-Seeded Scenarios
 
-Each pre-seeded ticket demonstrates a distinct operational, safety, legal, quality, or commercial gate from the Smartphone Repair Ontology (SRO) v2.1.0 specification. Select the active ticket from the **Active Ticket** dropdown in the context bar or from each module's ticket selector to jump directly into the scenario.
+Each pre-seeded ticket demonstrates a distinct operational, safety, legal, quality, or commercial gate from the Smartphone Repair Ontology (SRO) v2.1.0 specification. Jump to any ticket using the topbar quick search (`Ctrl/Cmd+K`) or each module's local ticket selector.
 
 ### Scenario 1: `TKT-2026-001` — Swollen Li-ion Battery SafetyHold & B3 Hazmat Gate
 
@@ -28,7 +28,7 @@ This scenario demonstrates how Layer 0.5 safety triage locks out unsafe power-on
 
 This scenario demonstrates technician skill-tier enforcement (L1–L4) and board-level microsoldering diagnostics on Siti Nurhaliza's liquid-damaged Apple iPhone 13 Pro (`KB-C04-02`, required skill `L4`). The ticket includes seeded Direct Current Power Supply (DCPS) and Diode Mode readings (`0.002V` dead short on `VDD_MAIN`) and links to a donor board carrying Power Management IC (PMIC) `U3300`.
 
-1. Sign in as **Andi (Tech L2)** (`tech_andi`) from the **Technician Skill Tiers (L1–L4 Quick Switch)** chips on `#/login`.
+1. Sign in as **Andi (Tech L2)** (`tech_andi`) by expanding **Explore All 12 Shop & Admin Roles** on `#/login`.
 2. In **Bench** (`#/bench`), choose `TKT-2026-002` in **Select bench ticket**.
 3. Check the **Technician Skill Tier** banner showing **L2 Modular Swap**, **Ticket Requires: L4**, and the **Exceeds Tier L2** warning badge.
 4. Scroll through the **Hypothesis & Telemetry** tab and observe the **KB-C04-02** warning requiring current-limited, voltage-capped injection only after `redOnGround` Diode Mode screening.
@@ -44,7 +44,7 @@ This scenario demonstrates technician skill-tier enforcement (L1–L4) and board
 This scenario demonstrates how a multi-tier quotation flows from the workshop counter to the mobile Customer Portal (`#/portal`) and immediately resumes the workshop SLA upon customer e-signature. The seeded ticket is Dimas Wijaya's Apple iPhone 14 Pro Max with a shattered OLED screen (`KB-C01-01`) and three quotation tiers: **Genuine OEM OLED Assembly** (`Rp 4.800.000`, 180-day warranty), **Refurbished OEM OLED** (`Rp 3.200.000`, 90-day warranty), and **Aftermarket High Soft OLED (120Hz)** (`Rp 1.850.000`, 30-day warranty).
 
 1. Sign in as **Sari (Front Desk CS)** (`cs_sari`) and open **Quoting & POS** (`#/pos`).
-2. Select `TKT-2026-003` from the quick-ticket buttons at the top of **1. Quoting & BER**.
+2. Select `TKT-2026-003` from the **Select Ticket** dropdown on **1. Quotes & Repair Value**.
 3. Inspect the three tier cards and notice the **Cost/Margin Hidden** badge — Front Desk sees customer-facing totals, warranty days, and estimated hours, while internal parts cost and labor margin remain hidden.
 4. Notice the **Quotation v1 • SENT** badge and verify in **Ops Hub** (`#/ops`) that `TKT-2026-003` is in **Awaiting Approval** with **SLA Auto-Pause** active.
 5. Select **Sign Out** and sign in as **Dimas Wijaya (Customer)** (`customer_dimas`) to open the standalone mobile **Budi Repair Tracker** (`#/portal`).
@@ -89,47 +89,46 @@ This scenario demonstrates the Intake-vs-QA Baseline Diff Engine and Four-Eyes a
 
 1. Sign in as **Nadia (QC / Tester)** (`qc_nadia`), which opens directly to **QA / QC** (`#/qa`).
 2. Select **Jump to TKT-2026-006 (QA)** (or select `TKT-2026-006` in **Select QA Ticket**).
-3. Inspect the **Four-Eyes Authority** banner: as **QC / Tester**, Nadia owns independent **Sign Off QC-2** and rework rejection, cannot sign **Sign Off QC-1**, and cannot waive regressions herself.
-4. Read the **REGRESSION HARD BLOCK** alert listing `Primary Bottom Microphone (pass → fail)` and the **Pending QA Exception Approval** card (`APR-2026-003`) awaiting Lead Tech or Owner decision.
-5. Scroll to **3-Tier Sign-Off & Hygiene / Legal Release Gate** and select **Sign Off QC-2** to observe the hard-gate refusal: `Regression Hard Block: intake pass item failed in QA. Route to Internal Rework.`
-6. To test the **Internal Rework** path, select **Open Rework Sheet** in the **REGRESSION HARD BLOCK** banner, pick a **Coded Root Cause** (such as `PART_DEFECT — Defective Part`), review **Bench Rework Instructions**, and select **Confirm Internal Rework**.
-7. Observe `TKT-2026-006` moving back to **In Repair** with a **Rework #1 (PART_DEFECT)** badge, and verify the rework count appears in **Analytics** (`#/analytics`) under **Rework Pareto by Cause Code**.
+3. On **Step 1 · 4-Valued Functional Inspection**, inspect the **Four-Eyes Authority** banner: as **QC / Tester**, Nadia owns independent **Sign Off QC-2** and rework rejection, cannot sign **Sign Off QC-1**, and cannot waive regressions herself.
+4. Read the **REGRESSION HARD BLOCK** alert listing `Primary Bottom Microphone (pass → fail)` and advance to **Step 2 · Issue Disposition & OEM Calibration**, where the **Pending QA Exception Approval** card (`APR-2026-003`) awaits Lead Tech or Owner decision.
+5. Advance to **Step 3 · Seal, Disclosures & Final Sign-Off** and verify that **Sign Off QC-2** enforces the regression hard-gate block until the failure is fixed or waived.
+6. To test the **Internal Rework** path, return to **Step 2**, pick a **Coded Root Cause** (such as `PART_DEFECT — Defective Part`), review **Bench Rework Instructions**, and select **Send to Internal Rework**.
+7. Observe `TKT-2026-006` moving back to **In Repair** with a **Rework #1 (PART_DEFECT)** badge, and verify the rework count appears in **Analytics** (`#/analytics`) -> **Overview** under **Rework Pareto by Cause Code**.
 8. Alternatively, reset or stay before rework, sign in as **Arif (Lead Technician)** (`lead_arif`), open **QA / QC** (`#/qa`) on `TKT-2026-006`, select **Review & Decide Exception** on `APR-2026-003`, enter decision notes, and choose **Approve** (releases to **Ready for Pickup** with a recorded waiver) or **Reject** (returns to **In Repair**; rejection reason is mandatory).
 
-### Scenario 7: `TKT-2026-007` — Split Cash + QRIS Checkout, Receipts, OTP Handover & Passcode Auto-Purge
+### Scenario 7: `TKT-2026-007` — Split Cash + QRIS Checkout, Receipts, Masked OTP Handover & Passcode Auto-Purge
 
 This scenario demonstrates the full front-counter pickup flow on Taufik Hidayat's POCO F5 (`KB-C02-01`, `Rp 500.000`), which has passed QC-1 and QC-2 and is **Ready for Pickup** with One-Time Password (OTP) `4829` and a stored passcode vault token (`AES256-VAULT-7C11`).
 
 1. Sign in as **Sari (Front Desk CS)** (`cs_sari`) and open **Quoting & POS** (`#/pos`).
-2. Select `TKT-2026-007` from the quick-ticket buttons and open **2. Unified POS & Cash-Up**.
-3. Optionally add a retail accessory such as **+ Ceramic Tempered Glass (Rp 120.000)** and observe **Subtotal**, **PPN (11% included)**, and **Total Due** updating live.
-4. Select the **50% Cash + 50% QRIS** quick-split button to populate both payment fields automatically, then select **Process Split Checkout**.
-5. Observe the **Paid • INV-2026-100** badge appear, then select **Thermal Receipt (80mm)** and **Formal Invoice PDF** to preview both customer documents.
-6. Switch to **3. Handover & Warranty**.
-7. Note that **DeviceAccess Passcode Vault** currently displays **Stored (AES256-VAULT-7C11)** and **Digital Warranty Card** displays **PREVIEW**.
-8. Verify all four **Customer Co-Test Confirmation** checkboxes are checked, enter `4829` in **Handover OTP code**, and select **Complete Handover**.
-9. Observe the confirmation message `Handover verified! DeviceAccess passcode purged and Digital Warranty Card issued.`, **DeviceAccess Passcode Vault** flipping to **Purged / Cleared**, **Digital Warranty Card** updating to **ISSUED / ACTIVE** (with the IP67/IP68 non-recertification notice), and `TKT-2026-007` closing to **Closed**.
+2. Select `TKT-2026-007` from the **Select Ticket** dropdown and open **2. Checkout & Handover**.
+3. On **Step 1 · Bill & Add-Ons**, optionally add (or remove) a retail accessory such as **Ceramic Tempered Glass (Rp 120.000)** and observe **Subtotal**, **PPN (11% included)**, and **Total Due** updating live, then click **Continue to Payment**.
+4. On **Step 2 · Split Payment & Receipt**, select **50% Cash + 50% QRIS** to populate both payment fields automatically, then select **Process Split Checkout**.
+5. Observe the **Paid • INV-2026-100** badge appear, preview **Thermal Receipt (80mm)** or **Formal Invoice PDF**, and click **Continue to Handover**.
+6. On **Step 3 · Handover & Warranty**, note that **DeviceAccess Passcode Vault** currently displays **Stored (AES256-VAULT-7C11)** and **Digital Warranty Card** displays **PREVIEW**.
+7. Check all four **Customer Co-Test Confirmation** boxes (strictly unchecked by default), click **Show OTP** if needed to inspect the masked demo code (`4829`), enter `4829` in **Handover OTP code**, and select **Complete Handover**.
+8. Observe the confirmation message, **DeviceAccess Passcode Vault** flipping to **Purged / Cleared**, **Digital Warranty Card** updating to **ISSUED / ACTIVE** (with the IP67/IP68 non-recertification notice), and `TKT-2026-007` closing to **Closed**.
 
 ### Scenario 8: `TKT-2026-008` — Linked `Rp 0` Warranty Return & Owner Approval
 
 This scenario demonstrates immutable warranty-return handling on Ayu Lestari's Samsung Galaxy A52s 5G. Instead of reopening closed ticket `TKT-2026-000`, the shop created a linked ticket (`TKT-2026-008`, `priorTicketId: TKT-2026-000`) booked at `Rp 0` with an active Owner approval request (`APR-2026-004`).
 
 1. Sign in as **Pak Hendra (Owner)** (`owner`) and open **Quoting & POS** (`#/pos`).
-2. Select `TKT-2026-008` from the quick-ticket buttons and open **2. Unified POS & Cash-Up** to verify the repair line reads `Warranty Claim (Rp 0)` with **Total Due** at `Rp 0`.
-3. Switch to **3. Handover & Warranty** and scroll to **Rp 0 Warranty Coverage Approvals**.
+2. Select `TKT-2026-008` from **Select Ticket** and open **2. Checkout & Handover** to verify the repair line reads `Warranty Claim (Rp 0)` with **Total Due** at `Rp 0`.
+3. Switch to **3. Warranty Claims** and locate **Rp 0 Warranty Coverage Approvals**.
 4. Locate `APR-2026-004` (**Warranty Return Rp 0 Coverage: TKT-2026-008 (prior TKT-2026-000)**) showing **PENDING** and select **Review Rp 0 Warranty**.
 5. In the **Approve / Reject Rp 0 Warranty Coverage** dialog, enter an optional note (for example, `Tamper seal intact, within 30-day warranty`) and select **Approve**.
 6. Observe the status badge change to **APPROVED** with `Decided by Pak Hendra (Owner)` logged to the tamper-evident audit chain.
-7. To test creating a brand-new linked warranty return from another ticket, select `TKT-2026-007`, enter a reason under **Open Linked Warranty Return (Rp 0)**, and select **Open Linked Warranty Return (Rp 0)** — a new ticket (`TKT-2026-010`) opens at `Rp 0` alongside a fresh pending Owner approval request.
+7. To test creating a brand-new linked warranty return from another ticket, walk through the 2-step **Open Linked Warranty Return (Rp 0)** wizard on `TKT-2026-007` — a new ticket (`TKT-2026-010`) opens at `Rp 0` alongside a fresh pending Owner approval request.
 
 ### Scenario 9: `TKT-2026-009` — EconomicDeath (BER) Threshold & Trade-In Conversion
 
 This scenario demonstrates how the prototype calculates the Beyond Economical Repair (BER) ratio and guides staff to offer a Trade-In or Refurbishment path instead of an uneconomical board repair. The seeded device is Bambang Pamungkas's Apple iPhone X (`KB-C04-03`, market value `Rp 2.800.000`, repair quote `Rp 2.100.000` — `75%`, which exceeds the `65%` BER threshold).
 
 1. Sign in as **Sari (Front Desk CS)** (`cs_sari`) and open **Quoting & POS** (`#/pos`).
-2. Select `TKT-2026-009` from the quick-ticket buttons on **1. Quoting & BER**.
-3. Inspect the **EconomicDeath (BER) Check — Apple iPhone X** card showing the **BER Alert: 75% > 65%** badge and the exact comparison `Rp 2.100.000 vs. Market Value: Rp 2.800.000`.
-4. Select **Offer Trade-In / Refurbish** to queue a WhatsApp trade-in offer and observe the status confirmation `Trade-In / Refurbish offer queued for Bambang Pamungkas (75% BER).`
+2. Select `TKT-2026-009` from **Select Ticket** on **1. Quotes & Repair Value**.
+3. Inspect the alert banner showing **Repair Exceeds 65% of Device Value (75% ratio)** (`Rp 2.100.000 vs. Market Value: Rp 2.800.000`).
+4. Select **Offer Trade-In / Refurbish** to queue a WhatsApp trade-in offer and observe the status confirmation.
 5. Open **Channels** (`#/channels`) and select the **Trade-In & Refurb** tab to inspect how accepted trade-in devices are graded (`80-Pt Diagnostic`), wiped with a **NIST SP 800-88 Wipe Certificate** (select **Preview Certificate** on `CHN-REFURB-01`), and routed to either **Refurbish Retail SKU** or **Donor Part Harvesting**.
 
 ## Bonus Governance, Policy & Compliance Walkthroughs
@@ -141,12 +140,12 @@ Run these four short tours to verify multi-role approvals, policy switching, Ind
 The prototype seeds 5 pending approval requests that demonstrate separation of duties across Owner, Lead Tech, and Superadmin roles.
 
 1. Sign in as **Pak Hendra (Owner)** (`owner`) and notice the **5 Approvals** notification pill in the top bar (Owners can decide commercial and technical approvals).
-2. Open **Admin & Policy** (`#/admin`) and select the **Approvals** tab to view all 5 pending cards:
-   - `APR-2026-001` (`purchase_order`): 3x iPhone 14 Pro Max OLED OEM (`Rp 10.800.000`) requested by Maya (Procurement).
-   - `APR-2026-002` (`stock_opname`): `SKU-IP13-OLED` `-1 unit` variance (`OPN-2026-001`) requested by Agus (Warehouse).
-   - `APR-2026-003` (`qa_exception`): `TKT-2026-006` S23 Ultra Mic exception requested by Nadia (QC / Tester).
-   - `APR-2026-004` (`warranty_claim`): `TKT-2026-008` `Rp 0` warranty return requested by Sari (Front Desk CS).
-   - `APR-2026-005` (`kb_claim`): `CLM-001` PMIC U3300 claim promotion requested by Budi (Tech L3 Microsolder).
+2. Open **Admin & Settings** (`#/admin`) — it lands directly on the **Approvals** tab filtered to **Pending**, showing all 5 pending cards with plain-language kind badges:
+   - `APR-2026-001` (**Purchase Order**): 3x iPhone 14 Pro Max OLED OEM (`Rp 10.800.000`) requested by Maya (Procurement).
+   - `APR-2026-002` (**Stock Count Adjustment**): `SKU-IP13-OLED` `-1 unit` variance (`OPN-2026-001`) requested by Agus (Warehouse).
+   - `APR-2026-003` (**Quality Check Exception**): `TKT-2026-006` S23 Ultra Mic exception requested by Nadia (QC / Tester).
+   - `APR-2026-004` (**Warranty Return (Rp 0)**): `TKT-2026-008` `Rp 0` warranty return requested by Sari (Front Desk CS).
+   - `APR-2026-005` (**Repair Guide Promotion**): `CLM-001` PMIC U3300 claim promotion requested by Budi (Tech L3 Microsolder).
 3. Select **Review & Decide** on `APR-2026-002` and click **Approve** — verify in **Inventory** (`#/inventory`) that `SKU-IP13-OLED` on-hand quantity at `jkt-pusat` updated to `3` and an `ADJUST` movement appeared in the stock ledger.
 4. Select **Review & Decide** on `APR-2026-001` and try clicking **Reject** without typing a reason — observe the validation message `Rejection reason is mandatory.`
 5. Sign in as **Arif (Lead Technician)** (`lead_arif`) and open **Ops Hub** (`#/ops`) to verify that Lead Tech only sees the 2 technical approvals (`APR-2026-003` and `APR-2026-005`) in the **Pending Approvals Queue**, while commercial approvals stay restricted to Owner and Superadmin.
@@ -155,25 +154,25 @@ The prototype seeds 5 pending approval requests that demonstrate separation of d
 
 This tour shows how one policy toggle adapts the entire application from a multi-staff branch shop to a one-person counter.
 
-1. Sign in as **Pak Hendra (Owner)** (`owner`) and inspect the navigation sidebar — in default `Multi-Role Branch` mode, Owner sees 6 modules (**Ops Hub**, **Quoting & POS**, **Inventory**, **Channels**, **Analytics**, **Admin & Policy**) and does not see **Intake**, **Bench**, **QA / QC**, or **TKMS & SRO**.
-2. Open **Admin & Policy** (`#/admin`) on the **Policies, Audit & Sync** tab.
+1. Sign in as **Pak Hendra (Owner)** (`owner`) and inspect the navigation sidebar — in default `Multi-Role Branch` mode, Owner sees 6 modules (**Ops Hub**, **Quoting & POS**, **Inventory**, **Channels**, **Analytics**, **Admin & Settings**) and does not see **Intake**, **Bench**, **QA / QC**, or **TKMS & SRO**.
+2. Open **Admin & Settings** (`#/admin`) and select the **Shop Settings** tab.
 3. Under **1. Shop Operating Mode**, select **Solo Counter**.
-4. Immediately observe the sidebar expand to all 10 modules and the context-bar policy badge switch from **Multi-Role** to **Solo Counter**.
-5. Open **Ops Hub** (`#/ops`) and inspect the **Solo-Counter Unified View** banner at the top, giving you one-click **Jump Intake**, **Jump Bench**, and **Jump POS** buttons plus direct links to tickets awaiting customer approval.
-6. Switch **1. Shop Operating Mode** back to **Multi-Role Branch** in **Admin & Policy** when you want to test strict role boundaries again.
+4. Immediately observe the sidebar expand to all 10 modules.
+5. Open **Ops Hub** (`#/ops`) and inspect the **Solo-Counter Unified View** cockpit at the top, giving you one-click **Jump Intake**, **Jump Bench**, and **Jump POS** buttons plus direct links to tickets awaiting customer approval.
+6. Switch **1. Shop Operating Mode** back to **Multi-Role Branch** in **Admin & Settings** -> **Shop Settings** when you want to test strict role boundaries again.
 
 ### Bonus 3: UU PDP No. 27/2022 PII Erasure & DJP Coretax CSV Redaction
 
 This tour demonstrates how the prototype anonymizes customer Personal Identifiable Information (PII) under Indonesia's Personal Data Protection Law (UU PDP No. 27/2022) without destroying statutory financial ledgers.
 
 1. Sign in as **Pak Hendra (Owner)** (`owner`) and open **Quoting & POS** (`#/pos`).
-2. Process a quick checkout on `TKT-2026-007` (Taufik Hidayat) in **2. Unified POS & Cash-Up** so an invoice exists for `CUST-007`.
-3. Open **Admin & Policy** (`#/admin`) on **Policies, Audit & Sync** and scroll to **UU PDP No. 27/2022 DSR Erasure**.
+2. Process a quick checkout on `TKT-2026-007` (Taufik Hidayat) in **2. Checkout & Handover** so an invoice exists for `CUST-007`.
+3. Open **Admin & Settings** (`#/admin`) -> **Compliance & Audit** and scroll to **UU PDP No. 27/2022 DSR Erasure**.
 4. Choose `CUST-007 — Taufik Hidayat (TKT-2026-007)` in **Select Customer Record** and note that **Statutory Invoices** shows `1 (Rp 500.000)`.
-5. Select **Execute DSR PII Erasure**.
+5. Select **Execute DSR PII Erasure**, review the confirmation dialog listing the retained statutory tickets and invoices, enter a mandatory **Legal / DSR Reference**, and click **Confirm Erasure**.
 6. Observe **Customer PII Projection** immediately change to `[REDACTED-CUST-007]`, `08XX-XXXX-XXXX`, `redacted@uu-pdp.local`, and badge **PII Redacted**, while **Statutory Invoices** still preserves `1 (Rp 500.000)`.
-7. Open **Analytics** (`#/analytics`), scroll to **Accounting & Tax Export Preview**, and select **DJP Coretax / e-Faktur CSV** (Indonesian tax authority export format) in **Accounting Export Format**.
-8. Inspect the generated CSV row for `TKT-2026-007` and verify the `NAMA` column prints `REDACTED-UU-PDP` while `JUMLAH_DPP` (taxable base) and `JUMLAH_PPN` remain intact for tax reporting.
+7. Open **Analytics** (`#/analytics`) -> **Tax & Accounting Export**, and select **DJP Coretax / e-Faktur CSV** (Indonesian tax authority export format) in **Accounting Export Format**.
+8. Inspect the preview table (or **Raw CSV Text**) for `TKT-2026-007` and verify the `NAMA` column prints `REDACTED-UU-PDP` while `JUMLAH_DPP` (taxable base) and `JUMLAH_PPN` remain intact for tax reporting.
 
 ### Bonus 4: Testing Cited RAG Bench Copilot & Strict Abstention
 
@@ -181,7 +180,7 @@ This tour demonstrates how the Technical Knowledge Management System (TKMS) Retr
 
 1. Sign in as **Budi (Tech L3 Microsolder)** (`tech_budi`), open **TKMS & SRO** (`#/tkms`), and select the **Claims Flywheel & RAG Copilot** tab.
 2. In **Cited RAG Bench Copilot**, enter `swollen battery` and select **Query KB**.
-3. Observe the grounded result displaying **Grounded Citations Found**, a **Confidence** badge, clickable `[KB-C02-02]` citation cards, and an **Inspect** link that opens the full bilingual playbook modal.
+3. Observe the grounded result displaying **Grounded Citations Found**, a **Confidence** badge, clickable `[KB-C02-02]` citation cards (and any matching field claims), and an **Inspect** link that opens the inline Master-Detail Playbook Reader.
 4. Next, clear the input, enter an out-of-domain query such as `quantum carburetor calibration`, and select **Query KB**.
 5. Observe the refusal banner **Strict Abstention / Refusal — Insufficient Grounded Evidence** (`0% grounded match`) and verify that the query is appended to the **Zero-Hit Backlog** list for ontologist review.
 
@@ -199,19 +198,19 @@ Select the **EN** / **ID** language toggle button in the top navigation bar on a
 
 ### 3. Use 10" Tablet Split-View on the Bench
 
-In **Bench** (`#/bench`), select **10" Tablet Split-View** so the **SRO KB Guide**, **Interactive SVG Screw Map**, and **Diode Mode Reference** stay pinned beside your active diagnostic or execution checklist on widescreen displays and landscape tablets.
+In **Bench** (`#/bench`), select **10" Tablet Split-View** so the **SRO KB Guide**, keyboard-accessible **Interactive SVG Screw Map**, and **Diode Mode Reference** stay pinned beside your active diagnostic or execution checklist on widescreen displays and landscape tablets.
 
-### 4. Test Abandoned Device Aging Buckets in One Click
+### 4. Test Uncollected Device Aging Buckets in One Click
 
-Open **Quoting & POS** (`#/pos`) and select **4. Abandoned Aging (>30/60/90d)**. Use the **Live Age**, **+35d Sim**, **+65d Sim**, and **+95d Sim** simulation buttons to move all seeded tickets across the **>30d (Reminder)**, **>60d (Storage Fee)**, and **>90d (Hibernation EOL)** buckets and test **Send Notice** without changing your computer clock.
+Open **Quoting & POS** (`#/pos`) and select **4. Uncollected Devices**. Toggle the simulation controls (**Live Age**, **+35d Sim**, **+65d Sim**, and **+95d Sim**) to move all seeded tickets across the **>30d (Reminder)**, **>60d (Storage Fee)**, and **>90d (Unclaimed / Hibernation)** buckets and test **Send Notice** without changing your computer clock.
 
 ### 5. Export, Inspect, and Restore `.sqlite` Snapshots
 
-As **Superadmin Root** (`superadmin`), open **Admin & Policy** (`#/admin`) and select the **SQLite DB** tab to flush pending changes immediately and download the complete 27-table browser database via **Export .sqlite** (`budi-repair-shop.sqlite`), or run read-only `SELECT`, `WITH`, `PRAGMA`, and `EXPLAIN` queries. Selecting **Import .sqlite** restores an uploaded `.sqlite` snapshot (including older 24-table backups) directly into your live workshop screens and persists it across subsequent clicks and page reloads.
+As **Superadmin Root** (`superadmin`), open **Admin & Settings** (`#/admin`) -> **System Diagnostics** (or click **Demo Tools** -> **Open DB Inspector** in the topbar) to flush pending changes immediately and download the complete 27-table browser database via **Export .sqlite** (`budi-repair-shop.sqlite`), or run read-only `SELECT`, `WITH`, `PRAGMA`, and `EXPLAIN` queries. Selecting **Import .sqlite** and confirming in the dialog restores an uploaded `.sqlite` snapshot (including older 24-table backups) directly into your live workshop screens and persists it across subsequent clicks and page reloads.
 
 ### 6. Recover Cleanly With Reset Demo DB
 
-Whenever you finish testing destructive actions — such as archiving tickets, erasing customer PII under UU PDP, or exhausting stock — select **Reset Demo DB** in the top navigation bar (or in the mobile **Menu** drawer), available to both `owner` and `superadmin`. As `superadmin` only, you can also select **Reset Demo DB** on **Admin & Policy** → **SQLite DB** (that tab is restricted to `superadmin`). Resetting restores all 9 seeded tickets, 12 accounts, 5 SKUs, 5 pending approvals, and 8 default policies while keeping your current session signed in.
+Whenever you finish testing destructive actions — such as archiving tickets, erasing customer PII under UU PDP, or exhausting stock — open **Demo Tools** in the top navigation bar (or the mobile **Menu** drawer), click **Reset Demo DB**, and confirm in the dialog (available to both `owner` and `superadmin`; as `superadmin`, it is also available inside **Admin & Settings** -> **System Diagnostics**). Resetting restores all 9 seeded tickets, 12 accounts, 5 SKUs, 5 pending approvals, and 8 default policies while keeping your current session signed in.
 
 ## Next Steps
 

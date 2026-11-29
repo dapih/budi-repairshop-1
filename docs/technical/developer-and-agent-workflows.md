@@ -38,8 +38,8 @@ Keep permission flags centralized in `ACTOR_SHELLS` and enforce business gates i
 
 Keep global chrome translations in `translations.ts` and ontology content in `sroCanonical.json`.
 
-- **UI chrome strings**: Add matching `en` and `id` keys to `UI_DICT` (or `STAGE_LABELS` / `ROLE_LABELS`) in `prototype/src/i18n/translations.ts`. TypeScript's `Record<Lang, ...>` shape fails compilation if either language omits a key.
-- **Module-specific copy**: Read `const { lang } = useShopStore();` (or `useSafeLang()` inside standalone primitives in `prototype/src/components/UiPrimitives.tsx`) and render bilingual strings (`lang === 'en' ? ... : ...`) with `formatIdr()` for all Indonesian Rupiah (IDR) amounts.
+- **UI chrome strings**: Add matching `en` and `id` keys to `UI_DICT` (or `STAGE_LABELS` / `ROLE_LABELS` / `APPROVAL_KIND_LABELS` / `BOTTOM_NAV_SHORT_LABELS`) in `prototype/src/i18n/translations.ts`. TypeScript's `Record<Lang, ...>` shape fails compilation if either language omits a key. Follow **Human-First Progressive Disclosure** (documented in [`GLOSSARY.md`](../../GLOSSARY.md)): display plain shop wording on frontline/customer surfaces and expose canonical IDs (`KB-*`, `TKT-*`, `EOLState`) progressively in expert views.
+- **Module-specific copy**: Read `const { lang } = useShopStore();` (or `useSafeLang()` inside standalone primitives in `prototype/src/components/UiPrimitives.tsx`) and render bilingual strings (`lang === 'en' ? ... : ...`) with `formatIdr()` for all Indonesian Rupiah (IDR) amounts. Use standardized Indonesian KBBI spelling (`Diagnosis`, `Triase`, `hari` instead of ambiguous `h`).
 - **SRO v2.1.0 corpus refresh**: When upstream `initial-sources/previous-brainstorming/council-results/sro-kb-portal.html` changes, run `npm.cmd run extract:sro` from `prototype/`. Verify the output counts (`14` categories, `68` articles, `8` triage steps, `10` topology edges, `35` glossary terms, `4` skill levels) and confirm `shopStore.test.tsx` still passes the `CorruptedBitFault -> NormativeFault` assertion.
 
 ## Recipe 5: Write & Run Vitest + Testing Library Tests

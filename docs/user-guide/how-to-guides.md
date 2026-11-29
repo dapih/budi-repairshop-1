@@ -6,24 +6,24 @@ Follow these task-oriented procedures to complete any action across all 10 Budi 
 
 Use the login screen and sticky topbar controls to sign in, switch working context, impersonate roles, or reset your browser sandbox.
 
-### Sign in with credentials or 1-click demo login
+### Sign in with credentials or starter persona cards
 
 **Prerequisites:** Open the prototype in your browser at `#/login`.
 
 1. For credential login, type a username such as `cs_sari` into the **Username** field.
 2. Type `budi123` into the **Password** field.
 3. Click **Sign In**.
-4. For 1-click login instead, select any of the 9 role cards under **1-Click Quick Demo Login (9 Actors)** or select a technician chip under **Technician Skill Tiers (L1–L4 Quick Switch)**.
+4. For 1-click demo login instead, select one of the **4 starter persona cards** (with **Sari (Front Desk CS)** marked **Recommended Start**), or expand **Explore All 12 Shop & Admin Roles** to choose any staff or admin account.
 
-**Expected result:** The workspace opens at your role's default module (or `#/portal` for `customer_dimas`) and displays your role title in the topbar.
+**Expected result:** The workspace opens at your role's default module (or `#/portal` for `customer_dimas`) and displays your role title in the single-row topbar.
 
-### Switch language, active branch, or active ticket
+### Switch language, active branch, or search tickets
 
 **Prerequisites:** Sign in as any staff account.
 
 1. Click the language toggle button (**EN** or **ID**) in the topbar to switch between English and Indonesian.
-2. Open the **Branch** dropdown in the context bar and select `Jakarta Pusat — Flagship`, `Jakarta Selatan — Express`, or `Bandung — Dago Hub`.
-3. Open the **Active Ticket** dropdown in the context bar and choose any non-archived ticket.
+2. Open the **Branch** dropdown in the topbar and select `Jakarta Pusat — Flagship`, `Jakarta Selatan — Express`, or `Bandung — Dago Hub`.
+3. Press `Ctrl+K` (or `Cmd+K` on macOS) or click the topbar quick search box to jump directly to any active ticket by ID, customer name, phone, model, or IMEI — or pick a ticket from the local **Select Ticket** dropdown inside **Intake**, **Bench**, **Quoting & POS**, **QA / QC**, or **Inventory**.
 
 **Expected result:** All module labels, shared confirmation dialogs, and Customer Portal notices update to your selected language, and every module synchronizes immediately to the selected branch and ticket.
 
@@ -42,8 +42,8 @@ Use the login screen and sticky topbar controls to sign in, switch working conte
 
 **Prerequisites:** Sign in as `owner` or `superadmin`.
 
-1. Click **Reset Demo DB** in the top navigation bar (or in the mobile **Menu** drawer), available to both `owner` and `superadmin`. As `superadmin` only, you can also click **Reset Demo DB** on **Admin & Policy** -> **SQLite DB** (that tab is restricted to `superadmin`).
-2. Wait for the **SQLite WASM** badge to show `ready`.
+1. Open **Demo Tools** in the topbar (or the mobile **Menu** drawer) and click **Reset Demo DB**. As `superadmin` only, you can also click **Reset Demo DB** on **Admin & Settings** -> **System Diagnostics**.
+2. Review the **Reset Demo Data?** confirmation dialog and click **Confirm Reset**.
 
 **Expected result:** All tickets, inventory, approvals, policies, and **WebAssembly (WASM)** SQLite tables reset to their initial demo seed state while keeping your current session signed in.
 
@@ -132,15 +132,13 @@ Register walk-in devices, capture pre-repair custody baselines, and clear safety
 
 **Prerequisites:** Sign in as `cs_sari` or `superadmin` (or `owner` in **Solo Counter** mode) and open **Intake** (`#/intake`) on the **Walk-In Intake & Custody** tab.
 
-1. In **1. Customer CRM & Device Registry**, fill in **Customer Name \***, **Phone / WhatsApp \***, **Device Brand**, and **Device Model**.
-2. Type a valid 15-digit IMEI into **IMEI 1 (15-digit Luhn & Kemenperin CEIR)** (or check **IMEI_UNVERIFIED (Dead phone)**), then click **Check GSMA / Kemenperin** to simulate Indonesia's Ministry of Industry IMEI registry and global stolen-device check.
-3. In **2. Two-Layer Layman Symptom Mapper (SRO v2.1.0)**, type the complaint or tap a symptom chip (such as `baterai kembung` or `kena air`), select the matching **Smartphone Repair Ontology (SRO)** playbook card, and check **Liquid (T01)** or **Swollen Batt (T02)** if applicable.
-4. In **3. 15-Point Adaptive Pre-Repair Checklist**, choose **Bootable** or **Dead / Locked** and set each functional check (`pass`, `fail`, or `unable_to_test`).
-5. In **4. 2D Cosmetic Wireframe & Custody**, click damaged body zones to cycle condition states, toggle **LCI Triggered (Red)** if the **Liquid Contact Indicator (LCI)** tripped, mark captured photo slots (`1`–`6`), and check any dropped-off accessories.
-6. In **5. ConsentGate & DeviceAccess**, check all applicable customer waivers, choose **Device Access Mode** (when permitted by policy), and type the customer's name in **Customer E-Signature**.
-7. Click **Create Walk-In Ticket & Generate QR Slip** (**Quick Response (QR)**).
+1. On **Step 1 · Customer & Device Details**, enter **Customer Name**, **Phone / WhatsApp**, **Device Brand**, **Device Model**, and a valid 15-digit IMEI into **IMEI 1** (or check **IMEI_UNVERIFIED (Dead phone)**), optionally click **Check GSMA / Kemenperin**, and click **Next**.
+2. On **Step 2 · Safety Screening & Reported Problem**, check **Liquid (T01)** or **Swollen Batt (T02)** if applicable, type or tap a symptom chip (such as `baterai kembung` or `kena air`), select the matching **Smartphone Repair Ontology (SRO)** playbook card so the estimate updates, and click **Next**.
+3. On **Step 3 · Physical Condition & Quick Check**, click damaged zones on the keyboard-accessible 2D cosmetic wireframe, toggle **LCI Triggered (Red)** if tripped, mark captured photo slots (`1`–`6`), choose **Bootable** or **Dead / Locked** on the 15-point checklist, and click **Next**.
+4. On **Step 4 · Screen Unlock & Customer Consent**, choose **Device Access Mode** (respecting active `passcodePolicy`), check customer waivers/consents, type the customer's name in **Customer E-Signature**, and click **Next**.
+5. On **Step 5 · Review & Generate Claim Slip**, verify the captured summary and click **Create Walk-In Ticket & Generate QR Slip** (**Quick Response (QR)**).
 
-**Expected result:** A new ticket is created in `triage_hold` (if liquid or swollen battery is checked) or `diagnosis`, becomes the **Active Ticket**, and displays the **Custody & Triple QR Claim Slip Preview**.
+**Expected result:** A new ticket is created in `triage_hold` (if liquid or swollen battery is checked) or `diagnosis`, persists all captured custody/consent fields, and displays the **Custody & Triple QR Claim Slip Preview**.
 
 ### Run Layer 0.5 safety triage steps T01 to T08
 
@@ -298,37 +296,37 @@ Manage customer pricing, re-consent approvals, split **Point of Sale (POS)** pay
 
 ### Check Beyond Economical Repair ratio and send a Trade-In offer
 
-**Prerequisites:** Sign in as `cs_sari`, `owner`, or `superadmin` and open **Quoting & POS** (`#/pos`) -> **1. Quoting & BER**.
+**Prerequisites:** Sign in as `cs_sari`, `owner`, or `superadmin` and open **Quoting & POS** (`#/pos`) -> **1. Quotes & Repair Value**.
 
-1. Select the target ticket (for example, click **TKT-2026-009** in the quick switcher).
-2. Read the **EconomicDeath (BER) Check** badge (**Beyond Economical Repair (BER)** — displays **BER Alert: &lt;X&gt;% &gt; 65%** when repair cost exceeds 65% of market value).
+1. Select the target ticket from the **Select Ticket** dropdown (for example, `TKT-2026-009`).
+2. Read the repair value alert banner (**Repair Exceeds 65% of Device Value** when the **Beyond Economical Repair (BER)** ratio exceeds 65%).
 3. If the ratio exceeds 65%, click **Offer Trade-In / Refurbish**.
 
 **Expected result:** A trade-in and refurbishment offer queues into the customer notification outbox using the active shop communication channel.
 
 ### Create, revise, reject, or delete a quotation
 
-**Prerequisites:** Open **Quoting & POS** (`#/pos`) -> **1. Quoting & BER** on a ticket without an approved quote.
+**Prerequisites:** Open **Quoting & POS** (`#/pos`) -> **1. Quotes & Repair Value** on a ticket without an approved quote.
 
 1. To create or revise a quote, click **Create Quote** (or **Create / Revise Quote**), fill in **Tier Label**, **Part Grade**, cost/price fields, **Warranty (Days)**, and **ETA (Hours)** (click **+ Add Quotation Tier** or **Remove** as needed), then click **Save Quotation**.
-2. To preview a standardized printout, click **EU Quote Form Preview** and click **Close** when done.
-3. To reject an unapproved quote, click **Reject Quote**, type a mandatory **Rejection Reason**, and click **Confirm Reject**.
-4. To remove an unapproved draft quote, click **Delete Quote**, then click **Delete Quote** in **Delete Unapproved Quotation**.
+2. To preview a standardized printout, click **Quote Summary Preview** and click **Close** when done.
+3. To decline or reject an unapproved quote (with an optional diagnostic fee), click **Decline Quote**, enter a mandatory reason and diagnostic fee, and click **Confirm Decline**.
+4. To remove an unapproved draft quote, click **Delete Quote**, then confirm in **Delete Unapproved Quotation**.
 
-**Expected result:** Saving increments the quotation version (`v+1`), moves the ticket to `awaiting_approval`, and pauses SLA; rejecting moves the ticket to `ready_for_pickup`; deleting clears the draft.
+**Expected result:** Saving increments the quotation version (`v+1`), moves the ticket to `awaiting_approval`, and pauses SLA; declining moves the ticket to `ready_for_pickup`; deleting clears the draft.
 
 ### Approve a Multi-Tier or Single Itemized quotation
 
-**Prerequisites:** Sign in as `cs_sari`, `owner`, or `superadmin` and open **Quoting & POS** (`#/pos`) -> **1. Quoting & BER**. Use this flow when recording a walk-in counter approval; for remote self-service customer approval and e-signature, see [Track progress, decide quotes, and pay QRIS in the standalone Customer Portal](#track-progress-decide-quotes-and-pay-qris-in-the-standalone-customer-portal).
+**Prerequisites:** Sign in as `cs_sari`, `owner`, or `superadmin` and open **Quoting & POS** (`#/pos`) -> **1. Quotes & Repair Value**. Use this flow when recording a walk-in counter approval; for remote self-service customer approval and e-signature, see [Track progress, decide quotes, and pay QRIS in the standalone Customer Portal](#track-progress-decide-quotes-and-pay-qris-in-the-standalone-customer-portal).
 
-1. When **Policy: Multi-Tier Quote** is active, check **Include Secondary Fault (+Rp 250.000)** if needed, then click **Approve &lt;Tier Label&gt;** on the customer's chosen tier (for example, **Genuine OEM**, **Refurbished OEM**, or **Aftermarket High**).
-2. When **Policy: Single Itemized** is active, fill in the cost/price fields and **Warranty (Days)**, click **Send Itemized Quote**, and click **Approve Quote**.
+1. When **Multi-Tier Quote** is active, check **Include Secondary Fault (+Rp 250.000)** if needed, then click **Approve &lt;Tier Label&gt;** on the customer's chosen tier (for example, **Genuine OEM**, **Refurbished OEM**, or **Aftermarket High**).
+2. When **Single Itemized** is active, fill in the cost/price fields and **Warranty (Days)**, click **Send Itemized Quote**, and click **Approve Quote**.
 
 **Expected result:** The quotation marks **Approved**, the ticket moves to `in_repair`, and the SLA clock resumes.
 
 ### Send a mid-repair photo re-consent quotation
 
-**Prerequisites:** Open **Quoting & POS** (`#/pos`) -> **1. Quoting & BER** on an active repair ticket with a newly discovered fault.
+**Prerequisites:** Open **Quoting & POS** (`#/pos`) -> **1. Quotes & Repair Value** on an active repair ticket with a newly discovered fault.
 
 1. Locate **Mid-Repair Photo Re-Consent**.
 2. Describe the secondary finding in **Mid-repair finding note** and enter the extra amount in **Additional cost IDR**.
@@ -338,63 +336,61 @@ Manage customer pricing, re-consent approvals, split **Point of Sale (POS)** pay
 
 ### Decline a quotation and charge a diagnostic fee
 
-**Prerequisites:** Open **Quoting & POS** (`#/pos`) -> **1. Quoting & BER** on an unapproved ticket.
+**Prerequisites:** Open **Quoting & POS** (`#/pos`) -> **1. Quotes & Repair Value** on an unapproved ticket.
 
-1. Locate **Declined / Unrepairable Path**.
-2. Enter the inspection fee in **Diagnostic fee IDR** (default `100000`).
-3. Click **Decline & Charge Diag Fee**.
+1. Click **Decline Quote** to open the unified decline dialog.
+2. Enter the inspection fee in **Diagnostic fee (IDR)** (default `100000`) and a mandatory reason.
+3. Click **Confirm Decline**.
 
 **Expected result:** The quotation marks `declined`, reserved parts release, the ticket moves to `ready_for_pickup`, and POS checkout bills only the diagnostic fee.
 
 ### Process unified repair and retail split checkout
 
-**Prerequisites:** Open **Quoting & POS** (`#/pos`) -> **2. Unified POS & Cash-Up** on an unpaid ticket.
+**Prerequisites:** Open **Quoting & POS** (`#/pos`) -> **2. Checkout & Handover** on an unpaid ticket.
 
-1. Optionally add retail accessories by clicking **+ Ceramic Tempered Glass (Rp 120.000)**, **+ 20W USB-C PD Fast Charger (Rp 250.000)**, or **+ MagSafe Shockproof Case (Rp 150.000)**.
-2. Enter any authorized amount in **Discount (IDR)** (clamped at 15% for `front_desk`) and **Deposit / Credit Applied (IDR)**, then check **Subtotal**, **PPN (11% included)** (**Value-Added Tax (PPN)**), and **Total Due**.
-3. Click **50% Cash + 50% QRIS** or **Full Cash**, or type custom split amounts across **Cash (IDR)**, **QRIS (IDR)** (**Quick Response Code Indonesian Standard (QRIS)**), **Bank Transfer (IDR)**, and **Midtrans / Xendit Link (IDR)**.
-4. Click **Process Split Checkout**.
-5. Click **Thermal Receipt (80mm)** or **Formal Invoice PDF** (**Portable Document Format (PDF)**) to inspect the receipts, then click **Close**.
+1. On **Step 1 · Bill & Add-Ons**, optionally add or remove retail accessories (**Ceramic Tempered Glass**, **20W USB-C PD Fast Charger**, or **MagSafe Shockproof Case**), enter any authorized **Discount (IDR)** (clamped at 15% for `front_desk`) and **Deposit / Credit Applied (IDR)**, verify **Subtotal**, **PPN (11% included)** (**Value-Added Tax (PPN)**), and **Total Due**, then click **Continue to Payment**.
+2. On **Step 2 · Split Payment & Receipt**, click **50% Cash + 50% QRIS** or **Full Cash**, or type custom split amounts across **Cash (IDR)**, **QRIS (IDR)** (**Quick Response Code Indonesian Standard (QRIS)**), **Bank Transfer (IDR)**, and **Midtrans / Xendit Link (IDR)**.
+3. Click **Process Split Checkout**.
+4. Click **Thermal Receipt (80mm)** or **Formal Invoice PDF** (**Portable Document Format (PDF)**) to inspect the receipts, then click **Close** and advance to **Step 3 · Handover & Warranty**.
 
-**Expected result:** A paid invoice (`INV-2026-XXX`) attaches to the ticket, displays the **Paid** badge, and unlocks both receipt previews.
+**Expected result:** A paid invoice (`INV-2026-XXX`) attaches to the ticket including all retail cart items, discounts, and deposits, displays the **Paid** badge, and unlocks both receipt previews.
 
-### Submit an end-of-day blind shift cash-up
+### Submit an end-of-shift cash count
 
-**Prerequisites:** Open **Quoting & POS** (`#/pos`) -> **2. Unified POS & Cash-Up**.
+**Prerequisites:** Open **Quoting & POS** (`#/pos`).
 
-1. Locate **End-of-Day Blind Shift Cash-Up**.
+1. Click **End-of-Shift Cash Count** in the module header to open the slide-over drawer.
 2. Type the physical cash drawer total into **Counted Cash (IDR)**.
 3. Enter optional handover remarks in **Shift Notes**.
-4. Click **Submit Blind Cash-Up**.
+4. Click **Submit Cash Count**.
 
-**Expected result:** Only after submission does the system reveal **Expected Cash**, **Counted Cash**, and **Variance**, and records a `SHIFT_CASH_UP` audit entry.
+**Expected result:** Only after submission does the drawer reveal **Expected Cash**, **Counted Cash**, and **Variance**, and logs a `SHIFT_CASH_UP` audit entry.
 
 ### Complete a verified OTP customer handover
 
-**Prerequisites:** Open **Quoting & POS** (`#/pos`) -> **3. Handover & Warranty** on a `ready_for_pickup` ticket (such as `TKT-2026-007`).
+**Prerequisites:** Open **Quoting & POS** (`#/pos`) -> **2. Checkout & Handover** on a `ready_for_pickup` ticket (such as `TKT-2026-007`) and proceed to **Step 3 · Handover & Warranty**.
 
-1. Confirm all 4 **Customer Co-Test Confirmation** checkboxes: **Display & Touch Verified**, **Charging & Battery Verified**, **Speaker & Mic Verified**, and **Biometrics & Camera Verified**.
-2. Type the customer's verification code (shown in the **OTP** badge) into **Handover OTP code** (**One-Time Password (OTP)**).
+1. Check all 4 **Customer Co-Test Confirmation** boxes (strictly unchecked by default): **Display & Touch Verified**, **Charging & Battery Verified**, **Speaker & Mic Verified**, and **Biometrics & Camera Verified**.
+2. Ask the customer for their pickup verification code (or click **Show OTP** to reveal the masked demo code) and enter it into **Handover OTP code** (**One-Time Password (OTP)**).
 3. Click **Complete Handover**.
 
 **Expected result:** The ticket transitions to `closed`, **DeviceAccess Passcode Vault** updates to **Purged / Cleared**, and **Digital Warranty Card** activates with status **ISSUED / ACTIVE**.
 
 ### Open and approve a linked Rp 0 warranty return
 
-**Prerequisites:** Select a closed or previously serviced ticket on **Quoting & POS** (`#/pos`) -> **3. Handover & Warranty**.
+**Prerequisites:** Select a closed or previously serviced ticket on **Quoting & POS** (`#/pos`) -> **3. Warranty Claims**.
 
-1. Under **Open Linked Warranty Return (Rp 0)**, enter the returning issue in **Warranty return reason**.
-2. Click **Open Linked Warranty Return (Rp 0)**.
-3. Sign in as `owner` or `superadmin`, locate **Rp 0 Warranty Coverage Approvals**, and click **Review Rp 0 Warranty**.
-4. Enter notes in **Decision Notes / Rejection Reason** and click **Approve** or **Reject**.
+1. Walk through the 2-step **Open Linked Warranty Return (Rp 0)** wizard: confirm the source ticket on Step 1, enter the returning issue in **Warranty return reason** on Step 2, and click **Open Linked Warranty Return (Rp 0)**.
+2. Sign in as `owner` or `superadmin`, locate **Rp 0 Warranty Coverage Approvals**, and click **Review Rp 0 Warranty**.
+3. Enter notes in **Decision Notes / Rejection Reason** and click **Approve** or **Reject**.
 
-**Expected result:** Step 2 creates a brand-new `Rp 0` ticket linked via `priorTicketId` (keeping the original ticket immutable) plus a pending approval; step 4 records the commercial decision.
+**Expected result:** Step 1 creates a brand-new `Rp 0` ticket linked via `priorTicketId` (keeping the original ticket immutable) plus a pending approval; step 3 records the commercial decision.
 
 ### Send abandoned device aging notices
 
-**Prerequisites:** Open **Quoting & POS** (`#/pos`) -> **4. Abandoned Aging (>30/60/90d)**.
+**Prerequisites:** Open **Quoting & POS** (`#/pos`) -> **4. Uncollected Devices**.
 
-1. Click **Live Age**, **+35d Sim**, **+65d Sim**, or **+95d Sim** to inspect tickets across the `<30d`, `>30d (Reminder)`, `>60d (Storage Fee)`, and `>90d (Hibernation EOL)` buckets.
+1. Toggle simulation controls if desired (**Live Age**, **+35d Sim**, **+65d Sim**, or **+95d Sim**) to inspect tickets across the `<30d`, `>30d (Reminder)`, `>60d (Storage Fee)`, and `>90d (Unclaimed / Hibernation)` buckets.
 2. Click **Send Notice** on any overdue ticket row.
 
 **Expected result:** A pickup reminder logs immediately to the customer notification outbox.
@@ -408,27 +404,26 @@ Verify post-repair quality against intake baselines, enforce Four-Eyes **Quality
 **Prerequisites:** Sign in as `qc_nadia`, a technician, `lead_arif`, `superadmin`, or `owner` (when **Solo Counter** mode is active) and open **QA / QC** (`#/qa`).
 
 1. Pick a ticket from **Select QA Ticket** (or click **Jump to TKT-2026-006 (QA)**).
-2. For each row in **Intake-vs-QA Baseline Diff & 4-Valued QC Matrix**, click **Pass**, **Fail**, **Unable to Test**, or **Not Applicable** (or pick from **QA outcome for &lt;checkpoint&gt;**).
+2. On **Step 1 · 4-Valued Functional Inspection**, click **Pass**, **Fail**, **Unable to Test**, or **Not Applicable** for each checkpoint.
 3. Whenever you select **Unable to Test** or **Not Applicable**, type the explanation in **Enter mandatory blockReason...** and click **Save Outcome**.
 
 **Expected result:** Each checkpoint saves its 4-valued result, clears any prior invalidation badge, and immediately flags any `pass -> fail` regression with **REGRESSION (pass → fail)** and the **REGRESSION HARD BLOCK** alert.
 
 ### Route a failing or regressed ticket to coded Internal Rework
 
-**Prerequisites:** Open **QA / QC** (`#/qa`) on a ticket with a failing checkpoint or active regression.
+**Prerequisites:** Open **QA / QC** (`#/qa`) on a ticket with a failing checkpoint or active regression and advance to **Step 2 · Issue Disposition & OEM Calibration**.
 
-1. Click **Open Rework Sheet** inside the **REGRESSION HARD BLOCK** alert (or click **Guided Rework Form** inside **Coded Internal Rework Loop**).
-2. Choose a root cause in **Coded Root Cause** (`PART_DEFECT`, `WORKMANSHIP`, `MISDIAGNOSIS`, `NEW_DAMAGE`, or `SOFTWARE_OS`).
-3. Type actionable correction steps in **Bench Rework Instructions**.
-4. Click **Confirm Internal Rework** (or use the inline **Send to Internal Rework** button).
+1. Choose a root cause in **Coded Root Cause** (`PART_DEFECT`, `WORKMANSHIP`, `MISDIAGNOSIS`, `NEW_DAMAGE`, or `SOFTWARE_OS`).
+2. Type actionable correction steps in **Bench Rework Instructions**.
+3. Click **Send to Internal Rework**.
 
 **Expected result:** The ticket increments its rework counter, returns to `in_repair`, and records an `INTERNAL_REWORK` audit event.
 
 ### Request a QA Pre-Existing Exception as QC Tester
 
-**Prerequisites:** Sign in as `qc_nadia` (`qc_tester`) and open **QA / QC** (`#/qa`) on a ticket with a disputed pre-existing failure.
+**Prerequisites:** Sign in as `qc_nadia` (`qc_tester`) and open **QA / QC** (`#/qa`) -> **Step 2 · Issue Disposition & OEM Calibration** on a ticket with a disputed pre-existing failure.
 
-1. Click **Request QA Exception** in the **Four-Eyes Authority** banner.
+1. Click **Request QA Exception**.
 2. Explain the pre-existing condition and customer disclosure context in **Pre-Existing Defect & Disclosure Notes**.
 3. Click **Submit Exception Request**.
 
@@ -436,10 +431,10 @@ Verify post-repair quality against intake baselines, enforce Four-Eyes **Quality
 
 ### Decide a QA Pre-Existing Exception as Lead Technician or Owner
 
-**Prerequisites:** Sign in as `lead_arif`, `owner`, or `superadmin` on a ticket with a pending exception (such as `TKT-2026-006`). In default **Multi-Role Branch** mode, `owner` approves QA exceptions via **Ops Hub** → **Pending Approvals Queue** or **Admin & Policy** → **Approvals**, and accesses **QA / QC** (`#/qa`) directly only when **Solo Counter** mode is active.
+**Prerequisites:** Sign in as `lead_arif`, `owner`, or `superadmin` on a ticket with a pending exception (such as `TKT-2026-006`). In default **Multi-Role Branch** mode, `owner` approves QA exceptions via **Ops Hub** → **Pending Approvals Queue** or **Admin & Settings** → **Approvals**, and accesses **QA / QC** (`#/qa`) directly only when **Solo Counter** mode is active.
 
-1. To decide a submitted request, click **Review & Decide Exception** on the **Pending QA Exception Approval** card in **QA / QC** (`#/qa`) — or click **Review & Decide** in **Ops Hub** → **Pending Approvals Queue** or **Admin & Policy** → **Approvals** — enter notes in **Decision Notes / Rejection Reason**, and click **Approve** or **Reject**.
-2. To record a direct waiver inside **QA / QC** (`#/qa`) instead (available to `lead_arif`, `superadmin`, and `owner` in **Solo Counter** mode), type the customer disclosure in **Customer disclosure note** under **Manager / Lead Tech Pre-Existing Exception** and click **Approve Exception & Release (QC-2)**.
+1. To decide a submitted request, click **Review & Decide Exception** on the **Pending QA Exception Approval** card in **QA / QC** (`#/qa`) — or click **Review & Decide** in **Ops Hub** → **Pending Approvals Queue** or **Admin & Settings** → **Approvals** — enter notes in **Decision Notes / Rejection Reason**, and click **Approve** or **Reject**.
+2. To record a direct waiver inside **QA / QC** (`#/qa`) -> **Step 2** instead (available to `lead_arif`, `superadmin`, and `owner` in **Solo Counter** mode), type the customer disclosure in **Customer disclosure note** and click **Approve Exception & Release (QC-2)**.
 
 **Expected result:** Approving records the waiver, signs `QC-2`, and releases the ticket to `ready_for_pickup`; rejecting returns the ticket to `in_repair`.
 
@@ -447,12 +442,12 @@ Verify post-repair quality against intake baselines, enforce Four-Eyes **Quality
 
 **Prerequisites:** Open **QA / QC** (`#/qa`) on a ticket with zero unwaived regressions and cleared B3 hazmat checks.
 
-1. Under **3-Tier Sign-Off & Hygiene / Legal Release Gate**, check **LCI sticker inspected & intact post-repair** and verify **Tamper-Evident Warranty Seal**.
-2. If **requiresCalibration** is checked, click **Verify Calibration** so **Calibration & OEM pairing verified** marks checked.
+1. On **Step 2 · Issue Disposition & OEM Calibration**, if **requiresCalibration** is active, click **Verify Calibration** so **Calibration & OEM pairing verified** marks checked, then advance to **Step 3 · Seal, Disclosures & Final Sign-Off**.
+2. Check **LCI sticker inspected & intact post-repair** and enter or confirm **Tamper-Evident Warranty Seal**.
 3. Check **Mandatory IP water-resistance non-recertification disclosure acknowledged** and (if aftermarket parts were used) **Non-OEM / aftermarket part disclosure (if applicable) acknowledged**.
-4. Confirm the approver name and click the tier button authorized for your role: **Sign Off QC-1** (technicians `L1`–`L4`, Lead Tech, Superadmin, or Owner in **Solo Counter** mode), **Sign Off QC-2** (QC Tester, Lead Tech, Superadmin, or Owner in **Solo Counter** mode), or **Sign Off QC-3** (customer co-test).
+4. Review the signed-in approver identity (read-only for non-spoofable Four-Eyes integrity) and click the tier button authorized for your role: **Sign Off QC-1** (technicians `L1`–`L4`, Lead Tech, Superadmin, or Owner in **Solo Counter** mode), **Sign Off QC-2** (QC Tester, Lead Tech, Superadmin, or Owner in **Solo Counter** mode), or **Sign Off QC-3** (customer co-test).
 
-**Expected result:** Your sign-off records on the ticket and advances the ticket to `ready_for_pickup`.
+**Expected result:** Your sign-off, LCI state, tamper seal ID, and disclosures persist on the ticket and advance it to `ready_for_pickup`.
 
 ## Inventory, Donors, and Procurement
 
@@ -460,12 +455,12 @@ Manage physical stock, serialized parts, branch transfers, cycle counts, donor b
 
 ### Reserve and consume parts in Serialized or Batch mode
 
-**Prerequisites:** Sign in as `gudang_agus`, `owner`, or `superadmin`, choose the target **Active Ticket** in the topbar, and open **Inventory** (`#/inventory`) -> **Stock, Fitment & Ledger**.
+**Prerequisites:** Sign in as `gudang_agus`, `owner`, or `superadmin`, open **Inventory** (`#/inventory`) -> **Stock, Fitment & Ledger**, and select the target ticket in the header **Active Ticket Context** dropdown.
 
 1. Locate the required **Stock Keeping Unit (SKU)** using **Search SKU or model...**, **Filter category**, or **Filter part grade**.
 2. Click **Reserve for &lt;Ticket ID&gt;** on the SKU row.
 3. In **Serialized PartInstance** mode, locate an `available` or `reserved` item in **Serialized PartInstances** and click **Consume**.
-4. In **Batch SKU Mode**, click **Consume Batch** directly on the catalog row.
+4. In **Batch SKU Mode**, the serialized PartInstances table hides automatically and you can click **Consume Batch** directly on the catalog row.
 
 **Expected result:** Reservations increment `reserved` stock and log a `RESERVE` movement; consuming decrements `onHand` stock, marks serialized items `installed`, and appends a `CONSUME` movement to the immutable ledger.
 
@@ -543,10 +538,10 @@ Explore the **Technical Knowledge Management System (TKMS)**, 68 canonical SRO v
 
 1. Type a KB ID, fault class, or symptom into **Search KB ID, fault class, symptom, tag...**.
 2. Narrow results with **Filter skill level**, **Filter service channel**, **Filter OS scope**, **Filter compliance gate**, or category pills (`All`, `C01`–`C14`).
-3. Click **Ontologist Dev-Mode** in the header to expose `Modality`, `Faults`, and `SLA Review` dates on each card.
-4. Click **Open Playbook →** on any card to read root causes, remediation steps, tools, and linked **Related** playbooks, then click **Close**.
+3. As `owner`, `lead_arif`, or `superadmin`, click **Ontologist Dev-Mode** in the header to expose `Modality`, `Faults`, and `SLA Review` dates on each card (hidden from frontline technicians to keep playbooks uncluttered).
+4. Click **Open Playbook →** on any card to read root causes, remediation steps, tools, and linked **Related** playbooks inside the inline Master-Detail Playbook Reader, then click **← Back to Playbooks**.
 
-**Expected result:** Matching bilingual playbooks appear with active safety and legal gate badges, and the detail modal displays the complete SOP and ontology metadata.
+**Expected result:** Matching bilingual playbooks appear with active safety and legal gate badges, and the inline reader displays the complete SOP and related links without nested popups.
 
 ### Look up SKOS glossary terms and Indonesian synonyms
 
@@ -648,56 +643,54 @@ Coordinate omnichannel customer updates, Mail-In, On-Site, Trade-In, B2B Fleet, 
 
 ## Analytics, KPIs, and Commissions
 
-Review operational metrics, simulate technician payouts, and generate Indonesian and international accounting **Comma-Separated Values (CSV)** exports in **Analytics** (`#/analytics`).
+Review operational metrics, simulate technician payouts, and generate Indonesian and international accounting **Comma-Separated Values (CSV)** exports across three focused tabs (**Overview**, **Commissions**, and **Tax & Accounting Export**) with global **Branch** and **Date Range** (`All Time`, `Last 30 Days`, `Last 7 Days`) filters in **Analytics** (`#/analytics`).
 
 ### Simulate technician commission payouts
 
-**Prerequisites:** Sign in as `owner`, `superadmin`, `lead_arif`, or `proc_maya` and open **Analytics** (`#/analytics`).
+**Prerequisites:** Sign in as `owner`, `superadmin`, `lead_arif`, or `proc_maya` and open **Analytics** (`#/analytics`) -> **Commissions**.
 
-1. Scroll to **Technician Commission Engine**.
-2. Click **Tiered Profit-Split** (awards a +5% bonus when completed jobs >= 2 and redo count = 0) or **Flat Rate**.
-3. Adjust **Split %** (`0`–`100`) and **Redo Penalty (Rp)**.
+1. Click **Tiered Profit-Split** (awards a +5% bonus when completed jobs >= 2 and redo count = 0) or **Flat Rate**.
+2. Adjust **Split %** (`0`–`100`) and **Redo Penalty (Rp)**.
 
-**Expected result:** Every technician's **Effective %**, **Payout (Rp)**, and **Total Commission Pool** recalculate immediately.
+**Expected result:** Every technician's **Effective %**, **Payout (Rp)**, and **Total Commission Pool** recalculate immediately from the live staff roster (profit figures stay masked for non-financial roles).
 
 ### Copy or download an accounting and tax CSV export
 
-**Prerequisites:** Open **Analytics** (`#/analytics`) (sign in as `owner` or `superadmin` for unmasked **Cost of Goods Sold (COGS)** audit).
+**Prerequisites:** Open **Analytics** (`#/analytics`) -> **Tax & Accounting Export** (sign in as `owner` or `superadmin` for unmasked **Cost of Goods Sold (COGS)** audit).
 
-1. Scroll to **Accounting & Tax Export Preview**.
-2. Open **Accounting Export Format** and select `Jurnal.id`, `Accurate`, `DJP Coretax / e-Faktur CSV` (Indonesian tax authority export), `QuickBooks`, or `Xero`.
-3. Inspect the live CSV preview (including `REDACTED-UU-PDP` names for anonymized customers in Coretax format).
-4. Click **Copy CSV** to copy to your clipboard or **Download CSV** to save `budi-repair-<format>-<branchId>.csv`.
+1. Open **Accounting Export Format** and select `Jurnal.id`, `Accurate`, `DJP Coretax / e-Faktur CSV` (Indonesian tax authority export), `QuickBooks`, or `Xero`.
+2. Inspect the formatted preview table (or toggle **Raw CSV Text**), verifying that cost-masked roles see redacted cost/margin columns and anonymized customers render as `REDACTED-UU-PDP` in Coretax format.
+3. Click **Copy CSV** to copy to your clipboard or **Download CSV** to save `budi-repair-<format>-<branchId>.csv`.
 
-**Expected result:** **Copy CSV** confirms with **Copied**, and **Download CSV** downloads a ready-to-import CSV file stamped with your active branch ID.
+**Expected result:** **Copy CSV** confirms via toast notification, and **Download CSV** downloads a ready-to-import CSV file scoped to your selected branch and date range.
 
-## Admin, Audit, and Policy Lab
+## Admin and Shop Settings
 
-Configure the 8 shop policies, audit hash-chain integrity, test offline sync, erase customer PII, manage users and approvals, and inspect SQLite in **Admin & Policy** (`#/admin`).
+Review pending approvals, configure the 8 shop operating policies, manage staff and branches, audit hash-chain integrity, execute confirmed UU PDP PII erasure, and inspect SQLite diagnostics across five focused tabs in **Admin & Settings** (`#/admin`).
 
-### Toggle any of the 8 Contesting Shop Policies
+### Toggle any of the 8 Shop Operating Policies
 
-**Prerequisites:** Sign in as `owner` or `superadmin` and open **Admin & Policy** (`#/admin`) -> **Policies, Audit & Sync**.
+**Prerequisites:** Sign in as `owner` or `superadmin` and open **Admin & Settings** (`#/admin`) -> **Shop Settings**.
 
-1. Locate any of the 8 policy cards under **Contesting Policy & Mode Switcher** (`1. Shop Operating Mode` through `8. Special-Order Part Deposit`).
+1. Locate any of the 8 plain-language policy cards under **Shop Operating Policies** (`1. Shop Operating Mode` through `8. Special-Order Part Deposit`).
 2. Click the desired option button (for example, **Solo Counter** or **Flexible Kanban**).
 
 **Expected result:** The policy switches live across all 10 modules immediately and appends a `POLICY_UPDATE` entry to the hash-chain audit log.
 
 ### Verify the hash-chain audit log
 
-**Prerequisites:** Sign in as `owner` or `superadmin` and open **Admin & Policy** (`#/admin`) -> **Policies, Audit & Sync**.
+**Prerequisites:** Sign in as `owner` or `superadmin` and open **Admin & Settings** (`#/admin`) -> **Compliance & Audit**.
 
-1. Scroll to **Tamper-Evident Hash-Chain Audit Log**.
+1. Locate **Tamper-Evident Hash-Chain Audit Log**.
 2. Click **Verify Hash Chain**.
 
 **Expected result:** The system recomputes every cryptographic SHA-256 `prevHash -> hash` link from genesis and displays **Intact (&lt;N&gt; entries verified)** (or flags any tampered index).
 
 ### Test the Offline PWA Sync Queue simulator
 
-**Prerequisites:** Sign in as `owner` or `superadmin` and open **Admin & Policy** (`#/admin`) -> **Policies, Audit & Sync**.
+**Prerequisites:** Sign in as `superadmin` and open **Admin & Settings** (`#/admin`) -> **System Diagnostics** (Superadmin-only tab).
 
-1. Scroll to **Offline PWA Sync Queue Simulator** (**Progressive Web App (PWA)**).
+1. Locate **Offline PWA Sync Queue Simulator** (**Progressive Web App (PWA)**).
 2. Click **Simulated: ONLINE** to toggle to **Simulated: OFFLINE**.
 3. Click **+ Queue Stock Reserve (Conflict Demo)**, **+ Queue Intake Note**, or type a label in **Custom offline action label...** and click **Queue**.
 4. Click **Sync Queue**.
@@ -706,30 +699,31 @@ Configure the 8 shop policies, audit hash-chain integrity, test offline sync, er
 
 ### Execute a UU PDP PII erasure request
 
-**Prerequisites:** Sign in as `owner` or `superadmin` and open **Admin & Policy** (`#/admin`) -> **Policies, Audit & Sync**.
+**Prerequisites:** Sign in as `owner` or `superadmin` and open **Admin & Settings** (`#/admin`) -> **Compliance & Audit**.
 
 1. Scroll to **UU PDP No. 27/2022 DSR Erasure** (**Undang-Undang Pelindungan Data Pribadi (UU PDP)** **Data Subject Request (DSR)**).
 2. Choose a customer from **Select Customer Record**.
 3. Review the **Customer PII Projection** card and click **Execute DSR PII Erasure**.
+4. Review the confirmation dialog showing the retained statutory tickets and invoice totals, type a mandatory **Legal / DSR Reference**, and click **Confirm Erasure**.
 
 **Expected result:** The customer's name, phone, WhatsApp, email, KTP digits, and passcode vault token redact permanently (`PII Redacted`), statutory invoices remain intact for tax compliance, and `UU_PDP_DSR_ERASURE` logs to the audit chain.
 
 ### Create, edit, or deactivate user accounts
 
-**Prerequisites:** Sign in as `owner` or `superadmin` and open **Admin & Policy** (`#/admin`) -> **Users & Roles**.
+**Prerequisites:** Sign in as `owner` or `superadmin` and open **Admin & Settings** (`#/admin`) -> **Users & Branches**.
 
-1. To create an account, click **Insert User**, complete **Username**, **Display Name**, **Email**, **Role** (`superadmin` is visible only to Superadmin), at least one branch under **Branch Scope**, and **Initial Password**, then click **Create User**.
-2. To modify an account, click **Edit** on the user row, adjust fields (leave **New Password (optional)** blank to keep the existing password), and click **Save Changes**.
+1. To create an account, click **Add User**, complete **Username**, **Display Name**, **Email**, **Role** (`superadmin` is visible only to Superadmin), at least one branch under **Branch Scope**, and **Initial Password** (with show/hide toggle), then click **Create User**.
+2. To modify an account, click **Edit** on the user row, adjust fields (leave **New Password** blank to keep the existing password), and click **Save Changes**.
 3. To disable or re-enable sign-in, click **Deactivate** (or **Activate**) on any non-protected row and click **Confirm Deactivate** (or **Confirm Activate**).
 
-**Expected result:** The directory updates immediately, persists to the SQLite `users` table, and logs `USER_CREATED`, `USER_UPDATED`, or `USER_TOGGLE_ACTIVE` (`USR-SUPER` remains **Protected**).
+**Expected result:** The directory updates immediately, persists to the SQLite `users` table, and logs `USER_CREATED`, `USER_UPDATED`, or `USER_TOGGLE_ACTIVE` (`USR-SUPER` remains **Protected**). The same tab also displays the 3 branch switchers, Cost/Margin masking preview, and complete **Role Access & Privacy Matrix (All 12 Roles)**.
 
-### Decide pending requests in the Multi-Role Approvals Console
+### Decide pending requests in the Approvals Queue
 
-**Prerequisites:** Sign in as `owner` or `superadmin` and open **Admin & Policy** (`#/admin`) -> **Approvals**.
+**Prerequisites:** Sign in as `owner` or `superadmin` and open **Admin & Settings** (`#/admin`) -> **Approvals** (defaults to **Pending**).
 
-1. Click **All**, **Pending**, **Approved**, or **Rejected** under **Filter Approvals**.
-2. Click **Review & Decide** on any pending request (`purchase_order`, `stock_opname`, `qa_exception`, `warranty_claim`, or `kb_claim`).
+1. Click **Pending**, **Approved**, **Rejected**, or **All** under **Filter Approvals**.
+2. Click **Review & Decide** on any pending request (displayed with plain-language labels such as **Purchase Order**, **Stock Count Adjustment**, **Quality Check Exception**, **Warranty Return (Rp 0)**, or **Repair Guide Promotion**).
 3. Enter optional approval notes — or a mandatory reason if rejecting — in **Decision Notes / Rejection Reason**.
 4. Click **Approve** or **Reject**.
 
@@ -737,11 +731,11 @@ Configure the 8 shop policies, audit hash-chain integrity, test offline sync, er
 
 ### Run read-only SQL queries and export or import SQLite snapshots
 
-**Prerequisites:** Sign in as `superadmin` (exit any active **View-As** session) and open **Admin & Policy** (`#/admin`) -> **SQLite DB**.
+**Prerequisites:** Sign in as `superadmin` (exit any active **View-As** session) and open **Admin & Settings** (`#/admin`) -> **System Diagnostics** (or click **Demo Tools** -> **Open DB Inspector** in the topbar).
 
 1. Wait for the **DB: ready** badge and tap any card under **Table Row Counts (tap to query)** or any preset button (**Tickets**, **Users**, **Approvals**, **SKUs**, **PRAGMA**), or type a read-only **Structured Query Language (SQL)** `SELECT`, `WITH`, `PRAGMA`, or `EXPLAIN` query in **SQL Query**.
 2. Click **Run Query** to inspect rows and execution time.
 3. Click **Export .sqlite** to flush pending changes immediately and download the complete 27-table `budi-repair-shop.sqlite` backup.
-4. Click **Import .sqlite** and choose a `.sqlite` or `.db` snapshot (including older 24-table backups) to restore that snapshot directly into your live workshop screens and persist it across subsequent clicks and page reloads.
+4. Click **Import .sqlite**, choose a `.sqlite` or `.db` snapshot (including older 24-table backups), and confirm in the dialog to restore that snapshot directly into your live workshop screens and persist it across subsequent clicks and page reloads.
 
-**Expected result:** Query results render in a scrollable table with row count and elapsed milliseconds; write keywords (`INSERT`, `UPDATE`, `DELETE`, `DROP`) are blocked by the read-only guard, and importing a `.sqlite` snapshot restores all live workshop screens immediately.
+**Expected result:** Query results render in a scrollable table with row count and elapsed milliseconds; write keywords (`INSERT`, `UPDATE`, `DELETE`, `DROP`) are blocked by the read-only guard, and confirmed `.sqlite` imports restore all live workshop screens immediately.

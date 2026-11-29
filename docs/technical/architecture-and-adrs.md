@@ -11,8 +11,8 @@ flowchart TD
     subgraph UI["UI Shell & Auth Guard (src/App.tsx)"]
         Login["LoginScreen (#/login)"]
         Portal["CustomerPortalShell (#/portal)"]
-        Shell["Staff Shell: 2-Row Topbar + Sidebar / Bottom Bar"]
-        Primitives["UiPrimitives: FormSheet, ConfirmActionModal, ApprovalDecisionModal"]
+        Shell["Staff Shell: Single-Row Daylight Topbar + Grouped Sidebar / Bottom Bar"]
+        Primitives["UiPrimitives: StepperWizard, SlideOverDrawer, FormSheet, ConfirmActionModal, ApprovalDecisionModal"]
     end
 
     subgraph Modules["Auto-Discovered Feature Modules (1..10)"]
@@ -55,11 +55,11 @@ flowchart TD
 
 `prototype/src/App.tsx` wraps the entire application in `<ShopProvider>` and renders one of three top-level views based on authentication state and `effectiveRole`.
 
-- **Hash routing**: A bidirectional `useEffect` syncs `window.location.hash` to `#/login` when `currentUser` is `null`, `#/portal` when `effectiveRole === 'customer_portal'`, and `#/<moduleId>` for all shop staff roles. Hash routing prevents 404 errors on browser refresh under GitHub Pages static hosting.
-- **Superadmin View-As strip**: When `currentUser.role === 'superadmin'`, `App.tsx` renders a dedicated impersonation banner above the header with a **View As Role** dropdown covering all 12 `UserRole` values and a one-click **Exit View-As** button.
-- **Two-row sticky topbar**: Row 1 (`data-testid="topbar-primary"`) holds the mobile drawer button, brand badge, active role label, pending approvals counter pill, `EN` / `ID` toggle, **Reset Demo DB** button (`owner` / `superadmin`), and **Sign Out**. Row 2 (`data-testid="topbar-context"`) holds the **Branch** selector, **Active Ticket** selector (filtering out archived tickets), active policy summary pill, and live `SQLite WASM` status badge.
-- **Responsive navigation surfaces**: Below Tailwind's `lg` breakpoint, staff navigate through a sticky bottom tab bar (`min-h-[56px]`, showing up to 5 role-priority modules from `ACTOR_SHELLS[effectiveRole].bottomNavModules`) plus a slide-over drawer showing every allowed module. At `lg` and wider, a sticky `w-60` left sidebar displays the actor summary and full module list.
-- **Shared dialog primitives (`src/components/UiPrimitives.tsx`)**: All Create, Read, Update, and Delete (CRUD) and governance dialogs use `FormSheet` (mobile bottom sheet `rounded-t-2xl`, centered modal on `sm:+`), `ConfirmActionModal` (domain-safe archive/cancel with mandatory audit reason), and `ApprovalDecisionModal` (Approve/Reject wired to `decideApproval`).
+- **Dual URL & hash routing**: `App.tsx` reads `?module=<moduleId>` (or `#/<moduleId>`) on initial authenticated load and syncs both query params and `window.location.hash` via `window.history.replaceState` (`#/login` when `currentUser` is `null`, `#/portal` when `effectiveRole === 'customer_portal'`, and `?module=<moduleId>#/<moduleId>` for shop staff roles). Hash routing prevents 404 errors on browser refresh under GitHub Pages static hosting while `?module=` supports clean deep-linking.
+- **Superadmin View-As strip (`src/components/ImpersonationBar.tsx`)**: When `currentUser.role === 'superadmin'`, `App.tsx` renders a dedicated impersonation banner above the header with a **View As Role** dropdown covering all 12 `UserRole` values and a one-click **Exit View-As** button.
+- **Single-row Crisp Daylight topbar (`data-testid="topbar-primary"`)**: A light elevated `#FFFFFF` sticky header holds the mobile menu button, brand mark, global quick search (`Ctrl/Cmd+K`) across active tickets/customers/IMEIs, **Branch** selector, active role badge, pending **Approvals** counter pill, `EN` / `ID` toggle, **Demo Tools** dropdown (**Reset Demo DB** guarded by `ConfirmActionModal` for `owner`/`superadmin`, plus **Open DB Inspector** for `superadmin`), and **Sign Out**. Ticket selection lives inside each ticket-centric module (`Ops`, `Intake`, `Bench`, `POS`, `QA`, `Inventory`) rather than cluttering the global header.
+- **Responsive navigation surfaces**: Below Tailwind's `lg` breakpoint, staff navigate through a sticky bottom tab bar (`min-h-[56px]`, showing up to 5 role-priority modules from `ACTOR_SHELLS[effectiveRole].bottomNavModules`) plus a slide-over drawer showing grouped modules. At `lg` and wider, a sticky left sidebar groups allowed modules into four sections (*Counter & Service*, *Workshop Floor*, *Stock & Reports*, *Administration*).
+- **Shared design system & primitives (`src/index.css` & `src/components/UiPrimitives.tsx`)**: Self-hosted `@fontsource/ibm-plex-sans` and `@fontsource/ibm-plex-mono` pair with Crisp Daylight semantic tokens (`#F8FAFC` canvas, `#FFFFFF` cards, Deep Indigo `#4338CA` primary accent). Shared components include `Button`, `FormField`, `Input`, `Select`, `Tabs`, `StatCard`, `StatusBadge`, `InlineAlert`, `Toast`, `StepperWizard` (progressive numbered steps in `Intake`, `QA`, and `POS`), `SlideOverDrawer` (Ops Ticket Detail & POS Cash Count), `FormSheet` (mobile bottom sheet `rounded-t-2xl`, centered modal on `sm:+`), `ConfirmActionModal` (domain-safe destructive/archive confirmation), and `ApprovalDecisionModal` (Approve/Reject wired to `decideApproval`).
 
 ## Auto-Discovered Module Architecture
 
@@ -125,7 +125,7 @@ Five implementation details shape how `prototype/src/db/sqliteEngine.ts` works a
 
 The topbar `EN` / `ID` button toggles `lang` (`'en'` | `'id'`, defaulting to `'en'`) across global chrome, shared modal primitives, the customer portal, and ontology content.
 
-- **Chrome dictionary**: `prototype/src/i18n/translations.ts` exports `STAGE_LABELS` (all 9 `TicketStage` values), `ROLE_LABELS` (all 12 `UserRole` values), and `UI_DICT` (shell buttons, selectors, and notices).
+- **Chrome dictionary**: `prototype/src/i18n/translations.ts` exports `STAGE_LABELS` (all 9 `TicketStage` values), `ROLE_LABELS` (all 12 `UserRole` values), `APPROVAL_KIND_LABELS` (all 6 `ApprovalKind` values), `BOTTOM_NAV_SHORT_LABELS`, and `UI_DICT` (shell buttons, selectors, and notices). `App.tsx` also syncs `<html lang>` and `document.title` dynamically.
 - **Shared primitives & portal localization**: `prototype/src/components/UiPrimitives.tsx` reads the active language via `useSafeLang()` across `Modal`, `FormSheet`, `ConfirmActionModal`, and `ApprovalDecisionModal`, and `prototype/src/components/CustomerPortalShell.tsx` translates all controls, safety/lock notices, payment status labels, and validation messages between `EN` and `ID`.
 - **Currency helper**: `formatIdr(amount)` rounds to integer Indonesian Rupiah (IDR), inserts dot thousand separators, and formats negative values as `-Rp 150.000` or positive values as `Rp 4.800.000`.
 - **Ontology corpus**: `prototype/src/data/sroCanonical.json` carries parallel `_en` / `_id` fields across categories, 68 articles, triage steps, and 35 glossary terms so Technical Knowledge Management System (TKMS) views switch languages live without reloading.

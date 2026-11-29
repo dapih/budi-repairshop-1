@@ -26,16 +26,16 @@ Match the error message or runtime symptom below to apply the verified fix.
 
 ### Imported `.sqlite` file fails validation or shows empty new tables
 
-- **Symptom**: Uploading a file in **Admin & Policy Lab** -> **SQLite DB** returns an error (such as `Invalid SQLite file` or `no such table: tickets`), or importing an older 24-table `.sqlite` backup leaves `stock_reservations`, `notification_outbox`, and `offline_sync_queue` at `0` rows.
+- **Symptom**: Uploading a file in **Admin & Shop Settings** -> **System Diagnostics** (Superadmin-only tab) returns an error (such as `Invalid SQLite file` or `no such table: tickets`), or importing an older 24-table `.sqlite` backup leaves `stock_reservations`, `notification_outbox`, and `offline_sync_queue` at `0` rows.
 - **Cause**: `importDatabaseBytes()` validates every uploaded binary with `SELECT COUNT(*) FROM tickets;`, rejecting non-SQLite files or schemas missing the `tickets` table. For valid legacy 24-table snapshots exported before `v1.1.0`, `importDatabaseBytes()` automatically applies `SQLITE_DDL` (`CREATE TABLE IF NOT EXISTS`) and `ensureOptionalColumns()`, persists the upgraded database to IndexedDB, and `importSqlite()` calls `readStateFromSqlite()` to hydrate all 27 tables into live React state and `localStorage` while clamping `branchId`/`selectedTicketId` and preserving your active login session.
 - **Fix**:
   1. Confirm the uploaded file is a valid `.sqlite` binary exported via **Export .sqlite** (or a compatible Budi Repair Shop SQLite snapshot containing `tickets`).
   2. When importing a legacy 24-table snapshot, no manual SQL migration is required: all existing tables hydrate into live React state and persist across reloads while the three newer tables initialize empty.
-  3. To discard an imported snapshot and restore the seeded dataset, click **Reset Demo DB**.
+  3. To discard an imported snapshot and restore the seeded dataset, click **Reset Demo DB** and confirm in the dialog.
 
 ### Read-only guard error in SQLite Inspector
 
-- **Symptom**: Running a query in the **SQLite DB** tab returns `Read-only guard: only SELECT, WITH, PRAGMA, and EXPLAIN statements are permitted.`
+- **Symptom**: Running a query in **Admin & Shop Settings** -> **System Diagnostics** (SQLite Inspector) returns `Read-only guard: only SELECT, WITH, PRAGMA, and EXPLAIN statements are permitted.`
 - **Cause**: `runReadOnlyQuery()` in `prototype/src/db/sqliteEngine.ts` enforces two checks: the trimmed query must start with `SELECT`, `WITH`, `PRAGMA`, or `EXPLAIN`, and it must not match the forbidden Data Definition Language (DDL) / Data Manipulation Language (DML) regex `/\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|REPLACE|TRUNCATE|ATTACH|DETACH|VACUUM)\b/i` anywhere in the string.
 - **Fix**:
   1. Rewrite the statement as a read-only `SELECT`, `WITH`, `PRAGMA`, or `EXPLAIN` query.
@@ -65,7 +65,7 @@ Match the error message or runtime symptom below to apply the verified fix.
 - **Symptom**: Newly seeded tickets, users, or policy fields do not appear in your browser after pulling new commits.
 - **Cause**: `loadInitialState()` hydrates from `localStorage` (`budi-repair-prototype-v1`), and `initSqliteDb()` reloads existing binary bytes from IndexedDB (`budi-repair-sqlite-v2`) when present.
 - **Fix**:
-  1. Sign in as `owner` or `superadmin` and click **Reset Demo DB** in the topbar (or inside **Admin & Policy Lab** -> **SQLite DB**).
+  1. Sign in as `owner` or `superadmin`, open **Demo Tools** in the topbar (or **Admin & Shop Settings** -> **System Diagnostics** as `superadmin`), click **Reset Demo DB**, and confirm in the dialog.
   2. If the UI cannot boot because of incompatible old JSON, open browser DevTools -> **Application** -> **Storage**, delete `localStorage` key `budi-repair-prototype-v1` and IndexedDB database `budi-repair-sqlite-v2`, then reload.
 
 ## Technical & AI-Agent FAQ
@@ -90,7 +90,7 @@ The initial 11 ticket files in `.scratch/prototype/issues/` defined the v1 proto
 
 ### How does `CustomerPortalShell` routing work?
 
-When `effectiveRole === 'customer_portal'` (either by signing in as `customer_dimas` or using Superadmin View-As), `App.tsx` sets `window.location.hash = '#/portal'` and renders `<CustomerPortalShell />` directly, completely bypassing the shop topbar, sidebar, bottom tab bar, and SQLite status indicators. Customer accounts with `linkedCustomerId` set (such as `USR-CUST` -> `CUST-003`) see strictly their own linked non-archived tickets, whereas Superadmin View-As `customer_portal` (`linkedCustomerId` unset) can preview all non-archived tickets; switching tickets resets local quote selection, signature, rejection, and WhatsApp form state via `useEffect`.
+When `effectiveRole === 'customer_portal'` (either by signing in as `customer_dimas` or using Superadmin View-As), `App.tsx` removes any `?module=` query parameter, sets `window.location.hash` to `#/portal`, and renders `<CustomerPortalShell />` directly, completely bypassing the shop topbar, sidebar, bottom tab bar, and SQLite status indicators. Customer accounts with `linkedCustomerId` set (such as `USR-CUST` -> `CUST-003`) see strictly their own linked non-archived tickets, whereas Superadmin View-As `customer_portal` (`linkedCustomerId` unset) can preview all non-archived tickets; switching tickets resets local quote selection, signature, rejection, and WhatsApp form state via `useEffect`.
 
 ### Why does `npm.cmd run build` differ from `npm.cmd run build:pages`?
 

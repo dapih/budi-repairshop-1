@@ -125,7 +125,7 @@ Each role defines an ordered `allowedModules` list for the desktop sidebar and m
 
 - **`solo_counter` override (`getAllowedModulesForRole`)**: When `role === 'customer_portal'`, the function returns `[]` so `App.tsx` renders `<CustomerPortalShell />`. When `policy.shopMode === 'solo_counter'` and `role` is `owner` or `superadmin`, it expands visible modules to all 10 modules (`ACTOR_SHELLS.superadmin.allowedModules`).
 - **Superadmin View-As (`setImpersonatedRole`)**: Only an authenticated `superadmin` can set `impersonatedRole`. Switching updates `effectiveRole = state.impersonatedRole ?? currentUser?.role ?? state.role`, navigates to the target role's `defaultModule` (or selects `TKT-2026-003` when viewing as `customer_portal`), and never alters the underlying `currentUser`.
-- **`DEMO_PERSONA_IDS`**: `LoginScreen.tsx` renders 9 Quick Demo Login cards from `DEMO_PERSONA_IDS` (`USR-SUPER`, `USR-OWNER`, `USR-CS`, `USR-LEAD`, `USR-TECH-L3`, `USR-QC`, `USR-WH`, `USR-PROC`, `USR-CUST`), plus 3 compact Technician tier chips (`USR-TECH-L1`, `USR-TECH-L2`, `USR-TECH-L4`). All 12 seeded accounts use demo password `budi123`.
+- **`DEMO_PERSONA_IDS` & `LoginScreen`**: `LoginScreen.tsx` presents **4 starter persona cards** (`cs_sari` marked **Recommended Start**, `tech_budi`, `owner`, `customer_dimas`) plus an expandable **Explore All 12 Shop & Admin Roles** accordion covering all 12 seeded accounts (`USR-SUPER`, `USR-OWNER`, `USR-CS`, `USR-LEAD`, `USR-TECH-L1`..`L4`, `USR-QC`, `USR-WH`, `USR-PROC`, `USR-CUST`). All 12 seeded accounts use demo password `budi123`.
 
 ## Audited Approval State Machines (`decideApproval`)
 
@@ -203,13 +203,14 @@ prototype/src/
 ├── types/domain.ts                        # Shared TypeScript interfaces & unions
 ├── store/shopStore.tsx, shopStore.test    # ShopProvider, dual sync, CRUD, approvals, hard gates
 ├── components/
-│   ├── UiPrimitives.tsx                   # Badge, Card, Modal, FormSheet, ConfirmActionModal, ApprovalDecisionModal (EN/ID)
-│   ├── LoginScreen.tsx                    # Salted login + 9 Quick Demo cards + L1/L2/L4 chips
+│   ├── UiPrimitives.tsx                   # Crisp Daylight primitives (Button, FormField, Tabs, StatCard, Toast, StepperWizard, SlideOverDrawer, FormSheet, ConfirmActionModal, ApprovalDecisionModal)
+│   ├── ImpersonationBar.tsx               # Superadmin View-As role switcher & Exit View-As banner
+│   ├── LoginScreen.tsx                    # Salted login + 4 starter cards + expandable 12-role accordion
 │   └── CustomerPortalShell.tsx            # Standalone consumer tracker (#/portal), linkedCustomerId-scoped & EN/ID
 └── modules/
     ├── moduleLoader.ts, moduleLoader.test # Eager glob auto-discovery & ICON_MAP parity test
     ├── ops/OpsModule.tsx + test           # T01 Operations Hub & Queue (order 1)
-    ├── intake/IntakeModule.tsx + test     # T02 Intake, Custody & Triage (order 2)
+    ├── intake/IntakeModule.tsx + test     # T02 Intake & Layer 0.5 Triage (order 2)
     ├── bench/BenchModule.tsx, benchHelpers.ts + test  # T03 Diagnosis & Bench (order 3)
     ├── pos/PosModule.tsx + test           # T04 Quoting, POS & Handover (order 4)
     ├── qa/QaModule.tsx + test             # T05 4-Valued QA/QC & Rework (order 5)
@@ -217,5 +218,5 @@ prototype/src/
     ├── tkms/TkmsModule.tsx + test         # T07 TKMS & SRO Ontology (order 7)
     ├── channels/ChannelsModule.tsx + test # T08 Extended Channels & Portal (order 8)
     ├── analytics/AnalyticsModule.tsx + test           # T09 Analytics, KPIs & Commissions (order 9)
-    └── admin/AdminModule.tsx, AdminUsersTab.tsx, AdminApprovalsTab.tsx, AdminSqliteTab.tsx + test  # T10 Admin & Policy Lab (order 10)
+    └── admin/AdminModule.tsx, AdminUsersTab.tsx, AdminApprovalsTab.tsx, AdminSqliteTab.tsx + test  # T10 Admin & Shop Settings (order 10)
 ```

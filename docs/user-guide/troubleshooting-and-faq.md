@@ -12,15 +12,15 @@ These entries explain authentication errors, missing navigation modules, masked 
 
 **Fix**:
 1. Check spelling against the 12 seeded usernames (for example, `superadmin`, `owner`, `cs_sari`, `lead_arif`, `tech_budi`, `qc_nadia`, `gudang_agus`, `proc_maya`, or `customer_dimas`).
-2. Or select one of the **1-Click Quick Demo Login (9 Actors)** cards or **Technician Skill Tiers (L1–L4 Quick Switch)** chips on `#/login`.
+2. Or select one of the **4 starter persona cards** or expand **Explore All 12 Shop & Admin Roles** on `#/login`.
 
 ### Symptom: `Account is deactivated. Contact Superadmin.`
 
-**Cause**: An Owner or Superadmin deactivated that user account on the **Users & Roles** tab of **Admin & Policy** (`#/admin`).
+**Cause**: An Owner or Superadmin deactivated that user account on the **Users & Branches** tab of **Admin & Settings** (`#/admin`).
 
 **Fix**:
 1. Sign in as **Superadmin Root** (`superadmin`) or **Pak Hendra (Owner)** (`owner`) with password `budi123`.
-2. Open **Admin & Policy** (`#/admin`) and select the **Users & Roles** tab.
+2. Open **Admin & Settings** (`#/admin`) and select the **Users & Branches** tab.
 3. Locate the user row showing the **Inactive** badge, select **Activate**, and select **Confirm Activate**.
 
 ### Symptom: `Invalid password (demo password: budi123).`
@@ -29,16 +29,16 @@ These entries explain authentication errors, missing navigation modules, masked 
 
 **Fix**:
 1. Enter `budi123` (all lowercase) for any unmodified seeded demo account.
-2. If you changed an account's password earlier and forgot it, sign in as `superadmin` and either update the password under **Users & Roles** -> **Edit** or select **Reset Demo DB**.
+2. If you changed an account's password earlier and forgot it, sign in as `superadmin` and either update the password under **Users & Branches** -> **Edit** or open **Demo Tools** -> **Reset Demo DB**.
 
 ### Symptom: Expected sidebar modules are missing
 
 **Cause**: In default **Multi-Role Branch** mode, each of the 9 actor interfaces displays only the modules assigned to that role (for example, `owner` sees 6 modules and `qc_tester` sees 3).
 
 **Fix**:
-1. Check your active role label directly under **Budi Repair Shop** in the top navigation bar.
+1. Check your active role badge in the top navigation bar.
 2. Sign out and sign in as an actor whose role includes the target module (see the [9-Actor Role & Permission Matrix](./feature-reference.md#9-actor-role--permission-matrix)), or use **Superadmin Root** (`superadmin`) with the **View As Role** selector.
-3. If you want `owner` to access all 10 modules at once, open **Admin & Policy** (`#/admin`) -> **Policies, Audit & Sync** and switch **1. Shop Operating Mode** to **Solo Counter**.
+3. If you want `owner` to access all 10 modules at once, open **Admin & Settings** (`#/admin`) -> **Shop Settings** and switch **1. Shop Operating Mode** to **Solo Counter**.
 
 ### Symptom: `Role View Notice` banner appears at the top of a module
 
@@ -46,7 +46,7 @@ These entries explain authentication errors, missing navigation modules, masked 
 
 **Fix**:
 1. Read the recommended role list inside the **Role View Notice** banner.
-2. Switch to one of those roles via **Sign Out** or Superadmin **View As Role**, or enable **Solo Counter** in **Admin & Policy** (`#/admin`) if operating as a single-person shop.
+2. Switch to one of those roles via **Sign Out** or Superadmin **View As Role**, or enable **Solo Counter** in **Admin & Settings** (`#/admin`) -> **Shop Settings** if operating as a single-person shop.
 
 ### Symptom: Unit costs or margins display as `Rp ••••••` or **Cost & Margin Masked**
 
@@ -54,7 +54,7 @@ These entries explain authentication errors, missing navigation modules, masked 
 
 **Fix**:
 1. Sign in as **Pak Hendra (Owner)** (`owner`), **Maya (Procurement)** (`proc_maya`), or **Superadmin Root** (`superadmin`) to inspect full cost and margin figures.
-2. Or switch **1. Shop Operating Mode** to **Solo Counter** in **Admin & Policy** (`#/admin`).
+2. Or switch **1. Shop Operating Mode** to **Solo Counter** in **Admin & Settings** (`#/admin`) -> **Shop Settings**.
 
 ### Symptom: **Discount (IDR)** is disabled (`Blocked for <role>`) or capped at 15%
 
@@ -96,18 +96,18 @@ These entries cover International Mobile Equipment Identity (IMEI) validation, s
 
 ### Symptom: **AES-256 Vault Passcode** field is missing or disabled (`Masked (owner_only_vault)`)
 
-**Cause**: **2. Device Passcode & Access Policy** in **Admin & Policy** (`#/admin`) defaults to **Repair Mode Only** (`repair_mode_only`), which disables passcode collection entirely; **Owner-Only Vault** (`owner_only_vault`) disables the input for all non-owner roles.
+**Cause**: **2. Device Passcode & Access Policy** in **Admin & Settings** (`#/admin`) -> **Shop Settings** defaults to **Repair Mode Only** (`repair_mode_only`), which disables passcode collection entirely; **Owner-Only Vault** (`owner_only_vault`) disables the input for all non-owner roles.
 
 **Fix**:
 1. Under **Repair Mode Only**, instruct the customer to enable OEM Repair/Maintenance Mode or use **Limited-Test Waiver** instead of sharing a PIN.
-2. To test vault passcode entry, sign in as `owner` or `superadmin`, open **Admin & Policy** (`#/admin`), and switch **2. Device Passcode & Access Policy** to **Owner-Only Vault** (for `owner`) or **Assigned-Tech Vault** (for assigned technicians and front desk).
+2. To test vault passcode entry, sign in as `owner` or `superadmin`, open **Admin & Settings** (`#/admin`) -> **Shop Settings**, and switch **2. Device Passcode & Access Policy** to **Owner-Only Vault** (for `owner`) or **Assigned-Tech Vault** (for assigned technicians and front desk).
 
 ### Symptom: All 15 dropdowns in **15-Point Adaptive Pre-Repair Checklist** are disabled
 
 **Cause**: The checklist toggle is set to **Dead / Locked**, which automatically sets all 15 checkpoints to `unable_to_test` and disables individual dropdown edits.
 
 **Fix**:
-1. If the device boots and can be tested, select **Bootable** in the **3. 15-Point Adaptive Pre-Repair Checklist** header.
+1. If the device boots and can be tested, select **Bootable** on **Step 3 · Physical Condition & Quick Check** in **Intake** (`#/intake`).
 2. Adjust individual checkpoint dropdowns (`pass`, `fail`, or `unable_to_test`) as needed.
 
 ## Troubleshooting: Bench & Tier Locks
@@ -135,11 +135,11 @@ These entries resolve locked bench controls, Preflight blocks, timebox alerts, a
 
 ### Symptom: **80% Timebox Warning: Escalate to L3/L4 specialist or Outsource.** appears
 
-**Cause**: The **Diagnosis Timebox** slider is at `24 minutes` or higher out of the `30-minute` limit (`>= 80%`).
+**Cause**: The live **Diagnosis Timebox** timer has reached `24 minutes` or higher out of the `30-minute` limit (`>= 80%`).
 
 **Fix**:
-1. Select **Request Escalation / Lead Review** in the **Technician Skill Tier** banner to route the ticket to an L3/L4 specialist or external MicroLab vendor.
-2. Or reduce the **Diagnosis Timebox** slider below `24 min` if you were only testing the threshold indicator.
+1. Select **Request Escalation / Lead Review** in the **Technician Skill Tier** bar to route the ticket to an L3/L4 specialist or external MicroLab vendor.
+2. Or pause/reset the **Diagnosis Timebox** timer if you were testing the threshold indicator.
 
 ### Symptom: Prior QA checks show **Prior QualityCheck Items Invalidated**
 
@@ -163,10 +163,10 @@ These entries address checkout validation errors, One-Time Password (OTP) handov
 
 ### Symptom: `All customer co-test checkboxes must be confirmed before handover.`
 
-**Cause**: One or more of the four checkboxes under **Customer Co-Test Confirmation** (**Display & Touch Verified**, **Charging & Battery Verified**, **Speaker & Mic Verified**, **Biometrics & Camera Verified**) is unchecked.
+**Cause**: One or more of the four checkboxes under **Customer Co-Test Confirmation** (**Display & Touch Verified**, **Charging & Battery Verified**, **Speaker & Mic Verified**, **Biometrics & Camera Verified**) is unchecked (all four start unchecked by default for honest confirmation).
 
 **Fix**:
-1. Verify all four functional areas with the customer at the counter on **3. Handover & Warranty**.
+1. Verify all four functional areas with the customer at the counter on **2. Checkout & Handover** -> **Step 3 · Handover & Warranty**.
 2. Check all four **Customer Co-Test Confirmation** checkboxes and select **Complete Handover** again.
 
 ### Symptom: `Invalid handover OTP code.`
@@ -174,7 +174,7 @@ These entries address checkout validation errors, One-Time Password (OTP) handov
 **Cause**: The code entered in **Handover OTP code** does not match the ticket's assigned handover OTP (for example, `4829` on `TKT-2026-007`).
 
 **Fix**:
-1. Check the **OTP:** `<code>` badge in the **Verified OTP / QR Handover** card header (or in the customer's **Budi Repair Tracker** portal).
+1. Ask the customer for the OTP shown in their **Budi Repair Tracker** portal (or click **Show OTP** beside the masked demo code on **Step 3 · Handover & Warranty**).
 2. Enter that exact code into **Handover OTP code** and select **Complete Handover**.
 
 ### Symptom: **REGRESSION HARD BLOCK** prevents signing off QA or moving to **Ready for Pickup**
@@ -182,9 +182,9 @@ These entries address checkout validation errors, One-Time Password (OTP) handov
 **Cause**: A feature that passed at intake (`intakeBaseline: pass`) failed in post-repair QA (`qaOutcome: fail`), such as `mic` on `TKT-2026-006`. Under **Hard Gates** mode, release is blocked unless the ticket is fixed via Internal Rework or granted a Manager/Lead Tech exception waiver.
 
 **Fix**:
-1. To fix the regression, select **Open Rework Sheet**, pick a **Coded Root Cause**, enter **Bench Rework Instructions**, and select **Confirm Internal Rework** (moves the ticket back to **In Repair**).
-2. If the failure is an accepted pre-existing defect and you are signed in as `qc_tester`, select **Request QA Exception** so **Lead Technician** (`lead_arif`) or **Owner** (`owner`) can approve the disclosure waiver. In default **Multi-Role Branch** mode, `owner` approves QA exceptions via **Ops Hub** → **Pending Approvals Queue** or **Admin & Policy** → **Approvals**, and accesses **QA / QC** (`#/qa`) directly only when **Solo Counter** mode is active.
-3. Once repaired and re-tested to **Pass** (or waived by Lead Tech/Owner), complete QC sign-off.
+1. To fix the regression, advance to **Step 2 · Issue Disposition & OEM Calibration**, pick a **Coded Root Cause**, enter **Bench Rework Instructions**, and select **Send to Internal Rework** (moves the ticket back to **In Repair**).
+2. If the failure is an accepted pre-existing defect and you are signed in as `qc_tester`, select **Request QA Exception** so **Lead Technician** (`lead_arif`) or **Owner** (`owner`) can approve the disclosure waiver. In default **Multi-Role Branch** mode, `owner` approves QA exceptions via **Ops Hub** → **Pending Approvals Queue** or **Admin & Settings** → **Approvals**, and accesses **QA / QC** (`#/qa`) directly only when **Solo Counter** mode is active.
+3. Once repaired and re-tested to **Pass** (or waived by Lead Tech/Owner), complete QC sign-off on **Step 3**.
 
 ### Symptom: `blockReason is required when setting "unable_to_test"` (or `"not_applicable"`)
 
@@ -208,7 +208,7 @@ These entries address checkout validation errors, One-Time Password (OTP) handov
 
 **Fix**:
 1. Have the assigned technician (`tech_l1`–`tech_l4`) or **Lead Technician** (`lead_arif`) complete **Sign Off QC-1**.
-2. Have **Nadia (QC / Tester)** (`qc_nadia`), **Arif (Lead Technician)** (`lead_arif`), **Superadmin Root** (`superadmin`), or **Pak Hendra (Owner)** (`owner`, when **Solo Counter** mode is active) complete **Sign Off QC-2** in **QA / QC** (`#/qa`). In default **Multi-Role Branch** mode, `owner` approves QA exceptions via **Ops Hub** → **Pending Approvals Queue** or **Admin & Policy** → **Approvals** instead of opening **QA / QC** directly.
+2. Have **Nadia (QC / Tester)** (`qc_nadia`), **Arif (Lead Technician)** (`lead_arif`), **Superadmin Root** (`superadmin`), or **Pak Hendra (Owner)** (`owner`, when **Solo Counter** mode is active) complete **Sign Off QC-2** in **QA / QC** (`#/qa`). In default **Multi-Role Branch** mode, `owner` approves QA exceptions via **Ops Hub** → **Pending Approvals Queue** or **Admin & Settings** → **Approvals** instead of opening **QA / QC** directly.
 
 ## Troubleshooting: Inventory, TKMS & Admin Issues
 
@@ -246,13 +246,13 @@ These entries explain stock reservation limits, inter-branch transfer errors, Re
 1. Inspect the individual rule cards showing **VIOLATION** to see which required compliance check is currently unchecked.
 2. Resolve the gate permanently in **Intake** (`#/intake`) -> **Layer 0.5 Triage (T01–T08)**, or toggle the matching override checkbox (`ownershipVerified`, `stolenCheckPassed`, `b3HazmatDisposalLogged`, `originalImeiVerified`) in **TKMS & SRO** (`#/tkms`) to test how the JSON-LD validator flips to **Section 10 PASS**.
 
-### Symptom: **Superadmin Access Required** appears on the **SQLite DB** tab
+### Symptom: **System Diagnostics** (SQLite Inspector) tab is not visible in **Admin & Settings**
 
-**Cause**: The **SQLite WASM DB Inspector**, read-only SQL runner, and `.sqlite` export/import controls are restricted exclusively to the `superadmin` role.
+**Cause**: The **System Diagnostics** tab (Offline PWA Sync Simulator, **SQLite WASM DB Inspector**, read-only SQL runner, and `.sqlite` export/import controls) is restricted exclusively to the `superadmin` role and hidden from `owner` and other roles.
 
 **Fix**:
 1. Select **Sign Out** and sign in as **Superadmin Root** (`superadmin`, password `budi123`).
-2. Reopen **Admin & Policy** (`#/admin`) and select the **SQLite DB** tab.
+2. Reopen **Admin & Settings** (`#/admin`) and select the **System Diagnostics** tab (or click **Demo Tools** -> **Open DB Inspector** in the topbar).
 
 ### Symptom: `Read-only guard: only SELECT, WITH, PRAGMA, and EXPLAIN statements are permitted.`
 
@@ -276,7 +276,7 @@ These 14 answers address recurring questions from shop owners, counter staff, te
 
 ### 1. What is the password for all demo accounts?
 
-Every pre-seeded account uses `budi123`. You can also skip typing credentials by selecting any of the **1-Click Quick Demo Login (9 Actors)** cards or **Technician Skill Tiers (L1–L4 Quick Switch)** chips on `#/login`.
+Every pre-seeded account uses `budi123`. You can also skip typing credentials by selecting one of the **4 starter persona cards** or expanding **Explore All 12 Shop & Admin Roles** on `#/login`.
 
 ### 2. Where is my data saved, and does the app work offline?
 
@@ -296,7 +296,7 @@ In **Multi-Role Branch** mode, internal part costs and gross margins are masked 
 
 ### 6. Why can't I reopen or edit a closed ticket for a warranty comeback?
 
-Closed tickets are preserved as immutable historical custody and invoice records. Under **Quoting & POS** -> **3. Handover & Warranty**, use **Open Linked Warranty Return (Rp 0)** to create a brand-new ticket referencing the closed ticket via `priorTicketId` and route it for Owner approval.
+Closed tickets are preserved as immutable historical custody and invoice records. Under **Quoting & POS** -> **3. Warranty Claims**, walk through the 2-step **Open Linked Warranty Return (Rp 0)** wizard to create a brand-new ticket referencing the closed ticket via `priorTicketId` and route it for Owner approval.
 
 ### 7. What is the difference between **Multi-Role Branch** and **Solo Counter** mode?
 
@@ -310,9 +310,9 @@ No. WhatsApp notifications, SMS/email messages, QRIS/Midtrans checkouts, and glo
 
 Signing in as a customer account (such as `customer_dimas`) scopes **Your Repair Ticket** strictly to that customer's linked tickets (`TKT-2026-003`). To inspect all non-archived demo tickets in `#/portal` (such as `TKT-2026-001` safety holds or `TKT-2026-007` pickup OTPs) for support or evaluation, sign in as **Superadmin Root** (`superadmin`) and switch **View As Role** to **Customer Portal**. Switching tickets resets the e-signature, decline form, and quotation selection.
 
-### 10. What happens if I import a `.sqlite` file on the **SQLite DB** tab?
+### 10. What happens if I import a `.sqlite` file on the **System Diagnostics** tab?
 
-**Import .sqlite** restores the uploaded 27-table snapshot (including older 24-table backups) directly into your live workshop screens and persists it across subsequent clicks and page reloads, replacing the current browser session data. Exporting via **Export .sqlite** flushes pending changes immediately so your downloaded backup captures the latest state.
+After confirming in the import dialog, **Import .sqlite** restores the uploaded 27-table snapshot (including older 24-table backups) directly into your live workshop screens and persists it across subsequent clicks and page reloads, replacing the current browser session data. Exporting via **Export .sqlite** flushes pending changes immediately so your downloaded backup captures the latest state.
 
 ### 11. How can I test all 9 roles quickly without logging out each time?
 
@@ -324,11 +324,11 @@ Whenever a technician records a new **Repair Action** on a ticket in **Bench**, 
 
 ### 13. Can I bypass **Hard Gates** if I want to drag tickets freely during a demo?
 
-Yes. As `owner` or `superadmin`, open **Admin & Policy** (`#/admin`) -> **Policies, Audit & Sync** and switch **3. Workflow Gate Enforcement** from **Hard Gates** to **Flexible Kanban**. Switch back to **Hard Gates** to re-enable safety, lock, B3 hazmat, Preflight, calibration, and regression enforcement.
+Yes. As `owner` or `superadmin`, open **Admin & Settings** (`#/admin`) -> **Shop Settings** and switch **3. Workflow Gate Enforcement** from **Hard Gates** to **Flexible Kanban**. Switch back to **Hard Gates** to re-enable safety, lock, B3 hazmat, Preflight, calibration, and regression enforcement.
 
 ### 14. How do I undo mistakes or restore the original 9 demo scenarios?
 
-Sign in as `owner` or `superadmin` and select **Reset Demo DB** in the top navigation bar (or in the mobile **Menu** drawer). As `superadmin` only, you can also select **Reset Demo DB** on **Admin & Policy** → **SQLite DB** (that tab is restricted to `superadmin`). All tickets, stock counts, users, approvals, and policies immediately return to their clean initial seed state.
+Sign in as `owner` or `superadmin`, open **Demo Tools** in the top navigation bar (or in the mobile **Menu** drawer), select **Reset Demo DB**, and confirm in the dialog. As `superadmin` only, you can also select **Reset Demo DB** on **Admin & Settings** -> **System Diagnostics**. All tickets, stock counts, users, approvals, and policies immediately return to their clean initial seed state.
 
 ## Known Prototype Limitations & Explicit Assumptions
 

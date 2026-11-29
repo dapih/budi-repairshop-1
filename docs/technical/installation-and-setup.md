@@ -85,8 +85,8 @@ npm.cmd run build:pages
 Confirm each gate matches the expected output:
 
 1. **Typecheck**: `tsc -b --noEmit` exits with code `0` and zero TypeScript errors (`strict: true`, `noUnusedLocals: true`, `noUnusedParameters: true`).
-2. **Test suite**: Vitest runs **14 test files** and passes all **88 tests** (`sqliteEngine`, `shopStore`, `rbac`, `moduleLoader`, and all 10 feature modules) within the `15000ms` per-test timeout set in [`prototype/vite.config.ts`](../../prototype/vite.config.ts).
-3. **Production Pages build**: `build:pages` generates `prototype/dist/index.html`, hashed JS/CSS assets under `/budi-repairshop-1/assets/`, and `prototype/dist/sql-wasm.wasm`.
+2. **Test suite**: Vitest runs **14 test files** and passes all **87 tests** (`sqliteEngine`, `shopStore`, `rbac`, `moduleLoader`, and all 10 feature modules) within the `15000ms` per-test timeout set in [`prototype/vite.config.ts`](../../prototype/vite.config.ts).
+3. **Production Pages build**: `build:pages` generates `prototype/dist/index.html`, split JS/CSS chunks (`vendor-icons`, `vendor-sqljs`, `vendor-react`, `data-sro-ontology`, `index`) under `/budi-repairshop-1/assets/`, and `prototype/dist/sql-wasm.wasm`.
 
 ## GitHub Pages CI/CD Pipeline
 
@@ -121,4 +121,4 @@ For local static hosting or previews, `npm.cmd run build` defaults to relative `
 
 Operators and developers can export, inspect, and restore full 27-table relational snapshots directly from the running app when signed in as `superadmin`.
 
-Open **Admin & Policy Lab** (`#/admin`), select the **SQLite DB** tab, and click **Export .sqlite** to flush pending React state synchronously via `flushStateToSqliteSync()` and download `budi-repair-shop.sqlite` with zero debounce lag. You can inspect that binary file locally with the `sqlite3` CLI or DB Browser for SQLite. Uploading a valid `.sqlite` file through **Import .sqlite** validates the database, runs `SQLITE_DDL` and `ensureOptionalColumns()` for backward compatibility with legacy 24-table snapshots, writes to IndexedDB, and hydrates all 27 tables into live React state and `localStorage` so imported records persist across subsequent UI actions and page reloads while keeping your active login session intact; see [Technical Troubleshooting, FAQ & Limitations](./troubleshooting-and-limitations.md) for validation errors and recovery steps.
+Open **Admin & Shop Settings** (`#/admin`), select the Superadmin-only **System Diagnostics** tab (or select **Demo Tools** -> **Open DB Inspector** in the topbar), and click **Export .sqlite** to flush pending React state synchronously via `flushStateToSqliteSync()` and download `budi-repair-shop.sqlite` with zero debounce lag. You can inspect that binary file locally with the `sqlite3` CLI or DB Browser for SQLite. Uploading a valid `.sqlite` file through **Import .sqlite** opens a confirmation dialog (`ConfirmActionModal`), validates the database, runs `SQLITE_DDL` and `ensureOptionalColumns()` for backward compatibility with legacy 24-table snapshots, writes to IndexedDB, and hydrates all 27 tables into live React state and `localStorage` so imported records persist across subsequent UI actions and page reloads while keeping your active login session intact; see [Technical Troubleshooting, FAQ & Limitations](./troubleshooting-and-limitations.md) for validation errors and recovery steps.
