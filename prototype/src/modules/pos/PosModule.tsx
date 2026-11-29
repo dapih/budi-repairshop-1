@@ -1,19 +1,18 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Banknote,
-  Calculator,
   CheckCircle2,
   Clock,
   CreditCard,
   Edit3,
+  Eye,
   EyeOff,
   FileText,
-  KeyRound,
+  Minus,
   Plus,
   Printer,
   QrCode,
   Receipt,
-  RotateCcw,
   Send,
   ShieldCheck,
   ShoppingBag,
@@ -25,20 +24,32 @@ import { ACTOR_SHELLS } from '../../auth/rbac';
 import {
   ApprovalDecisionModal,
   Badge,
+  Button,
   Card,
   ConfirmActionModal,
   EmptyState,
+  FormField,
   FormSheet,
+  InlineAlert,
+  Input,
   Modal,
   RoleGateBanner,
   SectionHeader,
+  Select,
+  SlideOverDrawer,
+  StatCard,
+  StatusBadge,
+  StepperWizard,
+  Tabs,
+  Textarea,
+  Toast,
   formatIdr,
 } from '../../components/UiPrimitives';
-import { STAGE_LABELS } from '../../i18n/translations';
 import { useShopStore } from '../../store/shopStore';
 import type {
   ApprovalRequest,
   ModuleDescriptor,
+  NotificationOutboxItem,
   PartGrade,
   PosInvoice,
   PosPaymentSplit,
@@ -46,7 +57,7 @@ import type {
   RepairTicket,
 } from '../../types/domain';
 
-type PosTab = 'quoting' | 'pos' | 'handover' | 'aging';
+type PosTab = 'quoting' | 'pos' | 'warranty' | 'aging';
 
 interface RetailAccessory {
   id: string;
@@ -91,56 +102,71 @@ const PAYMENT_METHOD_LABELS: Record<
   cash: { en: 'Cash', id: 'Tunai' },
   qris: { en: 'QRIS', id: 'QRIS' },
   bank_transfer: { en: 'Bank Transfer', id: 'Transfer Bank' },
-  midtrans_xendit: { en: 'Midtrans / Xendit Link', id: 'Tautan Midtrans / Xendit' },
+  midtrans_xendit: { en: 'Card / Payment Link', id: 'Kartu / Tautan Bayar' },
 };
+
+function getEstimatedMidpointIdr(ticket: RepairTicket): number {
+  const min = ticket.snapshot.estimatedMinIdr || 0;
+  const max = ticket.snapshot.estimatedMaxIdr || 0;
+  if (min > 0 && max > 0) return Math.round((min + max) / 2);
+  return max || min || 850000;
+}
 
 function computeTicketRepairCost(ticket: RepairTicket): number {
   if (ticket.isWarrantyClaim) return 0;
-  const q = ticket.quotation;
-  if (q) {
-    if (q.status === 'declined') return q.diagnosticFeeIdr;
-    const selected = q.options.find((o) => o.id === q.selectedOptionId);
-    if (selected) return selected.totalIdr;
-    if (q.options.length > 0) return q.options[0].totalIdr;
+  if (ticket.quotation) {
+    if (ticket.quotation.status === 'declined') {
+      return ticket.quotation.diagnosticFeeIdr || 75000;
+    }
+    const sel =
+      ticket.quotation.options.find(
+        (o) => o.id === ticket.quotation?.selectedOptionId
+      ) ?? ticket.quotation.options[0];
+    return sel?.totalIdr ?? getEstimatedMidpointIdr(ticket);
   }
-  return ticket.snapshot.estimatedMaxIdr || 0;
+  return getEstimatedMidpointIdr(ticket);
 }
 
-function createDefaultTierOptions(ticket: RepairTicket, secondaryFaultFee: number): QuotationOption[] {
-  const base = Math.max(500000, ticket.snapshot.estimatedMaxIdr || 1500000);
+function createDefaultTierOptions(
+  ticket: RepairTicket,
+  secondaryFaultFee: number
+): QuotationOption[] {
+  const base = getEstimatedMidpointIdr(ticket);
+  const partsBase = Math.round(base * 0.65);
+  const laborBase = base - partsBase + secondaryFaultFee;
   return [
     {
-      id: `OPT-${ticket.id}-OEM`,
-      labelEn: 'Genuine OEM',
-      labelId: 'OEM Asli',
-      partGrade: 'oem_new',
-      partsCostIdr: Math.round(base * 0.78),
-      laborFeeIdr: Math.round(base * 0.22) + secondaryFaultFee,
-      totalIdr: base + secondaryFaultFee,
-      warrantyDays: 180,
+      id: `${ticket.id}-opt-eco`,
+      labelEn: 'Economy (Aftermarket)',
+      labelId: 'Ekonomi (Aftermarket)',
+      partGrade: 'aftermarket_high',
+      partsCostIdr: Math.round(partsBase * 0.7),
+      laborFeeIdr: Math.round(laborBase * 0.85),
+      totalIdr: Math.round(partsBase * 0.7) + Math.round(laborBase * 0.85),
+      warrantyDays: 30,
+      etaHours: 3,
+    },
+    {
+      id: `${ticket.id}-opt-std`,
+      labelEn: 'Recommended (Refurbished OEM)',
+      labelId: 'Rekomendasi (OEM Rekondisi)',
+      partGrade: 'oem_refurbished',
+      partsCostIdr: partsBase,
+      laborFeeIdr: laborBase,
+      totalIdr: partsBase + laborBase,
+      warrantyDays: 90,
       etaHours: 4,
     },
     {
-      id: `OPT-${ticket.id}-PULL`,
-      labelEn: 'OEM Pulled',
-      labelId: 'OEM Cabutan',
-      partGrade: 'oem_pull',
-      partsCostIdr: Math.round(base * 0.52),
-      laborFeeIdr: Math.round(base * 0.2) + secondaryFaultFee,
-      totalIdr: Math.round(base * 0.72) + secondaryFaultFee,
-      warrantyDays: 90,
-      etaHours: 6,
-    },
-    {
-      id: `OPT-${ticket.id}-AMH`,
-      labelEn: 'Aftermarket High',
-      labelId: 'Aftermarket Tinggi',
-      partGrade: 'aftermarket_high',
-      partsCostIdr: Math.round(base * 0.35),
-      laborFeeIdr: Math.round(base * 0.15) + secondaryFaultFee,
-      totalIdr: Math.round(base * 0.5) + secondaryFaultFee,
-      warrantyDays: 30,
-      etaHours: 3,
+      id: `${ticket.id}-opt-prem`,
+      labelEn: 'Premium (Genuine OEM)',
+      labelId: 'Premium (OEM Asli)',
+      partGrade: 'oem_new',
+      partsCostIdr: Math.round(partsBase * 1.35),
+      laborFeeIdr: Math.round(laborBase * 1.15),
+      totalIdr: Math.round(partsBase * 1.35) + Math.round(laborBase * 1.15),
+      warrantyDays: 180,
+      etaHours: 24,
     },
   ];
 }
@@ -152,7 +178,7 @@ export const PosModule: React.FC = () => {
     branchId,
     policy,
     tickets,
-    selectedTicket,
+    selectedTicketId,
     setSelectedTicketId,
     invoices,
     cashUps,
@@ -163,163 +189,272 @@ export const PosModule: React.FC = () => {
     deleteDraftQuotation,
     declineQuotation,
     processPosCheckout,
+    recordShiftCashUp,
     completeHandover,
     createWarrantyReturn,
-    recordShiftCashUp,
-    sendChannelNotification,
-    requestApproval,
     decideApproval,
+    sendChannelNotification,
   } = useShopStore();
 
   const [activeTab, setActiveTab] = useState<PosTab>('quoting');
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Quoting & BER states
+  const ticket =
+    tickets.find((t) => t.id === selectedTicketId) ?? tickets[0] ?? null;
+
+  const canSeeCosts = ACTOR_SHELLS[effectiveRole].canSeeCostsAndMargins;
+  const canApplyDiscount =
+    policy.shopMode === 'solo_counter' ||
+    effectiveRole === 'superadmin' ||
+    effectiveRole === 'owner';
+
+  const notifChannel: NotificationOutboxItem['channel'] =
+    policy.commsChannel === 'sms_email_first' ? 'sms' : 'whatsapp';
+
+  // Quoting & BER state
   const [includeSecondaryFault, setIncludeSecondaryFault] = useState(false);
-  const secondaryFaultFee = 250000;
-  const [preApprovedCeiling, setPreApprovedCeiling] = useState(2000000);
-  const [reconsentNote, setReconsentNote] = useState(
-    'Found corroded Face ID flex under EMI shield — requires microsoldering'
-  );
-  const [reconsentExtraIdr, setReconsentExtraIdr] = useState(450000);
-  const [diagFeeInput, setDiagFeeInput] = useState(100000);
-  const [singlePartsIdr, setSinglePartsIdr] = useState(1450000);
-  const [singleLaborIdr, setSingleLaborIdr] = useState(400000);
+  const [preApprovedCeiling, setPreApprovedCeiling] = useState(1500000);
+  const [singlePartsIdr, setSinglePartsIdr] = useState(900000);
+  const [singleLaborIdr, setSingleLaborIdr] = useState(350000);
   const [singleWarrantyDays, setSingleWarrantyDays] = useState(90);
-  const [showEuQuoteModal, setShowEuQuoteModal] = useState(false);
+  const [reconsentNote, setReconsentNote] = useState(
+    'Sub-frame flex cable corrosion discovered during disassembly (photo attached).'
+  );
+  const [reconsentExtraIdr, setReconsentExtraIdr] = useState(250000);
+  const [diagFeeInput, setDiagFeeInput] = useState(75000);
   const [berNotice, setBerNotice] = useState<string | null>(null);
 
-  // Quote CRUD modal states
-  const [quoteSheetOpen, setQuoteSheetOpen] = useState(false);
-  const [draftQuoteOptions, setDraftQuoteOptions] = useState<QuotationOption[]>([]);
-  const [quoteFormError, setQuoteFormError] = useState('');
-  const [rejectQuoteOpen, setRejectQuoteOpen] = useState(false);
+  // Unified Decline / Reject Quote modal state
+  const [quoteActionMode, setQuoteActionMode] = useState<
+    'revise_reject' | 'customer_decline'
+  >('customer_decline');
+  const [quoteDeclineOpen, setQuoteDeclineOpen] = useState(false);
+  const [quoteDeclineReason, setQuoteDeclineReason] = useState('');
+  const [quoteDeclineError, setQuoteDeclineError] = useState<string | null>(
+    null
+  );
   const [deleteQuoteOpen, setDeleteQuoteOpen] = useState(false);
-  const [quoteActionNotice, setQuoteActionNotice] = useState<string | null>(null);
+  const [quoteActionNotice, setQuoteActionNotice] = useState<string | null>(
+    null
+  );
 
-  // POS & Shift Cash-Up states
-  const [retailCart, setRetailCart] = useState<{ id: string; label: string; qty: number; priceIdr: number }[]>([]);
-  const [discountIdr, setDiscountIdr] = useState(0);
+  // Quote CRUD Sheet state
+  const [quoteSheetOpen, setQuoteSheetOpen] = useState(false);
+  const [draftOptions, setDraftOptions] = useState<QuotationOption[]>([]);
+  const [quoteFormError, setQuoteFormError] = useState<string | null>(null);
+
+  // Checkout & Handover 3-Step Wizard state
+  const [checkoutStep, setCheckoutStep] = useState(0);
+  const [retailCart, setRetailCart] = useState<
+    { id: string; label: string; qty: number; priceIdr: number }[]
+  >([]);
+  const [discountPctInput, setDiscountPctInput] = useState(0);
   const [depositCreditIdr, setDepositCreditIdr] = useState(0);
   const [cashAmount, setCashAmount] = useState(0);
   const [qrisAmount, setQrisAmount] = useState(0);
   const [transferAmount, setTransferAmount] = useState(0);
   const [midtransAmount, setMidtransAmount] = useState(0);
-  const [lastInvoice, setLastInvoice] = useState<PosInvoice | null>(null);
   const [posError, setPosError] = useState<string | null>(null);
+
+  // Step 3 Handover state (Co-Tests strictly unchecked by default)
+  const [coTests, setCoTests] = useState({
+    displayTouch: false,
+    charging: false,
+    audioMic: false,
+    biometricsCamera: false,
+  });
+  const [otpInput, setOtpInput] = useState('');
+  const [showOtpValue, setShowOtpValue] = useState(false);
+  const [handoverFeedback, setHandoverFeedback] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+
+  // End-of-Shift Cash Count SlideOverDrawer
+  const [cashDrawerOpen, setCashDrawerOpen] = useState(false);
+  const [countedCashInput, setCountedCashInput] = useState('');
+  const [cashUpNotes, setCashUpNotes] = useState('');
+
+  // Receipt & Quotation Preview Modals
+  const [showStdQuoteModal, setShowStdQuoteModal] = useState(false);
   const [showThermalModal, setShowThermalModal] = useState(false);
   const [showFormalInvoiceModal, setShowFormalInvoiceModal] = useState(false);
 
-  // Blind Shift Cash-Up
-  const [countedCashInput, setCountedCashInput] = useState('');
-  const [cashUpNotes, setCashUpNotes] = useState('');
-  const [latestCashUp, setLatestCashUp] = useState(cashUps[0] ?? null);
+  // Warranty Return 2-Step Wizard state
+  const [warrantyStep, setWarrantyStep] = useState(0);
+  const [warrantySourceId, setWarrantySourceId] = useState<string>(
+    ticket?.id ?? ''
+  );
+  const [warrantyReason, setWarrantyReason] = useState(
+    'Intermittent touch dead-zone along left edge after 18 days'
+  );
+  const [warrantyApprovalNotice, setWarrantyApprovalNotice] = useState<
+    string | null
+  >(null);
+  const [activeWarrantyApproval, setActiveWarrantyApproval] =
+    useState<ApprovalRequest | null>(null);
 
-  // Handover & Warranty states
-  const [coTests, setCoTests] = useState({
-    displayTouch: true,
-    charging: true,
-    audioMic: true,
-    biometricsCamera: true,
-  });
-  const [otpInput, setOtpInput] = useState('');
-  const [handoverFeedback, setHandoverFeedback] = useState<{ ok: boolean; message: string } | null>(null);
-  const [warrantyReason, setWarrantyReason] = useState('Intermittent touch response after repair');
-  const [activeWarrantyApproval, setActiveWarrantyApproval] = useState<ApprovalRequest | null>(null);
-  const [warrantyApprovalNotice, setWarrantyApprovalNotice] = useState<string | null>(null);
-
-  // Abandoned aging simulation
+  // Abandoned Aging + Demo Preview toggle
+  const [showAgingSimControls, setShowAgingSimControls] = useState(false);
   const [simulatedAgingBoostDays, setSimulatedAgingBoostDays] = useState(0);
   const [agingNotice, setAgingNotice] = useState<string | null>(null);
 
-  const ticket = selectedTicket ?? tickets[0];
+  // Reset ticket-scoped POS & handover form state when switching active ticket
+  useEffect(() => {
+    setRetailCart([]);
+    setDiscountPctInput(0);
+    setDepositCreditIdr(0);
+    setCashAmount(0);
+    setQrisAmount(0);
+    setTransferAmount(0);
+    setMidtransAmount(0);
+    setPosError(null);
+    setCheckoutStep(0);
+    setCoTests({
+      displayTouch: false,
+      charging: false,
+      audioMic: false,
+      biometricsCamera: false,
+    });
+    setOtpInput('');
+    setShowOtpValue(false);
+    setHandoverFeedback(null);
+    setBerNotice(null);
+    setQuoteActionNotice(null);
+    if (ticket) {
+      setWarrantySourceId(ticket.id);
+    }
+  }, [ticket?.id]);
 
-  const canSeeCosts =
-    ACTOR_SHELLS[effectiveRole].canSeeCostsAndMargins || policy.shopMode === 'solo_counter';
+  // Derived Quotation & BER values
+  const secondaryFaultFee = ticket?.issues[1] ? 225000 : 175000;
+  const repairBaseCost = ticket ? computeTicketRepairCost(ticket) : 0;
+  const berRatioPct =
+    ticket && ticket.device.marketValueIdr > 0
+      ? Math.round((repairBaseCost / ticket.device.marketValueIdr) * 100)
+      : 0;
+  const isBer = berRatioPct > 65;
 
   const currentOptions: QuotationOption[] = useMemo(() => {
     if (!ticket) return [];
     if (ticket.quotation && ticket.quotation.options.length > 0) {
       return ticket.quotation.options;
     }
-    return createDefaultTierOptions(ticket, includeSecondaryFault ? secondaryFaultFee : 0);
+    return createDefaultTierOptions(
+      ticket,
+      includeSecondaryFault ? secondaryFaultFee : 0
+    );
   }, [ticket, includeSecondaryFault, secondaryFaultFee]);
 
-  // Aging calculation
-  const agingRows = useMemo(() => {
-    const nowMs = Date.now();
-    return tickets.map((t) => {
-      const baseDays = Math.max(
-        0,
-        Math.floor((nowMs - new Date(t.updatedAt).getTime()) / (1000 * 60 * 60 * 24))
-      );
-      const effectiveDays = baseDays + simulatedAgingBoostDays;
-      let bucket: 'current' | '30d' | '60d' | '90d' = 'current';
-      if (effectiveDays >= 90) bucket = '90d';
-      else if (effectiveDays >= 60) bucket = '60d';
-      else if (effectiveDays >= 30) bucket = '30d';
-      return { ticket: t, effectiveDays, bucket };
-    });
-  }, [tickets, simulatedAgingBoostDays]);
+  // Derived Checkout Cart & Totals
+  const cartItemsForInvoice: PosInvoice['items'] = useMemo(() => {
+    if (!ticket) return [];
+    const repairLabel = ticket.isWarrantyClaim
+      ? `${ticket.device.brand} ${ticket.device.model} — Warranty Repair (Rp 0)`
+      : ticket.quotation?.status === 'declined'
+      ? `${ticket.device.brand} ${ticket.device.model} — Diagnostic Check Fee`
+      : `${ticket.device.brand} ${ticket.device.model} — ${
+          ticket.issues[0]?.titleEn ?? 'Repair Service'
+        }`;
+    return [
+      {
+        label: repairLabel,
+        qty: 1,
+        unitPriceIdr: repairBaseCost,
+      },
+      ...retailCart.map((item) => ({
+        label: item.label,
+        qty: item.qty,
+        unitPriceIdr: item.priceIdr,
+      })),
+    ];
+  }, [ticket, repairBaseCost, retailCart]);
+
+  const retailSubtotal = retailCart.reduce(
+    (sum, item) => sum + item.qty * item.priceIdr,
+    0
+  );
+  const posGross = repairBaseCost + retailSubtotal;
+  const appliedDiscountPct = canApplyDiscount
+    ? Math.max(0, Math.min(100, discountPctInput))
+    : 0;
+  const computedDiscountIdr = Math.round((posGross * appliedDiscountPct) / 100);
+  const posAfterDiscount = Math.max(0, posGross - computedDiscountIdr);
+  const posTotalDue = Math.max(0, posAfterDiscount - depositCreditIdr);
+  const ppnTaxPortion = Math.round(posTotalDue - posTotalDue / 1.11);
+
+  const totalTendered =
+    cashAmount + qrisAmount + transferAmount + midtransAmount;
+  const remainingOrChange = totalTendered - posTotalDue;
+
+  const ticketInvoice = useMemo(() => {
+    if (!ticket) return null;
+    const matches = invoices.filter((inv) => inv.ticketId === ticket.id);
+    return matches[matches.length - 1] ?? null;
+  }, [invoices, ticket]);
+
+  const latestCashUp = cashUps[cashUps.length - 1] ?? null;
 
   const warrantyApprovals = useMemo(
-    () => approvalRequests.filter((a) => a.kind === 'warranty_claim'),
+    () => approvalRequests.filter((r) => r.kind === 'warranty_claim'),
     [approvalRequests]
   );
+
+  const agingRows = useMemo(() => {
+    const nowMs = Date.now();
+    return tickets
+      .filter(
+        (t) =>
+          t.stage === 'ready_for_pickup' ||
+          t.stage === 'awaiting_parts' ||
+          t.stage === 'closed' ||
+          t.snapshot.eolState === 'Hibernation'
+      )
+      .map((t) => {
+        const parsed = Date.parse(t.updatedAt);
+        const liveDays = Number.isNaN(parsed)
+          ? 0
+          : Math.max(0, Math.floor((nowMs - parsed) / 86400000));
+        const effectiveDays = liveDays + simulatedAgingBoostDays;
+        const bucket: 'current' | '30d' | '60d' | '90d' =
+          effectiveDays >= 90
+            ? '90d'
+            : effectiveDays >= 60
+            ? '60d'
+            : effectiveDays >= 30
+            ? '30d'
+            : 'current';
+        return { ticket: t, effectiveDays, bucket };
+      });
+  }, [tickets, simulatedAgingBoostDays]);
 
   if (!ticket) {
     return (
       <EmptyState
-        icon={<Receipt className="h-10 w-10" />}
-        title={lang === 'en' ? 'No Tickets Found' : 'Tidak Ada Tiket'}
+        icon={<Receipt className="h-6 w-6" />}
+        title={
+          lang === 'en' ? 'No Tickets in Queue' : 'Belum Ada Tiket di Antrean'
+        }
         description={
           lang === 'en'
-            ? 'Create or select a repair ticket to use Quoting, POS & Handover.'
-            : 'Buat atau pilih tiket perbaikan untuk menggunakan Penawaran, Kasir & Serah Terima.'
+            ? 'Create or select an active repair ticket to prepare quotes, process payments, or verify pickup handover.'
+            : 'Buat atau pilih tiket perbaikan aktif untuk menyusun penawaran, memproses pembayaran, atau memverifikasi serah terima.'
         }
       />
     );
   }
 
-  const stageLabel = STAGE_LABELS[ticket.stage]?.[lang] ?? ticket.stage;
-  const repairBaseCost = computeTicketRepairCost(ticket);
-  const berRatioPct =
-    ticket.device.marketValueIdr > 0
-      ? Math.round((repairBaseCost / ticket.device.marketValueIdr) * 100)
-      : 0;
-  const isBer = berRatioPct > 65;
-
-  // POS totals
-  const retailSubtotal = retailCart.reduce((sum, item) => sum + item.qty * item.priceIdr, 0);
-  const canApplyDiscount =
-    policy.shopMode === 'solo_counter' ||
-    effectiveRole === 'superadmin' ||
-    effectiveRole === 'owner' ||
-    effectiveRole === 'front_desk';
-  const maxDiscountAllowed =
-    policy.shopMode === 'solo_counter' || effectiveRole === 'owner' || effectiveRole === 'superadmin'
-      ? repairBaseCost + retailSubtotal
-      : effectiveRole === 'front_desk'
-      ? Math.round((repairBaseCost + retailSubtotal) * 0.15)
-      : 0;
-  const effectiveDiscount = canApplyDiscount
-    ? Math.min(Math.max(0, discountIdr), maxDiscountAllowed)
-    : 0;
-  const posGross = repairBaseCost + retailSubtotal;
-  const posTotalDue = Math.max(0, posGross - effectiveDiscount - Math.max(0, depositCreditIdr));
-  const ppnTaxPortion = Math.round((posTotalDue * 11) / 111);
-  const paymentSum = cashAmount + qrisAmount + transferAmount + midtransAmount;
-
-  const ticketInvoice =
-    lastInvoice?.ticketId === ticket.id
-      ? lastInvoice
-      : invoices.find((inv) => inv.id === ticket.posInvoiceId || inv.ticketId === ticket.id) ?? null;
-
+  // Handlers
   const openQuoteSheet = () => {
-    const seed = currentOptions.map((o) => ({ ...o }));
-    setDraftQuoteOptions(
-      seed.length > 0 ? seed : createDefaultTierOptions(ticket, includeSecondaryFault ? secondaryFaultFee : 0)
-    );
-    setQuoteFormError('');
+    const baseOpts =
+      ticket.quotation && ticket.quotation.options.length > 0
+        ? ticket.quotation.options.map((o) => ({ ...o }))
+        : createDefaultTierOptions(
+            ticket,
+            includeSecondaryFault ? secondaryFaultFee : 0
+          );
+    setDraftOptions(baseOpts);
+    setQuoteFormError(null);
     setQuoteSheetOpen(true);
   };
 
@@ -327,69 +462,109 @@ export const PosModule: React.FC = () => {
     idx: number,
     patch: Partial<QuotationOption>
   ) => {
-    setDraftQuoteOptions((prev) =>
+    setDraftOptions((prev) =>
       prev.map((opt, i) => {
         if (i !== idx) return opt;
-        const next = { ...opt, ...patch };
-        if (patch.partsCostIdr !== undefined || patch.laborFeeIdr !== undefined) {
-          next.totalIdr = Math.max(0, next.partsCostIdr) + Math.max(0, next.laborFeeIdr);
-        } else if (patch.totalIdr !== undefined) {
-          const total = Math.max(0, patch.totalIdr);
-          next.partsCostIdr = Math.round(total * 0.7);
-          next.laborFeeIdr = total - next.partsCostIdr;
-        }
-        return next;
+        const nextParts = patch.partsCostIdr ?? opt.partsCostIdr;
+        const nextLabor = patch.laborFeeIdr ?? opt.laborFeeIdr;
+        return {
+          ...opt,
+          ...patch,
+          partsCostIdr: nextParts,
+          laborFeeIdr: nextLabor,
+          totalIdr: nextParts + nextLabor,
+        };
       })
     );
   };
 
   const handleAddDraftTier = () => {
-    const idx = draftQuoteOptions.length + 1;
-    setDraftQuoteOptions((prev) => [
+    setDraftOptions((prev) => [
       ...prev,
       {
-        id: `OPT-${ticket.id}-T${idx}-${Date.now().toString().slice(-3)}`,
-        labelEn: `Custom Tier ${idx}`,
-        labelId: `Opsi Kustom ${idx}`,
+        id: `${ticket.id}-opt-custom-${prev.length + 1}`,
+        labelEn: `Option ${prev.length + 1}`,
+        labelId: `Opsi ${prev.length + 1}`,
         partGrade: 'oem_refurbished',
         partsCostIdr: 500000,
-        laborFeeIdr: 250000,
-        totalIdr: 750000,
-        warrantyDays: 60,
-        etaHours: 4,
+        laborFeeIdr: 200000,
+        totalIdr: 700000,
+        warrantyDays: 90,
+        etaHours: 6,
       },
     ]);
   };
 
   const handleRemoveDraftTier = (idx: number) => {
-    setDraftQuoteOptions((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev));
+    setDraftOptions((prev) => prev.filter((_, i) => i !== idx));
   };
 
   const handleSubmitQuoteSheet = (e: React.FormEvent) => {
     e.preventDefault();
-    if (draftQuoteOptions.length === 0) {
-      setQuoteFormError('At least one quotation option is required.');
+    if (draftOptions.length === 0) {
+      setQuoteFormError(
+        lang === 'en'
+          ? 'At least one quotation option is required.'
+          : 'Minimal satu opsi penawaran wajib diisi.'
+      );
       return;
     }
-    const invalid = draftQuoteOptions.some((o) => !o.labelEn.trim() || o.totalIdr <= 0);
-    if (invalid) {
-      setQuoteFormError('Every option needs a label and total greater than Rp 0.');
-      return;
-    }
-    createOrReviseQuotation(ticket.id, draftQuoteOptions);
-    setQuoteSheetOpen(false);
-    setQuoteActionNotice(
-      lang === 'en'
-        ? `Saved quotation for ${ticket.id} (${draftQuoteOptions.length} option(s)).`
-        : `Penawaran untuk ${ticket.id} disimpan (${draftQuoteOptions.length} opsi).`
+    const invalid = draftOptions.some(
+      (o) => !o.labelEn.trim() || o.totalIdr <= 0
     );
+    if (invalid) {
+      setQuoteFormError(
+        lang === 'en'
+          ? 'Every tier needs a clear name and total price above Rp 0.'
+          : 'Setiap paket harus memiliki nama dan total harga lebih dari Rp 0.'
+      );
+      return;
+    }
+    createOrReviseQuotation(ticket.id, draftOptions);
+    setQuoteSheetOpen(false);
+    const msg =
+      lang === 'en'
+        ? `Quotation saved and sent for ${ticket.id} (${draftOptions.length} option(s)).`
+        : `Penawaran disimpan untuk ${ticket.id} (${draftOptions.length} opsi).`;
+    setQuoteActionNotice(msg);
+    setToastMessage(msg);
+  };
+
+  const handleConfirmUnifiedDecline = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quoteDeclineReason.trim()) {
+      setQuoteDeclineError(
+        lang === 'en'
+          ? 'Please enter an audit reason.'
+          : 'Masukkan alasan audit.'
+      );
+      return;
+    }
+    if (quoteActionMode === 'customer_decline') {
+      declineQuotation(ticket.id, diagFeeInput);
+      const msg = `Customer declined repair for ${ticket.id}; charged ${formatIdr(
+        diagFeeInput
+      )} diagnostic fee (${quoteDeclineReason.trim()}).`;
+      setQuoteActionNotice(msg);
+      setToastMessage(msg);
+    } else {
+      rejectQuotation(ticket.id, quoteDeclineReason.trim());
+      const msg = `Rejected quotation for ${ticket.id}: ${quoteDeclineReason.trim()}`;
+      setQuoteActionNotice(msg);
+      setToastMessage(msg);
+    }
+    setQuoteDeclineReason('');
+    setQuoteDeclineError(null);
+    setQuoteDeclineOpen(false);
   };
 
   const handleAddRetail = (acc: RetailAccessory) => {
     setRetailCart((prev) => {
       const existing = prev.find((i) => i.id === acc.id);
       if (existing) {
-        return prev.map((i) => (i.id === acc.id ? { ...i, qty: i.qty + 1 } : i));
+        return prev.map((i) =>
+          i.id === acc.id ? { ...i, qty: i.qty + 1 } : i
+        );
       }
       return [
         ...prev,
@@ -403,117 +578,190 @@ export const PosModule: React.FC = () => {
     });
   };
 
+  const handleAdjustRetailQty = (id: string, delta: number) => {
+    setRetailCart((prev) =>
+      prev
+        .map((item) =>
+          item.id === id ? { ...item, qty: item.qty + delta } : item
+        )
+        .filter((item) => item.qty > 0)
+    );
+  };
+
+  const handleRemoveRetailItem = (id: string) => {
+    setRetailCart((prev) => prev.filter((item) => item.id !== id));
+  };
+
   const handleSendSingleQuote = () => {
     const extra = includeSecondaryFault ? secondaryFaultFee : 0;
     const opt: QuotationOption = {
-      id: `OPT-${ticket.id}-SINGLE`,
-      labelEn: 'Single Itemized Quote',
-      labelId: 'Penawaran Rincian Tunggal',
-      partGrade: 'oem_new',
+      id: `${ticket.id}-single-v${(ticket.quotation?.version ?? 0) + 1}`,
+      labelEn: 'Standard Itemized Repair',
+      labelId: 'Perbaikan Standar Rincian Tunggal',
+      partGrade: 'oem_refurbished',
       partsCostIdr: singlePartsIdr,
       laborFeeIdr: singleLaborIdr + extra,
       totalIdr: singlePartsIdr + singleLaborIdr + extra,
       warrantyDays: singleWarrantyDays,
-      etaHours: 5,
+      etaHours: 4,
     };
     createOrReviseQuotation(ticket.id, [opt]);
+    const msg =
+      lang === 'en'
+        ? `Itemized quotation sent for ${ticket.id}.`
+        : `Penawaran rincian tunggal dikirim untuk ${ticket.id}.`;
+    setQuoteActionNotice(msg);
+    setToastMessage(msg);
   };
 
   const handleMidRepairReconsent = () => {
-    const baseOpts = currentOptions.map((o) => ({
+    const baseOpts = currentOptions.map((o, idx) => ({
       ...o,
+      id: `${o.id}-rev${Date.now()}-${idx}`,
       laborFeeIdr: o.laborFeeIdr + reconsentExtraIdr,
       totalIdr: o.totalIdr + reconsentExtraIdr,
     }));
     createOrReviseQuotation(ticket.id, baseOpts);
     sendChannelNotification(
       ticket.id,
-      policy.commsChannel === 'sms_email_first' ? 'sms' : 'whatsapp',
-      `Mid-repair photo re-consent (${reconsentNote}): +${formatIdr(reconsentExtraIdr)}`
+      notifChannel,
+      `Mid-repair photo finding: ${reconsentNote} (+${formatIdr(
+        reconsentExtraIdr
+      )}). Please approve revised quote.`
     );
+    const msg =
+      lang === 'en'
+        ? `Revised quotation sent to customer with photo evidence (+${formatIdr(
+            reconsentExtraIdr
+          )}).`
+        : `Revisi penawaran dikirim ke pelanggan dengan bukti foto (+${formatIdr(
+            reconsentExtraIdr
+          )}).`;
+    setQuoteActionNotice(msg);
+    setToastMessage(msg);
   };
 
   const handleOfferTradeIn = () => {
+    const tradeInValue = Math.round(ticket.device.marketValueIdr * 0.45);
     sendChannelNotification(
       ticket.id,
-      policy.commsChannel === 'sms_email_first' ? 'sms' : 'whatsapp',
-      `BER (${berRatioPct}% > 65%) Trade-In / Refurbish offer sent for ${ticket.device.brand} ${ticket.device.model}.`
+      notifChannel,
+      `Repair cost (${formatIdr(
+        repairBaseCost
+      )}) exceeds 65% of device value. Trade-in offer: ${formatIdr(
+        tradeInValue
+      )} credit toward a certified replacement unit.`
     );
-    setBerNotice(
+    const msg =
       lang === 'en'
-        ? `Trade-In / Refurbish offer queued for ${ticket.customer.name} (${berRatioPct}% BER).`
-        : `Penawaran Tukar Tambah / Rekondisi dikirim ke ${ticket.customer.name} (${berRatioPct}% BER).`
-    );
+        ? `Sent trade-in / refurbishment offer (${formatIdr(
+            tradeInValue
+          )} credit) to ${ticket.customer.name}.`
+        : `Penawaran tukar tambah (${formatIdr(
+            tradeInValue
+          )}) dikirim ke ${ticket.customer.name}.`;
+    setBerNotice(msg);
+    setToastMessage(msg);
   };
 
   const handleSplitCheckout = () => {
     setPosError(null);
-    const legs: PosPaymentSplit[] = [];
-    if (cashAmount > 0) legs.push({ method: 'cash', amountIdr: cashAmount });
-    if (qrisAmount > 0) legs.push({ method: 'qris', amountIdr: qrisAmount, reference: 'QRIS-BUDI-01' });
+    const splits: PosPaymentSplit[] = [];
+    if (cashAmount > 0) splits.push({ method: 'cash', amountIdr: cashAmount });
+    if (qrisAmount > 0) splits.push({ method: 'qris', amountIdr: qrisAmount });
     if (transferAmount > 0)
-      legs.push({ method: 'bank_transfer', amountIdr: transferAmount, reference: 'BCA-882910' });
+      splits.push({ method: 'bank_transfer', amountIdr: transferAmount });
     if (midtransAmount > 0)
-      legs.push({
-        method: 'midtrans_xendit',
-        amountIdr: midtransAmount,
-        reference: `https://pay.budi.id/${ticket.id}`,
-      });
+      splits.push({ method: 'midtrans_xendit', amountIdr: midtransAmount });
 
-    if (legs.length === 0 && posTotalDue > 0) {
+    if (splits.length === 0 && posTotalDue > 0) {
       setPosError(
         lang === 'en'
-          ? 'Enter at least one payment amount before checkout.'
-          : 'Masukkan minimal satu nominal pembayaran sebelum checkout.'
+          ? 'Enter at least one payment amount before completing checkout.'
+          : 'Masukkan minimal satu metode pembayaran sebelum memproses.'
       );
       return;
     }
 
-    if (paymentSum < posTotalDue) {
+    if (totalTendered < posTotalDue) {
       setPosError(
         lang === 'en'
-          ? `Payment total (${formatIdr(paymentSum)}) is less than Total Due (${formatIdr(posTotalDue)}).`
-          : `Total bayar (${formatIdr(paymentSum)}) kurang dari Total Tagihan (${formatIdr(posTotalDue)}).`
+          ? `Payment is short by ${formatIdr(
+              posTotalDue - totalTendered
+            )}. Total due is ${formatIdr(posTotalDue)}.`
+          : `Pembayaran kurang ${formatIdr(
+              posTotalDue - totalTendered
+            )}. Total tagihan ${formatIdr(posTotalDue)}.`
       );
       return;
     }
 
     const inv = processPosCheckout(
       ticket.id,
-      legs.length > 0 ? legs : [{ method: 'cash', amountIdr: 0 }]
+      splits.length > 0 ? splits : [{ method: 'cash', amountIdr: 0 }],
+      {
+        items: cartItemsForInvoice,
+        discountPct: appliedDiscountPct,
+        depositCreditIdr,
+      }
     );
-    if (inv) {
-      setLastInvoice(inv);
+    if (!inv) {
+      setPosError(
+        lang === 'en'
+          ? 'Unable to issue invoice for this ticket.'
+          : 'Tidak dapat menerbitkan faktur untuk tiket ini.'
+      );
+      return;
     }
+    setToastMessage(
+      lang === 'en'
+        ? `Payment recorded — Invoice ${inv.id} issued.`
+        : `Pembayaran berhasil — Faktur ${inv.id} diterbitkan.`
+    );
   };
 
   const handleBlindCashUp = (e: React.FormEvent) => {
     e.preventDefault();
-    const counted = Number(countedCashInput.replace(/\D/g, '') || '0');
-    const entry = recordShiftCashUp(counted, cashUpNotes || 'End-of-day blind cash-up');
-    setLatestCashUp(entry);
+    const counted = Number(countedCashInput);
+    if (Number.isNaN(counted) || counted < 0 || countedCashInput.trim() === '') {
+      return;
+    }
+    const record = recordShiftCashUp(
+      counted,
+      cashUpNotes || 'End-of-shift cash count'
+    );
     setCountedCashInput('');
     setCashUpNotes('');
+    setToastMessage(
+      lang === 'en'
+        ? `Shift cash count submitted (${record.id}).`
+        : `Hitung kas shift terkirim (${record.id}).`
+    );
   };
 
   const handleCompleteHandover = () => {
-    const allCoTested =
-      coTests.displayTouch && coTests.charging && coTests.audioMic && coTests.biometricsCamera;
-    if (!allCoTested) {
+    const allCoTestsVerified =
+      coTests.displayTouch &&
+      coTests.charging &&
+      coTests.audioMic &&
+      coTests.biometricsCamera;
+
+    if (!allCoTestsVerified) {
       setHandoverFeedback({
         ok: false,
         message:
           lang === 'en'
-            ? 'All customer co-test checkboxes must be confirmed before handover.'
-            : 'Semua kotak uji bersama pelanggan harus dikonfirmasi sebelum serah terima.',
+            ? 'Verify all 4 customer co-test checks with the customer before releasing the device.'
+            : 'Pastikan ke-4 uji fungsi bersama pelanggan dicentang sebelum menyerahkan perangkat.',
       });
       return;
     }
+
     const res = completeHandover(ticket.id, otpInput);
     if (!res.ok) {
       setHandoverFeedback({
         ok: false,
-        message: res.error ?? 'OTP verification failed',
+        message: res.error ?? 'Handover verification failed.',
       });
       return;
     }
@@ -521,191 +769,209 @@ export const PosModule: React.FC = () => {
       ok: true,
       message:
         lang === 'en'
-          ? 'Handover verified! DeviceAccess passcode purged and Digital Warranty Card issued.'
-          : 'Serah terima terverifikasi! Kode sandi DeviceAccess dihapus dan Kartu Garansi Digital diterbitkan.',
+          ? `Handover complete for ${ticket.id}. Digital warranty activated and temporary passcode cleared.`
+          : `Serah terima ${ticket.id} selesai. Garansi digital aktif dan sandi sementara dihapus.`,
     });
+    setToastMessage(
+      lang === 'en'
+        ? `Handover completed for ${ticket.id}.`
+        : `Serah terima selesai untuk ${ticket.id}.`
+    );
   };
 
   const handleCreateWarrantyReturn = () => {
-    const created = createWarrantyReturn(ticket.id, warrantyReason);
+    const sourceTicket =
+      tickets.find((t) => t.id === warrantySourceId) ?? ticket;
+    if (!warrantyReason.trim()) {
+      setWarrantyApprovalNotice(
+        lang === 'en'
+          ? 'Please describe the returning fault symptom.'
+          : 'Harap isi gejala kerusakan untuk klaim garansi.'
+      );
+      return;
+    }
+    const created = createWarrantyReturn(
+      sourceTicket.id,
+      warrantyReason.trim()
+    );
     if (created) {
-      requestApproval({
-        kind: 'warranty_claim',
-        targetId: created.id,
-        title: `Warranty Return Rp 0 Coverage: ${created.id} (prior ${ticket.id})`,
-        approverRoles: ['owner', 'superadmin'],
-        amountIdr: 0,
-        notes: warrantyReason,
-      });
-      setHandoverFeedback({
-        ok: true,
-        message:
-          lang === 'en'
-            ? `Created linked Warranty Return ${created.id} (Rp 0) referencing ${ticket.id}.`
-            : `Membuat Klaim Garansi ${created.id} (Rp 0) yang terhubung ke ${ticket.id}.`,
-      });
+      setSelectedTicketId(created.id);
+      const msg =
+        lang === 'en'
+          ? `Opened Rp 0 warranty return ${created.id} linked to ${sourceTicket.id}. Pending Owner/Manager review.`
+          : `Klaim garansi Rp 0 (${created.id}) dibuka untuk ${sourceTicket.id}. Menunggu tinjauan Pemilik/Manajer.`;
+      setWarrantyApprovalNotice(msg);
+      setToastMessage(msg);
+      setWarrantyStep(0);
     }
   };
 
-  const handleDecideWarrantyApproval = (decision: 'approved' | 'rejected', reason: string) => {
+  const handleDecideWarrantyApproval = (
+    decision: 'approved' | 'rejected',
+    reason: string
+  ) => {
     if (!activeWarrantyApproval) return;
     const res = decideApproval(activeWarrantyApproval.id, decision, reason);
     if (!res.ok) {
       setWarrantyApprovalNotice(res.error ?? 'Approval decision failed.');
       return;
     }
-    setWarrantyApprovalNotice(
+    const msg =
       lang === 'en'
         ? `Warranty claim ${activeWarrantyApproval.targetId} ${decision}.`
-        : `Klaim garansi ${activeWarrantyApproval.targetId} ${decision === 'approved' ? 'disetujui' : 'ditolak'}.`
-    );
+        : `Klaim garansi ${activeWarrantyApproval.targetId} ${
+            decision === 'approved' ? 'disetujui' : 'ditolak'
+          }.`;
+    setWarrantyApprovalNotice(msg);
+    setToastMessage(msg);
   };
+
+  const warrantyEligibleTicket =
+    tickets.find((t) => t.id === warrantySourceId) ?? ticket;
 
   return (
     <div className="space-y-4">
       <RoleGateBanner
         allowedRoles={['owner', 'front_desk']}
-        messageEn="Quoting, POS Checkout & Handover are operated by Front Desk / Owner (or any role in Solo-Counter mode)."
-        messageId="Penawaran, Kasir & Serah Terima dioperasikan oleh Kasir / Pemilik (atau peran apa pun di mode Konter Tunggal)."
+        messageEn="Quoting, Checkout & Handover are handled by Front Desk / Owner (or any role in Solo-Counter mode)."
+        messageId="Penawaran, Kasir & Serah Terima ditangani oleh Kasir / Pemilik (atau peran apa pun di mode Konter Tunggal)."
       />
 
       <SectionHeader
-        title={lang === 'en' ? 'Quoting, POS & Handover' : 'Penawaran, Kasir & Serah Terima'}
-        subtitle={
+        title={
           lang === 'en'
-            ? `Active Ticket: ${ticket.id} (${ticket.device.brand} ${ticket.device.model}) • Stage: ${stageLabel}`
-            : `Tiket Aktif: ${ticket.id} (${ticket.device.brand} ${ticket.device.model}) • Tahap: ${stageLabel}`
+            ? 'Quoting, Checkout & Handover'
+            : 'Penawaran, Kasir & Serah Terima'
         }
+        subtitle={`${ticket.id} • ${ticket.device.brand} ${ticket.device.model} • ${ticket.customer.name}`}
         actions={
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(['TKT-2026-003', 'TKT-2026-009', 'TKT-2026-007', 'TKT-2026-008'] as const).map(
-              (id) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setSelectedTicketId(id)}
-                  className={`min-h-[40px] rounded-md border px-2.5 py-1.5 text-xs font-medium transition ${
-                    ticket.id === id
-                      ? 'border-blue-600 bg-blue-600 text-white'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                  }`}
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="min-w-[240px]">
+              <FormField
+                id="pos-ticket-select"
+                label={lang === 'en' ? 'Active Ticket' : 'Tiket Aktif'}
+              >
+                <Select
+                  id="pos-ticket-select"
+                  aria-label="Select ticket for POS"
+                  value={ticket.id}
+                  onChange={(e) => setSelectedTicketId(e.target.value)}
                 >
-                  {id}
-                </button>
-              )
-            )}
+                  {tickets.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.id} — {t.device.brand} {t.device.model} (
+                      {t.customer.name})
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+            </div>
+            <Button
+              variant="secondary"
+              onClick={() => setCashDrawerOpen(true)}
+            >
+              <Banknote className="h-4 w-4 text-emerald-700" />
+              {lang === 'en'
+                ? 'End-of-Shift Cash Count'
+                : 'Hitung Kas Akhir Shift'}
+            </Button>
           </div>
         }
       />
 
-      {/* Sub-tabs (horizontally scrollable on 375px mobile) */}
-      <div className="flex gap-2 overflow-x-auto border-b border-slate-200 pb-2">
-        {(
-          [
-            {
-              id: 'quoting',
-              labelEn: '1. Quoting & BER',
-              labelId: '1. Penawaran & BER',
-              icon: FileText,
-            },
-            {
-              id: 'pos',
-              labelEn: '2. Unified POS & Cash-Up',
-              labelId: '2. Kasir & Tutup Shift',
-              icon: CreditCard,
-            },
-            {
-              id: 'handover',
-              labelEn: '3. Handover & Warranty',
-              labelId: '3. Serah Terima & Garansi',
-              icon: KeyRound,
-            },
-            {
-              id: 'aging',
-              labelEn: '4. Abandoned Aging (>30/60/90d)',
-              labelId: '4. Usia Barang (>30/60/90h)',
-              icon: Clock,
-            },
-          ] as const
-        ).map((tab) => {
-          const Icon = tab.icon;
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
-                active
-                  ? 'bg-slate-900 text-white'
-                  : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              {lang === 'en' ? tab.labelEn : tab.labelId}
-            </button>
-          );
-        })}
-      </div>
+      <Tabs
+        ariaLabel={lang === 'en' ? 'POS sections' : 'Bagian Kasir'}
+        activeId={activeTab}
+        onChange={(id) => setActiveTab(id as PosTab)}
+        items={[
+          {
+            id: 'quoting',
+            label:
+              lang === 'en'
+                ? '1. Quotes & Repair Value'
+                : '1. Penawaran & Kelayakan',
+          },
+          {
+            id: 'pos',
+            label:
+              lang === 'en'
+                ? '2. Checkout & Handover'
+                : '2. Pembayaran & Serah Terima',
+          },
+          {
+            id: 'warranty',
+            label: lang === 'en' ? '3. Warranty Claims' : '3. Klaim Garansi',
+            count: warrantyApprovals.filter((a) => a.status === 'pending')
+              .length,
+          },
+          {
+            id: 'aging',
+            label:
+              lang === 'en'
+                ? '4. Uncollected Devices'
+                : '4. Perangkat Belum Diambil',
+            count: agingRows.filter((r) => r.bucket !== 'current').length,
+          },
+        ]}
+      />
 
-      {/* TAB 1: QUOTING & BER */}
+      {/* TAB 1: QUOTES & REPAIR VALUE */}
       {activeTab === 'quoting' && (
         <div className="space-y-4">
-          {/* BER EconomicDeath Warning Banner */}
-          <Card className={`p-4 ${isBer ? 'border-red-300 bg-red-50/70' : 'border-slate-200'}`}>
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+          <InlineAlert
+            tone={isBer ? 'danger' : 'success'}
+            title={
+              isBer
+                ? lang === 'en'
+                  ? `Repair Exceeds 65% of Device Value (${berRatioPct}% ratio)`
+                  : `Biaya Perbaikan Melebihi 65% Nilai Perangkat (rasio ${berRatioPct}%)`
+                : lang === 'en'
+                ? `Economical to Repair (${berRatioPct}% of Device Value)`
+                : `Layak Diperbaiki (${berRatioPct}% dari Nilai Perangkat)`
+            }
+          >
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Calculator className={`h-5 w-5 ${isBer ? 'text-red-600' : 'text-slate-600'}`} />
-                  <h3 className="text-sm font-semibold text-slate-900">
-                    EconomicDeath (BER) Check — {ticket.device.brand} {ticket.device.model}
-                  </h3>
-                  {isBer ? (
-                    <Badge variant="red">BER Alert: {berRatioPct}% &gt; 65%</Badge>
-                  ) : (
-                    <Badge variant="green">Economical: {berRatioPct}% ≤ 65%</Badge>
-                  )}
-                </div>
-                <p className="text-xs text-slate-600">
+                <p className="tabular-nums">
                   {lang === 'en'
-                    ? `Estimated/Quoted Repair: ${formatIdr(repairBaseCost)} vs. Market Value: ${formatIdr(
-                        ticket.device.marketValueIdr
-                      )} (${berRatioPct}% ratio, threshold 65%).`
-                    : `Estimasi/Penawaran Perbaikan: ${formatIdr(
+                    ? `Quoted/estimated repair ${formatIdr(
                         repairBaseCost
-                      )} vs. Nilai Pasar: ${formatIdr(
+                      )} vs. current market value ${formatIdr(
                         ticket.device.marketValueIdr
-                      )} (rasio ${berRatioPct}%, batas 65%).`}
+                      )} (recommended 65% threshold).`
+                    : `Estimasi/penawaran ${formatIdr(
+                        repairBaseCost
+                      )} vs. nilai pasar ${formatIdr(
+                        ticket.device.marketValueIdr
+                      )} (batas anjuran 65%).`}
                 </p>
                 {berNotice && (
-                  <p className="text-xs font-medium text-emerald-700">{berNotice}</p>
+                  <p className="font-medium text-emerald-800">{berNotice}</p>
                 )}
               </div>
               {isBer && (
-                <button
-                  type="button"
-                  onClick={handleOfferTradeIn}
-                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700"
-                >
+                <Button variant="danger" size="sm" onClick={handleOfferTradeIn}>
                   <Sparkles className="h-4 w-4" />
-                  {lang === 'en' ? 'Offer Trade-In / Refurbish' : 'Tawarkan Tukar Tambah / Rekondisi'}
-                </button>
+                  {lang === 'en'
+                    ? 'Offer Trade-In / Refurbish'
+                    : 'Tawarkan Tukar Tambah'}
+                </Button>
               )}
             </div>
-          </Card>
+          </InlineAlert>
 
-          {/* Policy & Quotation Header + CRUD Actions */}
-          <Card className="p-4">
+          <Card className="p-4 sm:p-5">
             <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="blue">
+                <StatusBadge stage={ticket.stage} lang={lang} />
+                <Badge variant="indigo">
                   {policy.pricingPolicy === 'multi_tier_quote'
                     ? lang === 'en'
-                      ? 'Policy: Multi-Tier Quote'
-                      : 'Kebijakan: Penawaran Multi-Tingkat'
+                      ? 'Multi-Tier Options'
+                      : 'Penawaran Multi-Paket'
                     : lang === 'en'
-                    ? 'Policy: Single Itemized'
-                    : 'Kebijakan: Rincian Tunggal'}
+                    ? 'Single Itemized Quote'
+                    : 'Penawaran Rincian Tunggal'}
                 </Badge>
                 {ticket.quotation ? (
                   <Badge
@@ -717,46 +983,57 @@ export const PosModule: React.FC = () => {
                         : 'amber'
                     }
                   >
-                    Quotation v{ticket.quotation.version} • {ticket.quotation.status.toUpperCase()}
+                    v{ticket.quotation.version} •{' '}
+                    {ticket.quotation.status.toUpperCase()}
                   </Badge>
                 ) : (
                   <Badge variant="neutral">
-                    {lang === 'en' ? 'Estimate Only (Non-Binding)' : 'Hanya Estimasi'}
+                    {lang === 'en'
+                      ? 'Estimate Only (Non-Binding)'
+                      : 'Estimasi Awal'}
                   </Badge>
                 )}
                 {!canSeeCosts && (
                   <Badge variant="neutral">
                     <EyeOff className="h-3 w-3" />
-                    {lang === 'en' ? 'Cost/Margin Hidden' : 'Biaya/Margin Disembunyikan'}
+                    {lang === 'en'
+                      ? 'Cost & Margin Hidden'
+                      : 'Biaya & Margin Disembunyikan'}
                   </Badge>
                 )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <label className="inline-flex min-h-[40px] items-center gap-1.5 text-xs font-medium text-slate-700">
+                <label
+                  htmlFor="pos-secondary-fault"
+                  className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700"
+                >
                   <input
+                    id="pos-secondary-fault"
                     type="checkbox"
                     checked={includeSecondaryFault}
                     onChange={(e) => setIncludeSecondaryFault(e.target.checked)}
-                    className="rounded border-slate-300"
+                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                   />
-                  {lang === 'en'
-                    ? `Include Secondary Fault (+${formatIdr(secondaryFaultFee)})`
-                    : `Sertakan Kerusakan Sekunder (+${formatIdr(secondaryFaultFee)})`}
+                  <span className="tabular-nums">
+                    {lang === 'en'
+                      ? `Include Secondary Fault (+${formatIdr(secondaryFaultFee)})`
+                      : `Tambah Kerusakan Sekunder (+${formatIdr(
+                          secondaryFaultFee
+                        )})`}
+                  </span>
                 </label>
-                <button
-                  type="button"
-                  onClick={() => setShowEuQuoteModal(true)}
-                  className="inline-flex min-h-[40px] items-center gap-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setShowStdQuoteModal(true)}
                 >
                   <FileText className="h-3.5 w-3.5" />
-                  {lang === 'en' ? 'EU Quote Form Preview' : 'Pratinjau Form Penawaran EU'}
-                </button>
-                <button
-                  type="button"
-                  onClick={openQuoteSheet}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
-                >
+                  {lang === 'en'
+                    ? 'Standardized Repair Quotation'
+                    : 'Ringkasan Penawaran Resmi'}
+                </Button>
+                <Button variant="primary" size="sm" onClick={openQuoteSheet}>
                   <Edit3 className="h-3.5 w-3.5" />
                   {ticket.quotation
                     ? lang === 'en'
@@ -765,75 +1042,88 @@ export const PosModule: React.FC = () => {
                     : lang === 'en'
                     ? 'Create Quote'
                     : 'Buat Penawaran'}
-                </button>
-                {ticket.quotation &&
-                  ticket.quotation.status !== 'approved' &&
-                  ticket.quotation.status !== 'declined' && (
-                    <button
-                      type="button"
-                      onClick={() => setRejectQuoteOpen(true)}
-                      className="inline-flex min-h-[40px] items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
-                    >
-                      <XCircle className="h-3.5 w-3.5" />
-                      {lang === 'en' ? 'Reject Quote' : 'Tolak Penawaran'}
-                    </button>
-                  )}
+                </Button>
                 {ticket.quotation && ticket.quotation.status !== 'approved' && (
-                  <button
-                    type="button"
-                    onClick={() => setDeleteQuoteOpen(true)}
-                    className="inline-flex min-h-[40px] items-center gap-1 rounded-md border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    {lang === 'en' ? 'Delete Quote' : 'Hapus Penawaran'}
-                  </button>
+                  <>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setQuoteActionMode('customer_decline');
+                        setQuoteDeclineReason('');
+                        setQuoteDeclineError(null);
+                        setQuoteDeclineOpen(true);
+                      }}
+                    >
+                      <XCircle className="h-3.5 w-3.5 text-amber-600" />
+                      {lang === 'en'
+                        ? 'Decline / Reject Quote'
+                        : 'Tolak / Batalkan Penawaran'}
+                    </Button>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={() => setDeleteQuoteOpen(true)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      {lang === 'en' ? 'Delete Quote' : 'Hapus'}
+                    </Button>
+                  </>
                 )}
               </div>
             </div>
 
             {quoteActionNotice && (
-              <div
-                role="status"
-                className="mb-4 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-800"
-              >
-                {quoteActionNotice}
+              <div className="mb-4">
+                <InlineAlert tone="info">{quoteActionNotice}</InlineAlert>
               </div>
             )}
 
-            {/* Pre-Approved Cost Ceiling */}
             <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
-              <span className="text-xs font-semibold text-slate-700">
-                {lang === 'en' ? 'Pre-Approved Cost Ceiling:' : 'Batas Biaya Pra-Persetujuan:'}
-              </span>
-              <input
+              <label
+                htmlFor="pos-ceiling-input"
+                className="text-xs font-semibold text-slate-700"
+              >
+                {lang === 'en'
+                  ? 'Customer Pre-Approved Ceiling (IDR):'
+                  : 'Batas Biaya Pra-Persetujuan Pelanggan (IDR):'}
+              </label>
+              <Input
+                id="pos-ceiling-input"
                 type="number"
                 value={preApprovedCeiling}
-                onChange={(e) => setPreApprovedCeiling(Number(e.target.value) || 0)}
-                className="min-h-[40px] w-36 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono"
+                onChange={(e) =>
+                  setPreApprovedCeiling(Number(e.target.value) || 0)
+                }
+                className="w-40 font-mono tabular-nums"
                 aria-label="Pre-approved cost ceiling"
               />
-              <span className="text-xs text-slate-600">{formatIdr(preApprovedCeiling)}</span>
+              <span className="text-xs font-medium text-slate-600 tabular-nums">
+                {formatIdr(preApprovedCeiling)}
+              </span>
               {currentOptions.some((o) => o.totalIdr <= preApprovedCeiling) ? (
                 <Badge variant="green">
-                  {lang === 'en' ? 'Within Pre-Approved Ceiling' : 'Dalam Batas Pra-Persetujuan'}
+                  {lang === 'en'
+                    ? 'Within Pre-Approved Ceiling'
+                    : 'Dalam Batas Persetujuan'}
                 </Badge>
               ) : (
                 <Badge variant="amber">
-                  {lang === 'en' ? 'Exceeds Ceiling — Consent Required' : 'Melebihi Batas — Butuh Persetujuan'}
+                  {lang === 'en'
+                    ? 'Exceeds Ceiling — Approval Needed'
+                    : 'Melebihi Batas — Perlu Persetujuan'}
                 </Badge>
               )}
             </div>
 
-            {/* Multi-Tier vs Single Itemized */}
             {policy.pricingPolicy === 'multi_tier_quote' ? (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
                 {currentOptions.map((opt) => {
                   const isSelected = ticket.quotation?.selectedOptionId === opt.id;
-                  const effectiveTotal = opt.totalIdr;
                   return (
                     <div
                       key={opt.id}
-                      className={`flex flex-col justify-between rounded-lg border p-4 ${
+                      className={`flex flex-col justify-between rounded-xl border p-4 transition ${
                         isSelected
                           ? 'border-emerald-500 bg-emerald-50/40 ring-1 ring-emerald-500'
                           : 'border-slate-200 bg-white'
@@ -844,56 +1134,76 @@ export const PosModule: React.FC = () => {
                           <h4 className="text-sm font-semibold text-slate-900">
                             {lang === 'en' ? opt.labelEn : opt.labelId}
                           </h4>
-                          <Badge variant={opt.partGrade === 'oem_new' ? 'blue' : 'neutral'}>
+                          <Badge
+                            variant={
+                              opt.partGrade === 'oem_new' ? 'indigo' : 'neutral'
+                            }
+                          >
                             {PART_GRADE_LABELS[opt.partGrade][lang]}
                           </Badge>
                         </div>
-                        <div className="mt-3 text-xl font-bold text-slate-900">
-                          {formatIdr(effectiveTotal)}
+                        <div className="mt-3 text-xl font-bold text-slate-900 tabular-nums">
+                          {formatIdr(opt.totalIdr)}
                         </div>
-                        <div className="mt-2 space-y-1 text-xs text-slate-600">
+                        <div className="mt-2 space-y-1 text-xs text-slate-600 tabular-nums">
                           {canSeeCosts ? (
                             <>
                               <div className="flex justify-between">
-                                <span>{lang === 'en' ? 'Parts Cost' : 'Biaya Suku Cadang'}:</span>
+                                <span>
+                                  {lang === 'en' ? 'Parts' : 'Suku Cadang'}:
+                                </span>
                                 <span>{formatIdr(opt.partsCostIdr)}</span>
                               </div>
                               <div className="flex justify-between">
-                                <span>{lang === 'en' ? 'Labor / Margin' : 'Jasa / Margin'}:</span>
+                                <span>
+                                  {lang === 'en' ? 'Labor & Margin' : 'Jasa'}:
+                                </span>
                                 <span>{formatIdr(opt.laborFeeIdr)}</span>
                               </div>
                             </>
                           ) : (
-                            <div className="text-[11px] italic text-slate-400">
+                            <p className="text-[11px] italic text-slate-400">
                               {lang === 'en'
-                                ? 'Internal cost & margin breakdown restricted'
-                                : 'Rincian biaya & margin dibatasi'}
-                            </div>
+                                ? 'Internal cost breakdown hidden for this role'
+                                : 'Rincian biaya internal disembunyikan'}
+                            </p>
                           )}
                           <div className="flex justify-between">
-                            <span>{lang === 'en' ? 'Warranty' : 'Garansi'}:</span>
-                            <span>{opt.warrantyDays} {lang === 'en' ? 'days' : 'hari'}</span>
+                            <span>
+                              {lang === 'en' ? 'Warranty' : 'Garansi'}:
+                            </span>
+                            <span>
+                              {opt.warrantyDays}{' '}
+                              {lang === 'en' ? 'days' : 'hari'}
+                            </span>
                           </div>
                           <div className="flex justify-between">
-                            <span>ETA:</span>
+                            <span>
+                              {lang === 'en' ? 'Est. Time' : 'Estimasi'}:
+                            </span>
                             <span>{opt.etaHours}h</span>
                           </div>
                         </div>
                       </div>
 
-                      <button
-                        type="button"
+                      <Button
+                        variant={isSelected ? 'success' : 'primary'}
+                        className="mt-4 w-full"
                         onClick={() => {
                           if (!ticket.quotation) {
                             createOrReviseQuotation(ticket.id, currentOptions);
                           }
-                          approveQuotation(ticket.id, opt.id, policy.commsChannel);
+                          approveQuotation(
+                            ticket.id,
+                            opt.id,
+                            policy.commsChannel
+                          );
+                          setToastMessage(
+                            lang === 'en'
+                              ? `Approved ${opt.labelEn} for ${ticket.id}.`
+                              : `Menyetujui ${opt.labelId} untuk ${ticket.id}.`
+                          );
                         }}
-                        className={`mt-4 min-h-[40px] w-full rounded-md px-3 py-2 text-xs font-semibold transition ${
-                          isSelected
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-blue-600 text-white hover:bg-blue-700'
-                        }`}
                       >
                         {isSelected
                           ? lang === 'en'
@@ -902,74 +1212,100 @@ export const PosModule: React.FC = () => {
                           : lang === 'en'
                           ? `Approve ${opt.labelEn}`
                           : `Setujui ${opt.labelId}`}
-                      </button>
+                      </Button>
                     </div>
                   );
                 })}
               </div>
             ) : (
-              <div className="space-y-3 rounded-lg border border-slate-200 p-4">
+              <div className="space-y-3 rounded-xl border border-slate-200 p-4">
                 <h4 className="text-sm font-semibold text-slate-900">
-                  {lang === 'en' ? 'Single Itemized Quotation Builder' : 'Pembuat Penawaran Rincian Tunggal'}
+                  {lang === 'en'
+                    ? 'Single Itemized Quotation Builder'
+                    : 'Pembuat Penawaran Rincian Tunggal'}
                 </h4>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   {canSeeCosts ? (
                     <>
-                      <div>
-                        <label className="block text-xs font-medium text-slate-600">
-                          {lang === 'en' ? 'Parts Cost (IDR)' : 'Biaya Suku Cadang (IDR)'}
-                        </label>
-                        <input
+                      <FormField
+                        id="pos-single-parts"
+                        label={
+                          lang === 'en'
+                            ? 'Parts Cost (IDR)'
+                            : 'Biaya Suku Cadang (IDR)'
+                        }
+                      >
+                        <Input
+                          id="pos-single-parts"
                           type="number"
                           value={singlePartsIdr}
-                          onChange={(e) => setSinglePartsIdr(Number(e.target.value) || 0)}
-                          className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+                          onChange={(e) =>
+                            setSinglePartsIdr(Number(e.target.value) || 0)
+                          }
+                          className="tabular-nums"
                         />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-slate-600">
-                          {lang === 'en' ? 'Labor Fee (IDR)' : 'Biaya Jasa (IDR)'}
-                        </label>
-                        <input
+                      </FormField>
+                      <FormField
+                        id="pos-single-labor"
+                        label={
+                          lang === 'en' ? 'Labor Fee (IDR)' : 'Biaya Jasa (IDR)'
+                        }
+                      >
+                        <Input
+                          id="pos-single-labor"
                           type="number"
                           value={singleLaborIdr}
-                          onChange={(e) => setSingleLaborIdr(Number(e.target.value) || 0)}
-                          className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+                          onChange={(e) =>
+                            setSingleLaborIdr(Number(e.target.value) || 0)
+                          }
+                          className="tabular-nums"
                         />
-                      </div>
+                      </FormField>
                     </>
                   ) : (
                     <div className="sm:col-span-2">
-                      <label className="block text-xs font-medium text-slate-600">
-                        {lang === 'en' ? 'Total Quote Price (IDR)' : 'Total Harga Penawaran (IDR)'}
-                      </label>
-                      <input
-                        type="number"
-                        value={singlePartsIdr + singleLaborIdr}
-                        onChange={(e) => {
-                          const total = Number(e.target.value) || 0;
-                          const parts = Math.round(total * 0.7);
-                          setSinglePartsIdr(parts);
-                          setSingleLaborIdr(total - parts);
-                        }}
-                        className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
-                      />
+                      <FormField
+                        id="pos-single-total"
+                        label={
+                          lang === 'en'
+                            ? 'Total Quote Price (IDR)'
+                            : 'Total Harga Penawaran (IDR)'
+                        }
+                      >
+                        <Input
+                          id="pos-single-total"
+                          type="number"
+                          value={singlePartsIdr + singleLaborIdr}
+                          onChange={(e) => {
+                            const total = Number(e.target.value) || 0;
+                            const parts = Math.round(total * 0.7);
+                            setSinglePartsIdr(parts);
+                            setSingleLaborIdr(total - parts);
+                          }}
+                          className="tabular-nums"
+                        />
+                      </FormField>
                     </div>
                   )}
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600">
-                      {lang === 'en' ? 'Warranty (Days)' : 'Garansi (Hari)'}
-                    </label>
-                    <input
+                  <FormField
+                    id="pos-single-warranty"
+                    label={
+                      lang === 'en' ? 'Warranty (Days)' : 'Garansi (Hari)'
+                    }
+                  >
+                    <Input
+                      id="pos-single-warranty"
                       type="number"
                       value={singleWarrantyDays}
-                      onChange={(e) => setSingleWarrantyDays(Number(e.target.value) || 0)}
-                      className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+                      onChange={(e) =>
+                        setSingleWarrantyDays(Number(e.target.value) || 0)
+                      }
+                      className="tabular-nums"
                     />
-                  </div>
+                  </FormField>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-                  <div className="text-sm font-bold text-slate-900">
+                  <div className="text-sm font-bold text-slate-900 tabular-nums">
                     Total:{' '}
                     {formatIdr(
                       singlePartsIdr +
@@ -978,16 +1314,14 @@ export const PosModule: React.FC = () => {
                     )}
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={handleSendSingleQuote}
-                      className="min-h-[40px] rounded-md bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
-                    >
-                      {lang === 'en' ? 'Send Itemized Quote' : 'Kirim Penawaran Rincian'}
-                    </button>
+                    <Button variant="secondary" onClick={handleSendSingleQuote}>
+                      {lang === 'en'
+                        ? 'Send Itemized Quote'
+                        : 'Kirim Penawaran'}
+                    </Button>
                     {ticket.quotation?.options[0] && (
-                      <button
-                        type="button"
+                      <Button
+                        variant="success"
                         onClick={() =>
                           approveQuotation(
                             ticket.id,
@@ -995,10 +1329,9 @@ export const PosModule: React.FC = () => {
                             policy.commsChannel
                           )
                         }
-                        className="min-h-[40px] rounded-md bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
                       >
                         {lang === 'en' ? 'Approve Quote' : 'Setujui Penawaran'}
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
@@ -1006,202 +1339,455 @@ export const PosModule: React.FC = () => {
             )}
           </Card>
 
-          {/* Mid-Repair Photo Re-Consent & Declined Path */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Card className="space-y-3 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-sm font-semibold text-slate-900">
-                  {lang === 'en' ? 'Mid-Repair Photo Re-Consent' : 'Persetujuan Ulang Foto Tengah Perbaikan'}
+                  {lang === 'en'
+                    ? 'Mid-Repair Finding & Re-Consent'
+                    : 'Temuan Tengah Perbaikan & Persetujuan Ulang'}
                 </h4>
-                <Badge variant="purple">Creates v{(ticket.quotation?.version ?? 1) + 1}</Badge>
+                <Badge variant="indigo">
+                  v{(ticket.quotation?.version ?? 1) + 1}
+                </Badge>
               </div>
               <p className="text-xs text-slate-500">
                 {lang === 'en'
-                  ? 'Pauses work & SLA, creates immutable new quotation version, and sends photo evidence to customer.'
-                  : 'Menjeda pekerjaan & SLA, membuat versi penawaran baru, dan mengirim bukti foto ke pelanggan.'}
+                  ? 'Pauses SLA timer, creates a new quotation version, and sends photo evidence to the customer.'
+                  : 'Menjeda SLA, membuat versi penawaran baru, dan mengirim foto temuan ke pelanggan.'}
               </p>
-              <input
-                type="text"
-                value={reconsentNote}
-                onChange={(e) => setReconsentNote(e.target.value)}
-                className="min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
-                aria-label="Mid-repair finding note"
-              />
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <input
-                  type="number"
-                  value={reconsentExtraIdr}
-                  onChange={(e) => setReconsentExtraIdr(Number(e.target.value) || 0)}
-                  className="min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs sm:w-32"
-                  aria-label="Additional cost IDR"
+              <FormField
+                id="pos-reconsent-note"
+                label={lang === 'en' ? 'Finding Note' : 'Catatan Temuan'}
+              >
+                <Input
+                  id="pos-reconsent-note"
+                  type="text"
+                  value={reconsentNote}
+                  onChange={(e) => setReconsentNote(e.target.value)}
+                  aria-label="Mid-repair finding note"
                 />
-                <button
-                  type="button"
-                  onClick={handleMidRepairReconsent}
-                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md bg-purple-600 px-3 py-2 text-xs font-semibold text-white hover:bg-purple-700"
-                >
+              </FormField>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                <div className="sm:w-40">
+                  <FormField
+                    id="pos-reconsent-cost"
+                    label={
+                      lang === 'en' ? 'Additional Cost (IDR)' : 'Tambahan (IDR)'
+                    }
+                  >
+                    <Input
+                      id="pos-reconsent-cost"
+                      type="number"
+                      value={reconsentExtraIdr}
+                      onChange={(e) =>
+                        setReconsentExtraIdr(Number(e.target.value) || 0)
+                      }
+                      className="tabular-nums"
+                      aria-label="Additional cost IDR"
+                    />
+                  </FormField>
+                </div>
+                <Button variant="primary" onClick={handleMidRepairReconsent}>
                   <Send className="h-3.5 w-3.5" />
-                  {lang === 'en' ? 'Send Re-Consent (v+1)' : 'Kirim Persetujuan Ulang'}
-                </button>
+                  {lang === 'en'
+                    ? 'Send Re-Consent'
+                    : 'Kirim Persetujuan Ulang'}
+                </Button>
               </div>
             </Card>
 
             <Card className="space-y-3 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-sm font-semibold text-slate-900">
-                  {lang === 'en' ? 'Declined / Unrepairable Path' : 'Jalur Ditolak / Tidak Dapat Diperbaiki'}
+                  {lang === 'en'
+                    ? 'Customer Declined Repair'
+                    : 'Pelanggan Menolak Perbaikan'}
                 </h4>
-                <Badge variant="red">Release Reserved Parts</Badge>
+                <Badge variant="red">
+                  {lang === 'en'
+                    ? 'Releases Reserved Parts'
+                    : 'Melepas Suku Cadang'}
+                </Badge>
               </div>
               <p className="text-xs text-slate-500">
                 {lang === 'en'
-                  ? 'Logs customer decline, charges diagnostic fee, releases reserved parts, and moves ticket to Ready for Pickup.'
-                  : 'Mencatat penolakan pelanggan, mengenakan biaya diagnosis, melepas suku cadang, dan memindahkan tiket ke Siap Diambil.'}
+                  ? 'Closes the quote as declined, charges the diagnostic check fee, releases reserved parts, and readies the device for pickup.'
+                  : 'Mencatat penolakan, mengenakan biaya cek diagnosis, melepas stok suku cadang, dan menyiapkan perangkat untuk diambil.'}
               </p>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <input
-                  type="number"
-                  value={diagFeeInput}
-                  onChange={(e) => setDiagFeeInput(Number(e.target.value) || 0)}
-                  className="min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs sm:w-32"
-                  aria-label="Diagnostic fee IDR"
-                />
-                <button
-                  type="button"
-                  onClick={() => declineQuotation(ticket.id, diagFeeInput)}
-                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700"
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                <div className="sm:w-40">
+                  <FormField
+                    id="pos-diag-fee"
+                    label={
+                      lang === 'en'
+                        ? 'Diagnostic Fee (IDR)'
+                        : 'Biaya Cek (IDR)'
+                    }
+                  >
+                    <Input
+                      id="pos-diag-fee"
+                      type="number"
+                      value={diagFeeInput}
+                      onChange={(e) =>
+                        setDiagFeeInput(Number(e.target.value) || 0)
+                      }
+                      className="tabular-nums"
+                      aria-label="Diagnostic fee IDR"
+                    />
+                  </FormField>
+                </div>
+                <Button
+                  variant="danger"
+                  onClick={() => {
+                    setQuoteActionMode('customer_decline');
+                    setQuoteDeclineReason('');
+                    setQuoteDeclineError(null);
+                    setQuoteDeclineOpen(true);
+                  }}
                 >
                   <XCircle className="h-3.5 w-3.5" />
-                  {lang === 'en' ? 'Decline & Charge Diag Fee' : 'Tolak & Kenakan Biaya Cek'}
-                </button>
+                  {lang === 'en'
+                    ? 'Decline & Charge Check Fee'
+                    : 'Tolak & Kenakan Biaya Cek'}
+                </Button>
               </div>
             </Card>
           </div>
         </div>
       )}
 
-      {/* TAB 2: UNIFIED POS & SHIFT CASH-UP */}
+      {/* TAB 2: 3-STEP CHECKOUT & HANDOVER WIZARD */}
       {activeTab === 'pos' && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <div className="space-y-4 lg:col-span-2">
-            <Card className="space-y-4 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-slate-900">
-                  {lang === 'en'
-                    ? `Unified Repair + Retail POS (${ticket.id})`
-                    : `Kasir Terpadu Perbaikan + Ritel (${ticket.id})`}
-                </h3>
-                {ticketInvoice && <Badge variant="green">Paid • {ticketInvoice.id}</Badge>}
-              </div>
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <StatCard
+              label={lang === 'en' ? 'Total Due' : 'Total Tagihan'}
+              value={formatIdr(posTotalDue)}
+              subtext={
+                appliedDiscountPct > 0
+                  ? `${appliedDiscountPct}% discount applied`
+                  : lang === 'en'
+                  ? 'Includes 11% PPN'
+                  : 'Termasuk PPN 11%'
+              }
+            />
+            <StatCard
+              label={lang === 'en' ? 'Payment Status' : 'Status Pembayaran'}
+              value={
+                ticketInvoice
+                  ? lang === 'en'
+                    ? 'Paid'
+                    : 'Lunas'
+                  : lang === 'en'
+                  ? 'Unpaid'
+                  : 'Belum Dibayar'
+              }
+              subtext={ticketInvoice?.id ?? ticket.id}
+            />
+            <StatCard
+              label={lang === 'en' ? 'Handover Status' : 'Status Serah Terima'}
+              value={
+                ticket.handoverCompletedAt
+                  ? lang === 'en'
+                    ? 'Completed'
+                    : 'Selesai'
+                  : lang === 'en'
+                  ? 'Awaiting Pickup'
+                  : 'Menunggu Diambil'
+              }
+              subtext={
+                ticket.handoverCompletedAt
+                  ? lang === 'en'
+                    ? 'Digital warranty active'
+                    : 'Garansi digital aktif'
+                  : lang === 'en'
+                  ? 'Requires co-test & pickup PIN'
+                  : 'Butuh uji bersama & PIN'
+              }
+            />
+          </div>
 
-              {/* Ticket Repair Line */}
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <div className="font-medium text-slate-900">
-                      {ticket.issues[0]?.titleEn ?? 'Repair Service'}
+          <StepperWizard
+            currentStep={checkoutStep}
+            onStepSelect={setCheckoutStep}
+            onBack={() => setCheckoutStep((s) => Math.max(0, s - 1))}
+            onNext={() => setCheckoutStep((s) => Math.min(2, s + 1))}
+            backLabel={lang === 'en' ? 'Back' : 'Kembali'}
+            nextLabel={
+              checkoutStep === 0
+                ? lang === 'en'
+                  ? 'Next: Payment'
+                  : 'Lanjut: Pembayaran'
+                : lang === 'en'
+                ? 'Next: Handover'
+                : 'Lanjut: Serah Terima'
+            }
+            steps={[
+              {
+                id: 'bill',
+                title: lang === 'en' ? 'Bill & Add-Ons' : 'Tagihan & Aksesori',
+                subtitle:
+                  lang === 'en'
+                    ? 'Review repair line & accessories'
+                    : 'Cek layanan & tambah aksesori',
+              },
+              {
+                id: 'payment',
+                title:
+                  lang === 'en' ? 'Split Payment & Receipt' : 'Bayar & Struk',
+                subtitle:
+                  lang === 'en'
+                    ? 'Collect payment & print receipt'
+                    : 'Terima pembayaran & cetak struk',
+              },
+              {
+                id: 'handover',
+                title:
+                  lang === 'en'
+                    ? 'Co-Test & Pickup PIN'
+                    : 'Uji Bersama & PIN',
+                subtitle:
+                  lang === 'en'
+                    ? 'Verify device & activate warranty'
+                    : 'Uji fungsi & aktifkan garansi',
+              },
+            ]}
+          >
+            {/* STEP 1: BILL & ADD-ONS */}
+            {checkoutStep === 0 && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    {lang === 'en'
+                      ? `1. Repair Bill & Retail Add-Ons (${ticket.id})`
+                      : `1. Rincian Perbaikan & Aksesori (${ticket.id})`}
+                  </h3>
+                  {ticketInvoice && (
+                    <Badge variant="green">Paid • {ticketInvoice.id}</Badge>
+                  )}
+                </div>
+
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="font-semibold text-slate-900">
+                        {ticket.issues[0]?.titleEn ?? 'Repair Service'}
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        {ticket.isWarrantyClaim
+                          ? lang === 'en'
+                            ? 'Warranty Claim (Rp 0)'
+                            : 'Klaim Garansi (Rp 0)'
+                          : ticket.quotation?.status === 'declined'
+                          ? lang === 'en'
+                            ? 'Diagnostic Check Fee (Quote Declined)'
+                            : 'Biaya Cek Diagnosis (Penawaran Ditolak)'
+                          : lang === 'en'
+                          ? 'Approved Repair Service'
+                          : 'Layanan Perbaikan Disetujui'}
+                      </div>
                     </div>
-                    <div className="text-xs text-slate-500">
-                      {ticket.isWarrantyClaim
-                        ? 'Warranty Claim (Rp 0)'
-                        : ticket.quotation?.status === 'declined'
-                        ? 'Diagnostic Fee (Quote Declined)'
-                        : 'Approved Repair Service'}
+                    <div className="font-bold text-slate-900 tabular-nums">
+                      {formatIdr(repairBaseCost)}
                     </div>
                   </div>
-                  <div className="font-semibold text-slate-900">{formatIdr(repairBaseCost)}</div>
                 </div>
-              </div>
 
-              {/* Direct Retail Accessories */}
-              <div>
-                <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                  <ShoppingBag className="h-3.5 w-3.5" />
-                  {lang === 'en' ? 'Add Retail Accessories' : 'Tambah Aksesori Ritel'}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {RETAIL_ACCESSORIES.map((acc) => (
-                    <button
-                      key={acc.id}
-                      type="button"
-                      onClick={() => handleAddRetail(acc)}
-                      className="min-h-[40px] rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                      + {lang === 'en' ? acc.labelEn : acc.labelId} ({formatIdr(acc.priceIdr)})
-                    </button>
-                  ))}
-                </div>
-                {retailCart.length > 0 && (
-                  <div className="mt-2 space-y-1 rounded-md border border-slate-200 p-2 text-xs">
-                    {retailCart.map((item) => (
-                      <div key={item.id} className="flex items-center justify-between">
-                        <span>
-                          {item.label} × {item.qty}
+                <div className="space-y-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                    <ShoppingBag className="h-3.5 w-3.5" />
+                    {lang === 'en'
+                      ? 'Add Retail Accessories'
+                      : 'Tambah Aksesori Ritel'}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {RETAIL_ACCESSORIES.map((acc) => (
+                      <Button
+                        key={acc.id}
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => handleAddRetail(acc)}
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        {lang === 'en' ? acc.labelEn : acc.labelId} (
+                        <span className="tabular-nums">
+                          {formatIdr(acc.priceIdr)}
                         </span>
-                        <span className="font-medium">{formatIdr(item.qty * item.priceIdr)}</span>
-                      </div>
+                        )
+                      </Button>
                     ))}
                   </div>
-                )}
-              </div>
 
-              {/* Permissioned Discount & Deposit Credit */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="rounded-md border border-slate-200 p-3">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-slate-700">
-                      {lang === 'en' ? 'Discount (IDR)' : 'Diskon (IDR)'}
-                    </label>
-                    {!canApplyDiscount && <Badge variant="amber">Blocked for {effectiveRole}</Badge>}
+                  {retailCart.length > 0 && (
+                    <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+                      {retailCart.map((item) => (
+                        <div
+                          key={item.id}
+                          className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
+                        >
+                          <div>
+                            <div className="font-semibold text-slate-900">
+                              {item.label}
+                            </div>
+                            <div className="text-slate-500 tabular-nums">
+                              {formatIdr(item.priceIdr)} × {item.qty} ={' '}
+                              {formatIdr(item.qty * item.priceIdr)}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              aria-label={`Decrease quantity for ${item.label}`}
+                              onClick={() => handleAdjustRetailQty(item.id, -1)}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-700 hover:bg-slate-50"
+                            >
+                              <Minus className="h-3.5 w-3.5" />
+                            </button>
+                            <span className="w-6 text-center font-semibold tabular-nums">
+                              {item.qty}
+                            </span>
+                            <button
+                              type="button"
+                              aria-label={`Increase quantity for ${item.label}`}
+                              onClick={() => handleAdjustRetailQty(item.id, 1)}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-700 hover:bg-slate-50"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${item.label}`}
+                              onClick={() => handleRemoveRetailItem(item.id)}
+                              className="inline-flex h-8 items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 text-red-700 hover:bg-red-100"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              {lang === 'en' ? 'Remove' : 'Hapus'}
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="rounded-lg border border-slate-200 p-3">
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="pos-discount-pct"
+                        className="text-xs font-semibold text-slate-700"
+                      >
+                        {lang === 'en' ? 'Discount (%)' : 'Diskon (%)'}
+                      </label>
+                      {!canApplyDiscount && (
+                        <Badge variant="amber">
+                          Restricted for {effectiveRole}
+                        </Badge>
+                      )}
+                    </div>
+                    <Input
+                      id="pos-discount-pct"
+                      type="number"
+                      min={0}
+                      max={100}
+                      disabled={!canApplyDiscount}
+                      value={canApplyDiscount ? discountPctInput : 0}
+                      onChange={(e) =>
+                        setDiscountPctInput(
+                          Math.max(0, Math.min(100, Number(e.target.value) || 0))
+                        )
+                      }
+                      className="tabular-nums"
+                      aria-label="Discount percentage"
+                    />
+                    {computedDiscountIdr > 0 && (
+                      <p className="mt-1 text-xs text-emerald-700 tabular-nums">
+                        - {formatIdr(computedDiscountIdr)}
+                      </p>
+                    )}
                   </div>
-                  <input
-                    type="number"
-                    disabled={!canApplyDiscount}
-                    value={canApplyDiscount ? discountIdr : 0}
-                    onChange={(e) => setDiscountIdr(Number(e.target.value) || 0)}
-                    className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs disabled:bg-slate-100"
-                    aria-label="Discount IDR"
-                  />
+
+                  <div className="rounded-lg border border-slate-200 p-3">
+                    <FormField
+                      id="pos-deposit-credit"
+                      label={
+                        lang === 'en'
+                          ? 'Deposit / Credit Applied (IDR)'
+                          : 'Potongan Deposit / Kredit (IDR)'
+                      }
+                    >
+                      <Input
+                        id="pos-deposit-credit"
+                        type="number"
+                        min={0}
+                        value={depositCreditIdr}
+                        onChange={(e) =>
+                          setDepositCreditIdr(
+                            Math.max(0, Number(e.target.value) || 0)
+                          )
+                        }
+                        className="tabular-nums"
+                        aria-label="Deposit credit IDR"
+                      />
+                    </FormField>
+                  </div>
                 </div>
-                <div className="rounded-md border border-slate-200 p-3">
-                  <label className="text-xs font-semibold text-slate-700">
-                    {lang === 'en' ? 'Deposit / Credit Applied (IDR)' : 'Potongan Deposit / Kredit (IDR)'}
-                  </label>
-                  <input
-                    type="number"
-                    value={depositCreditIdr}
-                    onChange={(e) => setDepositCreditIdr(Number(e.target.value) || 0)}
-                    className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
-                    aria-label="Deposit credit IDR"
-                  />
+
+                <div className="rounded-xl border border-slate-200 bg-slate-900 p-4 text-white tabular-nums">
+                  <div className="flex justify-between text-xs text-slate-300">
+                    <span>{lang === 'en' ? 'Subtotal' : 'Subtotal'}</span>
+                    <span>{formatIdr(posGross)}</span>
+                  </div>
+                  {computedDiscountIdr > 0 && (
+                    <div className="flex justify-between text-xs text-emerald-300">
+                      <span>
+                        {lang === 'en' ? 'Discount' : 'Diskon'} (
+                        {appliedDiscountPct}%)
+                      </span>
+                      <span>-{formatIdr(computedDiscountIdr)}</span>
+                    </div>
+                  )}
+                  {depositCreditIdr > 0 && (
+                    <div className="flex justify-between text-xs text-emerald-300">
+                      <span>{lang === 'en' ? 'Deposit Credit' : 'Deposit'}</span>
+                      <span>-{formatIdr(depositCreditIdr)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-xs text-slate-300">
+                    <span>
+                      {lang === 'en' ? 'PPN (11% included)' : 'PPN (11% termasuk)'}
+                    </span>
+                    <span>{formatIdr(ppnTaxPortion)}</span>
+                  </div>
+                  <div className="mt-2 flex justify-between border-t border-slate-700 pt-2 text-base font-bold">
+                    <span>{lang === 'en' ? 'Total Due' : 'Total Tagihan'}</span>
+                    <span>{formatIdr(posTotalDue)}</span>
+                  </div>
                 </div>
               </div>
+            )}
 
-              {/* Totals Summary */}
-              <div className="rounded-lg bg-slate-900 p-3 text-white">
-                <div className="flex justify-between text-xs text-slate-300">
-                  <span>{lang === 'en' ? 'Subtotal' : 'Subtotal'}</span>
-                  <span>{formatIdr(posGross)}</span>
-                </div>
-                <div className="flex justify-between text-xs text-slate-300">
-                  <span>{lang === 'en' ? 'PPN (11% included)' : 'PPN (11% termasuk)'}</span>
-                  <span>{formatIdr(ppnTaxPortion)}</span>
-                </div>
-                <div className="mt-1 flex justify-between border-t border-slate-700 pt-1 text-base font-bold">
-                  <span>{lang === 'en' ? 'Total Due' : 'Total Tagihan'}</span>
-                  <span>{formatIdr(posTotalDue)}</span>
-                </div>
-              </div>
-
-              {/* Split Payment Inputs */}
-              <div className="space-y-3">
-                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-                  <span className="text-xs font-semibold text-slate-700">
-                    {lang === 'en' ? 'Split Payment Methods' : 'Metode Pembayaran Terpisah'}
-                  </span>
+            {/* STEP 2: SPLIT PAYMENT & RECEIPT */}
+            {checkoutStep === 1 && (
+              <div className="space-y-4">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      {lang === 'en'
+                        ? '2. Collect Payment & Issue Receipt'
+                        : '2. Terima Pembayaran & Terbitkan Struk'}
+                    </h3>
+                    <p className="text-xs text-slate-500 tabular-nums">
+                      {lang === 'en'
+                        ? `Total due: ${formatIdr(posTotalDue)}`
+                        : `Total tagihan: ${formatIdr(posTotalDue)}`}
+                    </p>
+                  </div>
                   <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() => {
                         const half = Math.floor(posTotalDue / 2);
                         setCashAmount(half);
@@ -1209,486 +1795,618 @@ export const PosModule: React.FC = () => {
                         setTransferAmount(0);
                         setMidtransAmount(0);
                       }}
-                      className="min-h-[40px] rounded border border-slate-300 px-2.5 py-1.5 text-xs font-medium hover:bg-slate-50"
                     >
                       50% Cash + 50% QRIS
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() => {
                         setCashAmount(posTotalDue);
                         setQrisAmount(0);
                         setTransferAmount(0);
                         setMidtransAmount(0);
                       }}
-                      className="min-h-[40px] rounded border border-slate-300 px-2.5 py-1.5 text-xs font-medium hover:bg-slate-50"
                     >
                       Full Cash
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-                  <div>
-                    <label className="block text-xs text-slate-600">
-                      {PAYMENT_METHOD_LABELS.cash[lang]} (IDR)
-                    </label>
-                    <input
+                {/* Live Remaining / Change summary */}
+                <div
+                  className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium tabular-nums ${
+                    remainingOrChange < 0
+                      ? 'border-amber-200 bg-amber-50 text-amber-900'
+                      : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                  }`}
+                >
+                  <span>
+                    {lang === 'en'
+                      ? `Entered: ${formatIdr(totalTendered)} / Due: ${formatIdr(
+                          posTotalDue
+                        )}`
+                      : `Masuk: ${formatIdr(totalTendered)} / Tagihan: ${formatIdr(
+                          posTotalDue
+                        )}`}
+                  </span>
+                  <span className="font-bold">
+                    {remainingOrChange < 0
+                      ? lang === 'en'
+                        ? `Remaining: ${formatIdr(Math.abs(remainingOrChange))}`
+                        : `Sisa Kurang: ${formatIdr(Math.abs(remainingOrChange))}`
+                      : remainingOrChange === 0
+                      ? lang === 'en'
+                        ? 'Exact Amount Ready'
+                        : 'Jumlah Pas Siap Diproses'
+                      : lang === 'en'
+                      ? `Change Due: ${formatIdr(remainingOrChange)}`
+                      : `Kembalian: ${formatIdr(remainingOrChange)}`}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <FormField
+                    id="pos-pay-cash"
+                    label={`${PAYMENT_METHOD_LABELS.cash[lang]} (IDR)`}
+                  >
+                    <Input
+                      id="pos-pay-cash"
                       type="number"
+                      min={0}
                       value={cashAmount}
-                      onChange={(e) => setCashAmount(Number(e.target.value) || 0)}
-                      className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+                      onChange={(e) =>
+                        setCashAmount(Number(e.target.value) || 0)
+                      }
+                      className="tabular-nums"
                       aria-label="Cash payment IDR"
                     />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-slate-600">
-                      {PAYMENT_METHOD_LABELS.qris[lang]} (IDR)
-                    </label>
-                    <input
+                  </FormField>
+                  <FormField
+                    id="pos-pay-qris"
+                    label={`${PAYMENT_METHOD_LABELS.qris[lang]} (IDR)`}
+                  >
+                    <Input
+                      id="pos-pay-qris"
                       type="number"
+                      min={0}
                       value={qrisAmount}
-                      onChange={(e) => setQrisAmount(Number(e.target.value) || 0)}
-                      className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+                      onChange={(e) =>
+                        setQrisAmount(Number(e.target.value) || 0)
+                      }
+                      className="tabular-nums"
                       aria-label="QRIS payment IDR"
                     />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-slate-600">
-                      {PAYMENT_METHOD_LABELS.bank_transfer[lang]} (IDR)
-                    </label>
-                    <input
+                  </FormField>
+                  <FormField
+                    id="pos-pay-transfer"
+                    label={`${PAYMENT_METHOD_LABELS.bank_transfer[lang]} (IDR)`}
+                  >
+                    <Input
+                      id="pos-pay-transfer"
                       type="number"
+                      min={0}
                       value={transferAmount}
-                      onChange={(e) => setTransferAmount(Number(e.target.value) || 0)}
-                      className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+                      onChange={(e) =>
+                        setTransferAmount(Number(e.target.value) || 0)
+                      }
+                      className="tabular-nums"
                       aria-label="Bank transfer payment IDR"
                     />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-slate-600">
-                      {PAYMENT_METHOD_LABELS.midtrans_xendit[lang]} (IDR)
-                    </label>
-                    <input
+                  </FormField>
+                  <FormField
+                    id="pos-pay-midtrans"
+                    label={`${PAYMENT_METHOD_LABELS.midtrans_xendit[lang]} (IDR)`}
+                  >
+                    <Input
+                      id="pos-pay-midtrans"
                       type="number"
+                      min={0}
                       value={midtransAmount}
-                      onChange={(e) => setMidtransAmount(Number(e.target.value) || 0)}
-                      className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
+                      onChange={(e) =>
+                        setMidtransAmount(Number(e.target.value) || 0)
+                      }
+                      className="tabular-nums"
                       aria-label="Midtrans Xendit payment IDR"
                     />
-                  </div>
+                  </FormField>
                 </div>
 
                 {posError && (
-                  <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-                    {posError}
-                  </div>
+                  <InlineAlert tone="danger">{posError}</InlineAlert>
                 )}
 
                 <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-                  <button
-                    type="button"
-                    onClick={handleSplitCheckout}
-                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
-                  >
+                  <Button variant="primary" onClick={handleSplitCheckout}>
                     <CreditCard className="h-4 w-4" />
-                    {lang === 'en' ? 'Process Split Checkout' : 'Proses Pembayaran Terpisah'}
-                  </button>
+                    {lang === 'en'
+                      ? 'Process Split Checkout'
+                      : 'Proses Pembayaran Terpisah'}
+                  </Button>
 
                   {ticketInvoice && (
                     <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
+                      <Button
+                        variant="secondary"
+                        size="sm"
                         onClick={() => setShowThermalModal(true)}
-                        className="inline-flex min-h-[40px] items-center gap-1 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       >
                         <Printer className="h-3.5 w-3.5" />
-                        {lang === 'en' ? 'Thermal Receipt (80mm)' : 'Struk Termal (80mm)'}
-                      </button>
-                      <button
-                        type="button"
+                        {lang === 'en'
+                          ? 'Thermal Receipt (80mm)'
+                          : 'Struk Termal (80mm)'}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
                         onClick={() => setShowFormalInvoiceModal(true)}
-                        className="inline-flex min-h-[40px] items-center gap-1 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       >
                         <FileText className="h-3.5 w-3.5" />
-                        {lang === 'en' ? 'Formal Invoice PDF' : 'Faktur Resmi PDF'}
-                      </button>
+                        {lang === 'en'
+                          ? 'Formal Invoice PDF'
+                          : 'Faktur Resmi PDF'}
+                      </Button>
                     </div>
                   )}
                 </div>
               </div>
-            </Card>
-          </div>
+            )}
 
-          {/* Blind Shift Cash-Up */}
-          <Card className="h-fit space-y-3 p-4">
-            <div className="flex items-center gap-2">
-              <Banknote className="h-5 w-5 text-emerald-600" />
-              <h3 className="text-sm font-semibold text-slate-900">
-                {lang === 'en' ? 'End-of-Day Blind Shift Cash-Up' : 'Tutup Shift Kasir (Buta)'}
-              </h3>
-            </div>
-            <p className="text-xs text-slate-500">
-              {lang === 'en'
-                ? `Branch ${branchId}: enter physical drawer count before seeing expected cash.`
-                : `Cabang ${branchId}: masukkan jumlah uang fisik laci sebelum melihat ekspektasi sistem.`}
-            </p>
-            <form onSubmit={handleBlindCashUp} className="space-y-2.5">
-              <div>
-                <label className="block text-xs font-medium text-slate-700">
-                  {lang === 'en' ? 'Counted Cash (IDR)' : 'Uang Tunai Terhitung (IDR)'}
-                </label>
-                <input
-                  type="number"
-                  required
-                  value={countedCashInput}
-                  onChange={(e) => setCountedCashInput(e.target.value)}
-                  placeholder="e.g. 1500000"
-                  className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
-                  aria-label="Counted cash IDR"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700">
-                  {lang === 'en' ? 'Shift Notes' : 'Catatan Shift'}
-                </label>
-                <input
-                  type="text"
-                  value={cashUpNotes}
-                  onChange={(e) => setCashUpNotes(e.target.value)}
-                  placeholder="Evening shift close"
-                  className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm"
-                  aria-label="Shift notes"
-                />
-              </div>
-              <button
-                type="submit"
-                className="min-h-[40px] w-full rounded-md bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
-              >
-                {lang === 'en' ? 'Submit Blind Cash-Up' : 'Kirim Tutup Shift'}
-              </button>
-            </form>
+            {/* STEP 3: CO-TEST, MASKED OTP & DIGITAL WARRANTY */}
+            {checkoutStep === 2 && (
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2">
+                    <QrCode className="h-5 w-5 text-indigo-600" />
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      {lang === 'en'
+                        ? `3. Co-Test & Verified Pickup Handover (${ticket.id})`
+                        : `3. Uji Bersama & Serah Terima PIN (${ticket.id})`}
+                    </h3>
+                  </div>
 
-            {latestCashUp && (
-              <div className="space-y-1 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
-                <div className="font-semibold text-slate-900">Latest: {latestCashUp.id}</div>
-                <div className="flex justify-between">
-                  <span>Expected Cash:</span>
-                  <span>{formatIdr(latestCashUp.expectedCashIdr)}</span>
+                  <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+                    <div className="text-xs font-semibold text-slate-800">
+                      {lang === 'en'
+                        ? 'Customer Co-Test Verification (All 4 Required)'
+                        : 'Konfirmasi Uji Bersama Pelanggan (Ke-4 Wajib Dicek)'}
+                    </div>
+                    {(
+                      [
+                        {
+                          key: 'displayTouch',
+                          labelEn: 'Display & Touch Verified',
+                          labelId: 'Layar & Sentuh Terverifikasi',
+                        },
+                        {
+                          key: 'charging',
+                          labelEn: 'Charging & Battery Verified',
+                          labelId: 'Pengisian & Baterai Terverifikasi',
+                        },
+                        {
+                          key: 'audioMic',
+                          labelEn: 'Speaker & Mic Verified',
+                          labelId: 'Speaker & Mikrofon Terverifikasi',
+                        },
+                        {
+                          key: 'biometricsCamera',
+                          labelEn: 'Biometrics & Camera Verified',
+                          labelId: 'Biometrik & Kamera Terverifikasi',
+                        },
+                      ] as const
+                    ).map((item) => (
+                      <label
+                        key={item.key}
+                        htmlFor={`cotest-${item.key}`}
+                        className="flex min-h-[36px] cursor-pointer items-center gap-2.5 text-xs text-slate-700"
+                      >
+                        <input
+                          id={`cotest-${item.key}`}
+                          type="checkbox"
+                          checked={coTests[item.key]}
+                          onChange={(e) =>
+                            setCoTests((prev) => ({
+                              ...prev,
+                              [item.key]: e.target.checked,
+                            }))
+                          }
+                          className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                        />
+                        {lang === 'en' ? item.labelEn : item.labelId}
+                      </label>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs">
+                    <span className="font-medium text-slate-700">
+                      {lang === 'en'
+                        ? 'Temporary Passcode Storage:'
+                        : 'Penyimpanan Sandi Sementara:'}
+                    </span>
+                    {ticket.snapshot.passcodeVaultToken ? (
+                      <Badge variant="amber">
+                        {lang === 'en'
+                          ? 'Active — Purges on Handover'
+                          : 'Aktif — Dihapus Saat Serah Terima'}
+                      </Badge>
+                    ) : (
+                      <Badge variant="green">
+                        {lang === 'en' ? 'Purged / Cleared' : 'Sudah Dihapus'}
+                      </Badge>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <label
+                      htmlFor="pos-handover-otp"
+                      className="block text-xs font-semibold text-slate-700"
+                    >
+                      {lang === 'en'
+                        ? 'Customer Pickup PIN / OTP'
+                        : 'PIN / OTP Pengambilan dari Pelanggan'}
+                    </label>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <div className="relative flex-1">
+                        <Input
+                          id="pos-handover-otp"
+                          type={showOtpValue ? 'text' : 'password'}
+                          value={otpInput}
+                          onChange={(e) => setOtpInput(e.target.value)}
+                          placeholder={
+                            lang === 'en'
+                              ? 'Ask customer for 6-digit pickup PIN'
+                              : 'Minta PIN pengambilan 6 digit dari pelanggan'
+                          }
+                          className="pr-10 font-mono tracking-wider"
+                          aria-label="Handover OTP code"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowOtpValue((v) => !v)}
+                          aria-label={
+                            showOtpValue ? 'Hide PIN input' : 'Show PIN input'
+                          }
+                          className="absolute inset-y-0 right-2 flex items-center text-slate-400 hover:text-slate-600"
+                        >
+                          {showOtpValue ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
+                      <Button variant="success" onClick={handleCompleteHandover}>
+                        <CheckCircle2 className="h-4 w-4" />
+                        {lang === 'en'
+                          ? 'Complete Handover'
+                          : 'Selesaikan Serah Terima'}
+                      </Button>
+                    </div>
+                  </div>
+
+                  {handoverFeedback && (
+                    <InlineAlert
+                      tone={handoverFeedback.ok ? 'success' : 'danger'}
+                    >
+                      {handoverFeedback.message}
+                    </InlineAlert>
+                  )}
                 </div>
-                <div className="flex justify-between">
-                  <span>Counted Cash:</span>
-                  <span>{formatIdr(latestCashUp.countedCashIdr)}</span>
-                </div>
-                <div className="flex justify-between font-bold">
-                  <span>Variance:</span>
-                  <span
-                    className={
-                      latestCashUp.varianceIdr === 0 ? 'text-emerald-700' : 'text-red-700'
+
+                {/* Digital Warranty Card Preview */}
+                <Card className="h-fit space-y-3 border-indigo-200 bg-indigo-50/30 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck className="h-5 w-5 text-indigo-600" />
+                      <h4 className="text-sm font-semibold text-slate-900">
+                        {lang === 'en'
+                          ? 'Digital Warranty Card'
+                          : 'Kartu Garansi Digital'}
+                      </h4>
+                    </div>
+                    <Badge
+                      variant={
+                        ticket.handoverCompletedAt ? 'green' : 'neutral'
+                      }
+                    >
+                      {ticket.handoverCompletedAt ? 'ISSUED / ACTIVE' : 'PREVIEW'}
+                    </Badge>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+                    <div>
+                      <span className="text-slate-500">Ticket:</span>{' '}
+                      <span className="font-semibold text-slate-900">
+                        {ticket.id}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">IMEI:</span>{' '}
+                      <span className="font-mono">{ticket.device.imei1}</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Device:</span>{' '}
+                      <span>
+                        {ticket.device.brand} {ticket.device.model}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Coverage:</span>{' '}
+                      <span className="tabular-nums">
+                        {ticket.quotation?.options.find(
+                          (o) => o.id === ticket.quotation?.selectedOptionId
+                        )?.warrantyDays ?? 90}{' '}
+                        {lang === 'en' ? 'days' : 'hari'}
+                      </span>
+                    </div>
+                  </div>
+                  <InlineAlert
+                    tone="warning"
+                    title={
+                      lang === 'en'
+                        ? 'Warranty Exclusions & Water-Resistance Notice'
+                        : 'Pengecualian & Pemberitahuan Ketahanan Air'
                     }
                   >
-                    {formatIdr(latestCashUp.varianceIdr)}
-                  </span>
-                </div>
+                    {lang === 'en'
+                      ? 'Excludes liquid damage, impact/drops, and broken tamper seals. Factory IP67/IP68 water-resistance is not restored after opening.'
+                      : 'Tidak mencakup kerusakan cairan, benturan, dan segel rusak. Ketahanan air IP67/IP68 pabrik tidak dipulihkan setelah dibuka.'}
+                  </InlineAlert>
+                </Card>
               </div>
             )}
-          </Card>
+          </StepperWizard>
         </div>
       )}
 
-      {/* TAB 3: VERIFIED HANDOVER & WARRANTY */}
-      {activeTab === 'handover' && (
+      {/* TAB 3: 2-STEP WARRANTY RETURN WIZARD & APPROVALS */}
+      {activeTab === 'warranty' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Card className="space-y-4 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <QrCode className="h-5 w-5 text-blue-600" />
-                <h3 className="text-sm font-semibold text-slate-900">
-                  {lang === 'en'
-                    ? `Verified OTP / QR Handover (${ticket.id})`
-                    : `Serah Terima Terverifikasi OTP / QR (${ticket.id})`}
-                </h3>
-              </div>
-              {ticket.handoverOtp && (
-                <Badge variant="blue">OTP: {ticket.handoverOtp}</Badge>
-              )}
-            </div>
+          <StepperWizard
+            currentStep={warrantyStep}
+            onStepSelect={setWarrantyStep}
+            onBack={() => setWarrantyStep(0)}
+            onNext={() => setWarrantyStep(1)}
+            onFinish={handleCreateWarrantyReturn}
+            backLabel={lang === 'en' ? 'Back' : 'Kembali'}
+            nextLabel={lang === 'en' ? 'Next: Return Symptom' : 'Lanjut: Keluhan'}
+            finishLabel={
+              lang === 'en'
+                ? 'Open Linked Warranty Return (Rp 0)'
+                : 'Buka Klaim Garansi (Rp 0)'
+            }
+            steps={[
+              {
+                id: 'eligibility',
+                title:
+                  lang === 'en'
+                    ? 'Original Repair & Eligibility'
+                    : 'Tiket Asal & Kelayakan',
+                subtitle:
+                  lang === 'en'
+                    ? 'Select prior repair & check exclusions'
+                    : 'Pilih tiket sebelumnya & cek aturan',
+              },
+              {
+                id: 'symptom',
+                title:
+                  lang === 'en' ? 'Return Symptom (Rp 0)' : 'Keluhan Ulang (Rp 0)',
+                subtitle:
+                  lang === 'en'
+                    ? 'Submit for Manager Rp 0 approval'
+                    : 'Ajukan persetujuan Rp 0 Manajer',
+              },
+            ]}
+          >
+            {warrantyStep === 0 && (
+              <div className="space-y-3">
+                <FormField
+                  id="pos-warranty-prior-ticket"
+                  label={
+                    lang === 'en'
+                      ? 'Prior Repair Ticket'
+                      : 'Tiket Perbaikan Sebelumnya'
+                  }
+                  hint={
+                    lang === 'en'
+                      ? 'Opening a warranty return never edits the closed ticket — it links a new Rp 0 ticket via priorTicketId.'
+                      : 'Membuka klaim garansi tidak mengubah tiket lama — sistem membuat tiket baru Rp 0 yang terhubung.'
+                  }
+                >
+                  <Select
+                    id="pos-warranty-prior-ticket"
+                    value={warrantySourceId}
+                    onChange={(e) => setWarrantySourceId(e.target.value)}
+                  >
+                    {tickets.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.id} — {t.device.brand} {t.device.model} (
+                        {t.customer.name})
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
 
-            {/* Customer Co-Test Confirmation */}
-            <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
-              <div className="text-xs font-semibold text-slate-700">
-                {lang === 'en' ? 'Customer Co-Test Confirmation' : 'Konfirmasi Uji Bersama Pelanggan'}
-              </div>
-              {(
-                [
-                  { key: 'displayTouch', labelEn: 'Display & Touch Verified', labelId: 'Layar & Sentuh Terverifikasi' },
-                  { key: 'charging', labelEn: 'Charging & Battery Verified', labelId: 'Pengisian & Baterai Terverifikasi' },
-                  { key: 'audioMic', labelEn: 'Speaker & Mic Verified', labelId: 'Speaker & Mikrofon Terverifikasi' },
-                  { key: 'biometricsCamera', labelEn: 'Biometrics & Camera Verified', labelId: 'Biometrik & Kamera Terverifikasi' },
-                ] as const
-              ).map((item) => (
-                <label key={item.key} className="flex min-h-[32px] items-center gap-2 text-xs text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={coTests[item.key]}
-                    onChange={(e) =>
-                      setCoTests((prev) => ({ ...prev, [item.key]: e.target.checked }))
-                    }
-                  />
-                  {lang === 'en' ? item.labelEn : item.labelId}
-                </label>
-              ))}
-            </div>
+                <div className="space-y-1 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+                  <div className="font-semibold text-slate-900">
+                    {warrantyEligibleTicket.device.brand}{' '}
+                    {warrantyEligibleTicket.device.model} •{' '}
+                    {warrantyEligibleTicket.customer.name}
+                  </div>
+                  <div className="text-slate-600">
+                    Original Fault:{' '}
+                    {warrantyEligibleTicket.issues[0]?.titleEn ?? 'Repair'}
+                  </div>
+                  <div className="text-slate-600">
+                    Tamper Seal:{' '}
+                    {warrantyEligibleTicket.qaSignoff?.tamperSealId ??
+                      'Verify physical seal at desk'}
+                  </div>
+                </div>
 
-            {/* Passcode Vault Status */}
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 px-3 py-2 text-xs">
-              <span className="font-medium text-slate-700">
-                {lang === 'en' ? 'DeviceAccess Passcode Vault:' : 'Brankas Sandi DeviceAccess:'}
-              </span>
-              {ticket.snapshot.passcodeVaultToken ? (
-                <Badge variant="amber">Stored ({ticket.snapshot.passcodeVaultToken})</Badge>
-              ) : (
-                <Badge variant="green">Purged / Cleared</Badge>
-              )}
-            </div>
-
-            {/* OTP Verification Input */}
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <input
-                type="text"
-                value={otpInput}
-                onChange={(e) => setOtpInput(e.target.value)}
-                placeholder={
-                  ticket.handoverOtp
-                    ? `Enter OTP (e.g. ${ticket.handoverOtp})`
-                    : 'Enter 6-digit Pickup OTP'
-                }
-                className="min-h-[40px] flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm"
-                aria-label="Handover OTP code"
-              />
-              <button
-                type="button"
-                onClick={handleCompleteHandover}
-                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
-              >
-                <CheckCircle2 className="h-4 w-4" />
-                {lang === 'en' ? 'Complete Handover' : 'Selesaikan Serah Terima'}
-              </button>
-            </div>
-
-            {handoverFeedback && (
-              <div
-                className={`rounded-md border px-3 py-2 text-xs ${
-                  handoverFeedback.ok
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                    : 'border-red-200 bg-red-50 text-red-800'
-                }`}
-              >
-                {handoverFeedback.message}
+                {!warrantyEligibleTicket.handoverCompletedAt && (
+                  <InlineAlert tone="warning">
+                    {lang === 'en'
+                      ? 'Note: This ticket has not completed handover yet, so warranty coverage typically starts after pickup.'
+                      : 'Catatan: Tiket ini belum serah terima. Pastikan kelayakan garansi sebelum mengajukan.'}
+                  </InlineAlert>
+                )}
               </div>
             )}
-          </Card>
 
-          {/* Digital Warranty Card + Linked Warranty Return + Approvals */}
-          <div className="space-y-4">
-            <Card className="space-y-3 border-blue-200 bg-gradient-to-br from-white to-blue-50/40 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="h-5 w-5 text-blue-600" />
-                  <h3 className="text-sm font-semibold text-slate-900">
-                    {lang === 'en' ? 'Digital Warranty Card' : 'Kartu Garansi Digital'}
-                  </h3>
-                </div>
-                <Badge variant={ticket.handoverCompletedAt ? 'green' : 'neutral'}>
-                  {ticket.handoverCompletedAt ? 'ISSUED / ACTIVE' : 'PREVIEW'}
-                </Badge>
-              </div>
-              <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
-                <div>
-                  <span className="text-slate-500">Ticket:</span>{' '}
-                  <span className="font-semibold">{ticket.id}</span>
-                </div>
-                <div>
-                  <span className="text-slate-500">IMEI:</span>{' '}
-                  <span className="font-mono">{ticket.device.imei1}</span>
-                </div>
-                <div>
-                  <span className="text-slate-500">Device:</span>{' '}
-                  <span>{ticket.device.brand} {ticket.device.model}</span>
-                </div>
-                <div>
-                  <span className="text-slate-500">Term:</span>{' '}
-                  <span>
-                    {ticket.quotation?.options.find(
-                      (o) => o.id === ticket.quotation?.selectedOptionId
-                    )?.warrantyDays ?? 90}{' '}
-                    days
-                  </span>
-                </div>
-              </div>
-              <div className="rounded-md border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
-                <p className="font-semibold">
-                  {lang === 'en'
-                    ? 'Exclusions & IP Non-Recertification Notice'
-                    : 'Pengecualian & Pemberitahuan Non-Resertifikasi IP'}
-                </p>
-                <p className="mt-0.5">
-                  {lang === 'en'
-                    ? 'Excludes liquid ingress, physical impact, and broken tamper seal. Factory IP67/IP68 water-resistance is NOT recertified after opening.'
-                    : 'Tidak mencakup masuknya cairan, benturan fisik, dan segel rusak. Ketahanan air IP67/IP68 pabrik TIDAK disertifikasi ulang setelah dibuka.'}
-                </p>
-              </div>
-            </Card>
-
-            <Card className="space-y-3 p-4">
-              <div className="flex items-center gap-2">
-                <RotateCcw className="h-4 w-4 text-slate-700" />
-                <h4 className="text-sm font-semibold text-slate-900">
-                  {lang === 'en'
-                    ? 'Open Linked Warranty Return (Rp 0)'
-                    : 'Buka Klaim Garansi Terhubung (Rp 0)'}
-                </h4>
-              </div>
-              <p className="text-xs text-slate-500">
-                {lang === 'en'
-                  ? 'Never mutates the closed ticket; creates a new RepairTicket linked via priorTicketId at Rp 0 and requests Owner/Superadmin approval.'
-                  : 'Tidak pernah mengubah tiket selesai; membuat RepairTicket baru yang terhubung melalui priorTicketId dengan biaya Rp 0 serta meminta persetujuan Pemilik.'}
-              </p>
-              <input
-                type="text"
-                value={warrantyReason}
-                onChange={(e) => setWarrantyReason(e.target.value)}
-                className="min-h-[40px] w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
-                aria-label="Warranty return reason"
-              />
-              <button
-                type="button"
-                onClick={handleCreateWarrantyReturn}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                {lang === 'en' ? 'Open Linked Warranty Return (Rp 0)' : 'Buka Klaim Garansi (Rp 0)'}
-              </button>
-            </Card>
-
-            {/* Warranty Rp 0 Coverage Approvals */}
-            <Card className="space-y-3 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-sm font-semibold text-slate-900">
-                  {lang === 'en'
-                    ? 'Rp 0 Warranty Coverage Approvals'
-                    : 'Persetujuan Garansi Rp 0'}
-                </h4>
-                <Badge variant="amber">
-                  {warrantyApprovals.filter((a) => a.status === 'pending').length}{' '}
-                  {lang === 'en' ? 'Pending' : 'Menunggu'}
-                </Badge>
-              </div>
-              {warrantyApprovalNotice && (
-                <div
-                  role="status"
-                  className="rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800"
+            {warrantyStep === 1 && (
+              <div className="space-y-3">
+                <FormField
+                  id="pos-warranty-reason"
+                  label={
+                    lang === 'en'
+                      ? 'Returning Symptom Description'
+                      : 'Deskripsi Gejala Kerusakan Kembali'
+                  }
                 >
-                  {warrantyApprovalNotice}
-                </div>
-              )}
-              {warrantyApprovals.length === 0 ? (
-                <p className="text-xs text-slate-500">
+                  <Input
+                    id="pos-warranty-reason"
+                    type="text"
+                    value={warrantyReason}
+                    onChange={(e) => setWarrantyReason(e.target.value)}
+                    aria-label="Warranty return reason"
+                  />
+                </FormField>
+                <InlineAlert tone="info">
                   {lang === 'en'
-                    ? 'No warranty claim approval requests yet.'
-                    : 'Belum ada permintaan persetujuan klaim garansi.'}
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {warrantyApprovals.map((req) => {
-                    const canDecide =
-                      effectiveRole === 'superadmin' ||
-                      req.approverRoles.includes(effectiveRole);
-                    return (
-                      <div
-                        key={req.id}
-                        className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs sm:flex-row sm:items-center sm:justify-between"
-                      >
-                        <div className="space-y-0.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-semibold text-slate-900">{req.title}</span>
-                            <Badge
-                              variant={
-                                req.status === 'approved'
-                                  ? 'green'
-                                  : req.status === 'rejected'
-                                  ? 'red'
-                                  : 'amber'
-                              }
-                            >
-                              {req.status.toUpperCase()}
-                            </Badge>
-                          </div>
-                          <p className="text-slate-600">{req.notes}</p>
-                          {req.decidedBy && (
-                            <p className="text-[11px] text-slate-500">
-                              Decided by {req.decidedBy}: {req.decisionReason}
-                            </p>
-                          )}
-                        </div>
-                        {req.status === 'pending' && canDecide && (
-                          <button
-                            type="button"
-                            onClick={() => setActiveWarrantyApproval(req)}
-                            className="min-h-[40px] shrink-0 rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                    ? `Creates a linked Rp 0 claim under ${warrantyEligibleTicket.id} and routes an Owner / Superadmin coverage approval request.`
+                    : `Membuat tiket klaim Rp 0 di bawah ${warrantyEligibleTicket.id} dan mengirim permintaan persetujuan ke Pemilik.`}
+                </InlineAlert>
+              </div>
+            )}
+          </StepperWizard>
+
+          {/* Warranty Approvals Queue */}
+          <Card className="h-fit space-y-3 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-slate-900">
+                {lang === 'en'
+                  ? 'Rp 0 Warranty Coverage Approvals'
+                  : 'Persetujuan Garansi Rp 0'}
+              </h3>
+              <Badge variant="amber">
+                {warrantyApprovals.filter((a) => a.status === 'pending').length}{' '}
+                {lang === 'en' ? 'Pending' : 'Menunggu'}
+              </Badge>
+            </div>
+            {warrantyApprovalNotice && (
+              <InlineAlert tone="info">{warrantyApprovalNotice}</InlineAlert>
+            )}
+            {warrantyApprovals.length === 0 ? (
+              <EmptyState
+                icon={<ShieldCheck className="h-6 w-6" />}
+                title={
+                  lang === 'en'
+                    ? 'No Pending Warranty Approvals'
+                    : 'Tidak Ada Persetujuan Garansi'
+                }
+                description={
+                  lang === 'en'
+                    ? 'Warranty return claims opened on the left will appear here for Owner review.'
+                    : 'Klaim garansi yang dibuka di sebelah kiri akan muncul di sini.'
+                }
+              />
+            ) : (
+              <div className="space-y-2">
+                {warrantyApprovals.map((req) => {
+                  const canDecide =
+                    effectiveRole === 'superadmin' ||
+                    req.approverRoles.includes(effectiveRole);
+                  return (
+                    <div
+                      key={req.id}
+                      className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-slate-900">
+                            {req.title}
+                          </span>
+                          <Badge
+                            variant={
+                              req.status === 'approved'
+                                ? 'green'
+                                : req.status === 'rejected'
+                                ? 'red'
+                                : 'amber'
+                            }
                           >
-                            {lang === 'en' ? 'Review Rp 0 Warranty' : 'Tinjau Garansi Rp 0'}
-                          </button>
+                            {req.status.toUpperCase()}
+                          </Badge>
+                        </div>
+                        <p className="text-slate-600">{req.notes}</p>
+                        {req.decidedBy && (
+                          <p className="text-[11px] text-slate-500">
+                            Decided by {req.decidedBy}: {req.decisionReason}
+                          </p>
                         )}
                       </div>
-                    );
-                  })}
-                </div>
-              )}
-            </Card>
-          </div>
+                      {req.status === 'pending' && canDecide && (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => setActiveWarrantyApproval(req)}
+                        >
+                          {lang === 'en'
+                            ? 'Review Rp 0 Warranty'
+                            : 'Tinjau Garansi Rp 0'}
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
         </div>
       )}
 
-      {/* TAB 4: ABANDONED DEVICE AGING */}
+      {/* TAB 4: UNCOLLECTED DEVICES (>30/60/90 DAYS) */}
       {activeTab === 'aging' && (
-        <Card className="space-y-4 p-4">
+        <Card className="space-y-4 p-4 sm:p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <div>
               <h3 className="text-sm font-semibold text-slate-900">
                 {lang === 'en'
-                  ? 'Abandoned Device Aging Queue (>30 / 60 / 90 Days)'
-                  : 'Antrean Usia Perangkat Terbengkalai (>30 / 60 / 90 Hari)'}
+                  ? 'Uncollected Devices Aging Queue (>30 / 60 / 90 Days)'
+                  : 'Antrean Perangkat Belum Diambil (>30 / 60 / 90 Hari)'}
               </h3>
               <p className="text-xs text-slate-500">
                 {lang === 'en'
-                  ? 'Monitors uncollected devices for Hibernation EOL state & storage fee reminders.'
-                  : 'Memantau perangkat belum diambil untuk status EOL Hibernation & pengingat biaya simpan.'}
+                  ? 'Tracks pickup reminders (>30d), storage fee notices (>60d), and long-term unclaimed escalation (>90d).'
+                  : 'Memantau pengingat ambil (>30 hari), pemberitahuan biaya simpan (>60 hari), dan perangkat terbengkalai jangka panjang (>90 hari).'}
               </p>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {[0, 35, 65, 95].map((days) => (
-                <button
-                  key={days}
-                  type="button"
-                  onClick={() => setSimulatedAgingBoostDays(days)}
-                  className={`min-h-[40px] rounded-md border px-2.5 py-1.5 text-xs font-medium ${
-                    simulatedAgingBoostDays === days
-                      ? 'border-blue-600 bg-blue-600 text-white'
-                      : 'border-slate-200 bg-white text-slate-700'
-                  }`}
-                >
-                  {days === 0 ? 'Live Age' : `+${days}d Sim`}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setShowAgingSimControls((v) => !v)}
+              >
+                <Clock className="h-3.5 w-3.5" />
+                {lang === 'en' ? 'Demo Aging Preview' : 'Simulasi Usia Demo'}
+              </Button>
+              {showAgingSimControls &&
+                [0, 35, 65, 95].map((days) => (
+                  <Button
+                    key={days}
+                    size="sm"
+                    variant={
+                      simulatedAgingBoostDays === days ? 'primary' : 'secondary'
+                    }
+                    onClick={() => setSimulatedAgingBoostDays(days)}
+                  >
+                    {days === 0 ? 'Live Age' : `+${days}d Preview`}
+                  </Button>
+                ))}
             </div>
           </div>
 
-          {agingNotice && (
-            <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-              {agingNotice}
-            </div>
-          )}
+          {agingNotice && <InlineAlert tone="success">{agingNotice}</InlineAlert>}
 
           <div className="overflow-x-auto">
             <table className="w-full min-w-[600px] text-left text-xs">
@@ -1698,45 +2416,55 @@ export const PosModule: React.FC = () => {
                   <th className="py-2 pr-3">Device / Customer</th>
                   <th className="py-2 pr-3">Stage</th>
                   <th className="py-2 pr-3">Age</th>
-                  <th className="py-2 pr-3">Bucket</th>
+                  <th className="py-2 pr-3">Status Bucket</th>
                   <th className="py-2">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {agingRows.map(({ ticket: t, effectiveDays, bucket }) => (
                   <tr key={t.id}>
-                    <td className="py-2 pr-3 font-semibold text-slate-900">{t.id}</td>
-                    <td className="py-2 pr-3">
+                    <td className="py-2.5 pr-3 font-semibold text-slate-900">
+                      {t.id}
+                    </td>
+                    <td className="py-2.5 pr-3">
                       {t.device.brand} {t.device.model} • {t.customer.name}
                     </td>
-                    <td className="py-2 pr-3">{STAGE_LABELS[t.stage][lang]}</td>
-                    <td className="py-2 pr-3">{effectiveDays}d</td>
-                    <td className="py-2 pr-3">
+                    <td className="py-2.5 pr-3">
+                      <StatusBadge stage={t.stage} lang={lang} />
+                    </td>
+                    <td className="py-2.5 pr-3 font-mono tabular-nums">
+                      {effectiveDays}d
+                    </td>
+                    <td className="py-2.5 pr-3">
                       {bucket === '90d' ? (
-                        <Badge variant="red">&gt;90d (Hibernation EOL)</Badge>
+                        <Badge variant="red">
+                          &gt;90d (Long-Term Unclaimed)
+                        </Badge>
                       ) : bucket === '60d' ? (
                         <Badge variant="amber">&gt;60d (Storage Fee)</Badge>
                       ) : bucket === '30d' ? (
-                        <Badge variant="blue">&gt;30d (Reminder)</Badge>
+                        <Badge variant="indigo">&gt;30d (Reminder)</Badge>
                       ) : (
-                        <Badge variant="neutral">&lt;30d</Badge>
+                        <Badge variant="neutral">&lt;30d (Current)</Badge>
                       )}
                     </td>
-                    <td className="py-2">
-                      <button
-                        type="button"
+                    <td className="py-2.5">
+                      <Button
+                        variant="secondary"
+                        size="sm"
                         onClick={() => {
                           sendChannelNotification(
                             t.id,
                             'whatsapp',
                             `Pickup reminder (${effectiveDays}d aging) for ${t.device.brand} ${t.device.model}.`
                           );
-                          setAgingNotice(`Sent WhatsApp aging notice for ${t.id} (${effectiveDays}d).`);
+                          const msg = `Sent WhatsApp pickup notice for ${t.id} (${effectiveDays}d).`;
+                          setAgingNotice(msg);
+                          setToastMessage(msg);
                         }}
-                        className="min-h-[40px] whitespace-nowrap rounded border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       >
-                        Send Notice
-                      </button>
+                        {lang === 'en' ? 'Send Notice' : 'Kirim Pengingat'}
+                      </Button>
                     </td>
                   </tr>
                 ))}
@@ -1746,390 +2474,492 @@ export const PosModule: React.FC = () => {
         </Card>
       )}
 
-      {/* Create / Revise Quotation FormSheet */}
+      {/* END-OF-SHIFT CASH COUNT SLIDE-OVER DRAWER */}
+      <SlideOverDrawer
+        open={cashDrawerOpen}
+        onClose={() => setCashDrawerOpen(false)}
+        title={
+          lang === 'en'
+            ? 'End-of-Shift Cash Count'
+            : 'Hitung Kas Akhir Shift'
+        }
+        subtitle={
+          lang === 'en'
+            ? `Branch ${branchId}: count drawer cash before viewing system total.`
+            : `Cabang ${branchId}: hitung uang laci fisik sebelum melihat total sistem.`
+        }
+      >
+        <div className="space-y-4">
+          <form onSubmit={handleBlindCashUp} className="space-y-3">
+            <FormField
+              id="cashup-counted-input"
+              label={
+                lang === 'en'
+                  ? 'Counted Drawer Cash (IDR)'
+                  : 'Uang Tunai Terhitung (IDR)'
+              }
+            >
+              <Input
+                id="cashup-counted-input"
+                type="number"
+                required
+                value={countedCashInput}
+                onChange={(e) => setCountedCashInput(e.target.value)}
+                placeholder="e.g. 1500000"
+                className="tabular-nums"
+                aria-label="Counted cash IDR"
+              />
+            </FormField>
+
+            <FormField
+              id="cashup-notes-input"
+              label={lang === 'en' ? 'Shift Notes' : 'Catatan Shift'}
+            >
+              <Input
+                id="cashup-notes-input"
+                type="text"
+                value={cashUpNotes}
+                onChange={(e) => setCashUpNotes(e.target.value)}
+                placeholder="Evening shift close"
+                aria-label="Shift notes"
+              />
+            </FormField>
+
+            <Button type="submit" variant="primary" className="w-full">
+              {lang === 'en' ? 'Submit Cash Count' : 'Simpan Hitung Kas'}
+            </Button>
+          </form>
+
+          {latestCashUp && (
+            <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs tabular-nums">
+              <div className="font-semibold text-slate-900">
+                Latest Reconciliation: {latestCashUp.id}
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-600">Expected Cash:</span>
+                <span>{formatIdr(latestCashUp.expectedCashIdr)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-600">Counted Cash:</span>
+                <span>{formatIdr(latestCashUp.countedCashIdr)}</span>
+              </div>
+              <div className="flex justify-between border-t border-slate-200 pt-1.5 font-bold">
+                <span>Variance:</span>
+                <span
+                  className={
+                    latestCashUp.varianceIdr === 0
+                      ? 'text-emerald-700'
+                      : 'text-red-700'
+                  }
+                >
+                  {formatIdr(latestCashUp.varianceIdr)}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+      </SlideOverDrawer>
+
+      {/* QUOTE BUILDER FORMSHEET */}
       <FormSheet
         open={quoteSheetOpen}
         onClose={() => setQuoteSheetOpen(false)}
         title={
           lang === 'en'
-            ? `Create / Revise Quotation (${ticket.id})`
-            : `Buat / Revisi Penawaran (${ticket.id})`
+            ? `Create / Revise Quotation — ${ticket.id}`
+            : `Buat / Revisi Penawaran — ${ticket.id}`
         }
         subtitle={
           lang === 'en'
-            ? `Version ${(ticket.quotation?.version ?? 0) + 1} • ${ticket.device.brand} ${ticket.device.model}`
-            : `Versi ${(ticket.quotation?.version ?? 0) + 1} • ${ticket.device.brand} ${ticket.device.model}`
+            ? 'Configure transparent tier options, part grades, and warranty coverage.'
+            : 'Atur opsi paket perbaikan, kualitas suku cadang, dan garansi.'
         }
         onSubmit={handleSubmitQuoteSheet}
         submitLabel={lang === 'en' ? 'Save Quotation' : 'Simpan Penawaran'}
       >
-        {quoteFormError && (
-          <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-            {quoteFormError}
-          </div>
-        )}
-        <div className="space-y-3">
-          {draftQuoteOptions.map((opt, idx) => (
-            <div
-              key={opt.id}
-              className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-slate-800">
-                  Option #{idx + 1} ({formatIdr(opt.totalIdr)})
-                </span>
-                {draftQuoteOptions.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveDraftTier(idx)}
-                    className="min-h-[36px] rounded px-2 text-xs font-medium text-red-600 hover:bg-red-50"
-                  >
-                    Remove
-                  </button>
-                )}
-              </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-600">
-                    Tier Label
-                  </label>
-                  <input
-                    type="text"
-                    value={opt.labelEn}
-                    onChange={(e) =>
-                      handleUpdateDraftOption(idx, {
-                        labelEn: e.target.value,
-                        labelId: e.target.value,
-                      })
-                    }
-                    aria-label={`Tier ${idx + 1} label`}
-                    className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                  />
+        <div className="space-y-4">
+          {quoteFormError && (
+            <InlineAlert tone="danger">{quoteFormError}</InlineAlert>
+          )}
+          <div className="space-y-3">
+            {draftOptions.map((opt, idx) => (
+              <div
+                key={opt.id}
+                className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-800">
+                    Tier #{idx + 1}
+                  </span>
+                  {draftOptions.length > 1 && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleRemoveDraftTier(idx)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5 text-red-600" />
+                    </Button>
+                  )}
                 </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-600">
-                    Part Grade
-                  </label>
-                  <select
-                    value={opt.partGrade}
-                    onChange={(e) =>
-                      handleUpdateDraftOption(idx, {
-                        partGrade: e.target.value as PartGrade,
-                      })
-                    }
-                    aria-label={`Tier ${idx + 1} grade`}
-                    className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <FormField
+                    id={`draft-opt-name-${idx}`}
+                    label="Option Name (EN)"
                   >
-                    {(Object.keys(PART_GRADE_LABELS) as PartGrade[]).map((grade) => (
-                      <option key={grade} value={grade}>
-                        {PART_GRADE_LABELS[grade][lang]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                {canSeeCosts ? (
-                  <>
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-600">
-                        Parts Cost (IDR)
-                      </label>
-                      <input
-                        type="number"
-                        value={opt.partsCostIdr}
-                        onChange={(e) =>
-                          handleUpdateDraftOption(idx, {
-                            partsCostIdr: Number(e.target.value) || 0,
-                          })
-                        }
-                        aria-label={`Tier ${idx + 1} parts cost IDR`}
-                        className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-600">
-                        Labor Fee (IDR)
-                      </label>
-                      <input
-                        type="number"
-                        value={opt.laborFeeIdr}
-                        onChange={(e) =>
-                          handleUpdateDraftOption(idx, {
-                            laborFeeIdr: Number(e.target.value) || 0,
-                          })
-                        }
-                        aria-label={`Tier ${idx + 1} labor fee IDR`}
-                        className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                      />
-                    </div>
-                  </>
-                ) : (
-                  <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-medium text-slate-600">
-                      Total Price (IDR)
-                    </label>
-                    <input
-                      type="number"
-                      value={opt.totalIdr}
+                    <Input
+                      id={`draft-opt-name-${idx}`}
+                      value={opt.labelEn}
                       onChange={(e) =>
                         handleUpdateDraftOption(idx, {
-                          totalIdr: Number(e.target.value) || 0,
+                          labelEn: e.target.value,
+                          labelId: e.target.value,
                         })
                       }
-                      aria-label={`Tier ${idx + 1} total IDR`}
-                      className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
                     />
-                  </div>
-                )}
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-600">
-                    Warranty (Days)
-                  </label>
-                  <input
-                    type="number"
-                    value={opt.warrantyDays}
-                    onChange={(e) =>
-                      handleUpdateDraftOption(idx, {
-                        warrantyDays: Number(e.target.value) || 0,
-                      })
-                    }
-                    aria-label={`Tier ${idx + 1} warranty days`}
-                    className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                  />
+                  </FormField>
+                  <FormField
+                    id={`draft-opt-grade-${idx}`}
+                    label="Part Grade"
+                  >
+                    <Select
+                      id={`draft-opt-grade-${idx}`}
+                      value={opt.partGrade}
+                      onChange={(e) =>
+                        handleUpdateDraftOption(idx, {
+                          partGrade: e.target.value as PartGrade,
+                        })
+                      }
+                    >
+                      {(Object.keys(PART_GRADE_LABELS) as PartGrade[]).map(
+                        (grade) => (
+                          <option key={grade} value={grade}>
+                            {PART_GRADE_LABELS[grade][lang]}
+                          </option>
+                        )
+                      )}
+                    </Select>
+                  </FormField>
+                  <FormField
+                    id={`draft-opt-parts-${idx}`}
+                    label="Parts Cost (IDR)"
+                  >
+                    <Input
+                      id={`draft-opt-parts-${idx}`}
+                      type="number"
+                      value={opt.partsCostIdr}
+                      onChange={(e) =>
+                        handleUpdateDraftOption(idx, {
+                          partsCostIdr: Number(e.target.value) || 0,
+                        })
+                      }
+                      className="tabular-nums"
+                    />
+                  </FormField>
+                  <FormField
+                    id={`draft-opt-labor-${idx}`}
+                    label="Labor Fee (IDR)"
+                  >
+                    <Input
+                      id={`draft-opt-labor-${idx}`}
+                      type="number"
+                      value={opt.laborFeeIdr}
+                      onChange={(e) =>
+                        handleUpdateDraftOption(idx, {
+                          laborFeeIdr: Number(e.target.value) || 0,
+                        })
+                      }
+                      className="tabular-nums"
+                    />
+                  </FormField>
                 </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-600">
-                    ETA (Hours)
-                  </label>
-                  <input
-                    type="number"
-                    value={opt.etaHours}
-                    onChange={(e) =>
-                      handleUpdateDraftOption(idx, {
-                        etaHours: Number(e.target.value) || 0,
-                      })
-                    }
-                    aria-label={`Tier ${idx + 1} ETA hours`}
-                    className="mt-1 min-h-[40px] w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                  />
+                <div className="text-right text-xs font-bold text-slate-900 tabular-nums">
+                  Total: {formatIdr(opt.totalIdr)}
                 </div>
               </div>
-            </div>
-          ))}
-          <button
-            type="button"
-            onClick={handleAddDraftTier}
-            className="inline-flex min-h-[40px] items-center gap-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            {lang === 'en' ? 'Add Quotation Tier' : 'Tambah Tingkat Penawaran'}
-          </button>
+            ))}
+          </div>
+          <div className="pt-1">
+            <Button variant="secondary" size="sm" onClick={handleAddDraftTier}>
+              <Plus className="h-3.5 w-3.5" />
+              {lang === 'en' ? 'Add Option' : 'Tambah Opsi'}
+            </Button>
+          </div>
         </div>
       </FormSheet>
 
-      {/* Reject Quotation ConfirmActionModal */}
-      <ConfirmActionModal
-        open={rejectQuoteOpen}
-        onClose={() => setRejectQuoteOpen(false)}
-        title={lang === 'en' ? 'Reject Quotation' : 'Tolak Penawaran'}
-        description={
+      {/* UNIFIED DECLINE / REJECT QUOTE MODAL */}
+      <Modal
+        open={quoteDeclineOpen}
+        onClose={() => setQuoteDeclineOpen(false)}
+        title={
           lang === 'en'
-            ? `Reject active quotation v${ticket.quotation?.version ?? 1} for ${ticket.id} and move ticket to Ready for Pickup.`
-            : `Tolak penawaran v${ticket.quotation?.version ?? 1} untuk ${ticket.id} dan pindahkan tiket ke Siap Diambil.`
+            ? `Decline / Reject Quote — ${ticket.id}`
+            : `Tolak Penawaran — ${ticket.id}`
         }
-        confirmLabel={lang === 'en' ? 'Confirm Reject' : 'Konfirmasi Tolak'}
-        requireReason={true}
-        reasonLabel={lang === 'en' ? 'Rejection Reason' : 'Alasan Penolakan'}
-        onConfirm={(reason) => {
-          rejectQuotation(ticket.id, reason);
-          setQuoteActionNotice(
-            lang === 'en'
-              ? `Quotation rejected for ${ticket.id}: ${reason}`
-              : `Penawaran ditolak untuk ${ticket.id}: ${reason}`
-          );
-        }}
-      />
+      >
+        <form onSubmit={handleConfirmUnifiedDecline} className="space-y-4">
+          <p className="text-xs text-slate-600">
+            {lang === 'en'
+              ? `Choose whether to mark ${ticket.id}'s quote version rejected or record a customer decline with diagnostic fee (${formatIdr(
+                  diagFeeInput
+                )}).`
+              : `Pilih apakah menolak versi penawaran ${ticket.id} atau mencatat penolakan pelanggan beserta biaya cek (${formatIdr(
+                  diagFeeInput
+                )}).`}
+          </p>
 
-      {/* Delete Unapproved Quotation ConfirmActionModal */}
+          <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+            <div className="font-semibold text-slate-800">
+              {lang === 'en' ? 'Decline Outcome' : 'Hasil Penolakan'}
+            </div>
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="radio"
+                name="quote-decline-mode"
+                checked={quoteActionMode === 'customer_decline'}
+                onChange={() => setQuoteActionMode('customer_decline')}
+              />
+              <span>
+                {lang === 'en'
+                  ? `Customer declined repair — charge ${formatIdr(
+                      diagFeeInput
+                    )} check fee & move to Ready for Pickup`
+                  : `Pelanggan menolak perbaikan — kenakan biaya cek ${formatIdr(
+                      diagFeeInput
+                    )}`}
+              </span>
+            </label>
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="radio"
+                name="quote-decline-mode"
+                checked={quoteActionMode === 'revise_reject'}
+                onChange={() => setQuoteActionMode('revise_reject')}
+              />
+              <span>
+                {lang === 'en'
+                  ? 'Reject quote version only (keep ticket open for revision)'
+                  : 'Tolak versi penawaran saja (tiket tetap dibuka untuk revisi)'}
+              </span>
+            </label>
+          </div>
+
+          <FormField
+            id="pos-quote-decline-reason"
+            label={lang === 'en' ? 'Audit Reason' : 'Alasan Audit'}
+          >
+            <Textarea
+              id="pos-quote-decline-reason"
+              rows={2}
+              value={quoteDeclineReason}
+              onChange={(e) => setQuoteDeclineReason(e.target.value)}
+              placeholder={
+                lang === 'en' ? 'Enter audit reason…' : 'Masukkan alasan audit…'
+              }
+            />
+          </FormField>
+
+          {quoteDeclineError && (
+            <InlineAlert tone="danger">{quoteDeclineError}</InlineAlert>
+          )}
+
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => setQuoteDeclineOpen(false)}
+            >
+              {lang === 'en' ? 'Cancel' : 'Batal'}
+            </Button>
+            <Button type="submit" variant="danger">
+              {quoteActionMode === 'customer_decline'
+                ? lang === 'en'
+                  ? 'Confirm Decline & Check Fee'
+                  : 'Konfirmasi Tolak & Biaya Cek'
+                : lang === 'en'
+                ? 'Confirm Reject Version'
+                : 'Konfirmasi Tolak Versi'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* DELETE QUOTE CONFIRM MODAL */}
       <ConfirmActionModal
         open={deleteQuoteOpen}
         onClose={() => setDeleteQuoteOpen(false)}
-        title={lang === 'en' ? 'Delete Unapproved Quotation' : 'Hapus Penawaran Belum Disetujui'}
+        title={
+          lang === 'en'
+            ? `Delete Draft Quotation — ${ticket.id}`
+            : `Hapus Draf Penawaran — ${ticket.id}`
+        }
         description={
           lang === 'en'
-            ? `Remove the unapproved quotation from ${ticket.id}? Approved quotations cannot be deleted.`
-            : `Hapus penawaran yang belum disetujui dari ${ticket.id}? Penawaran yang disetujui tidak dapat dihapus.`
+            ? 'Permanently removes the unapproved quotation draft from this ticket.'
+            : 'Menghapus draf penawaran yang belum disetujui dari tiket ini.'
         }
         confirmLabel={lang === 'en' ? 'Delete Quote' : 'Hapus Penawaran'}
-        requireReason={false}
-        onConfirm={() => {
+        requireReason
+        onConfirm={(reason) => {
           deleteDraftQuotation(ticket.id);
-          setQuoteActionNotice(
-            lang === 'en'
-              ? `Deleted unapproved quotation from ${ticket.id}.`
-              : `Penawaran yang belum disetujui dihapus dari ${ticket.id}.`
-          );
+          const msg = `Deleted quotation draft for ${ticket.id} (${reason}).`;
+          setQuoteActionNotice(msg);
+          setToastMessage(msg);
         }}
       />
 
-      {/* Warranty Coverage ApprovalDecisionModal */}
-      <ApprovalDecisionModal
-        open={Boolean(activeWarrantyApproval)}
-        onClose={() => setActiveWarrantyApproval(null)}
+      {/* STANDARDIZED REPAIR QUOTATION MODAL */}
+      <Modal
+        open={showStdQuoteModal}
+        onClose={() => setShowStdQuoteModal(false)}
         title={
           lang === 'en'
-            ? 'Approve / Reject Rp 0 Warranty Coverage'
-            : 'Setujui / Tolak Garansi Rp 0'
-        }
-        summary={
-          activeWarrantyApproval
-            ? `${activeWarrantyApproval.title} — ${activeWarrantyApproval.notes}`
-            : ''
-        }
-        onDecide={handleDecideWarrantyApproval}
-      />
-
-      {/* EU-Style Standardized Quote Form Modal */}
-      <Modal
-        open={showEuQuoteModal}
-        onClose={() => setShowEuQuoteModal(false)}
-        title="EU-Style Standardized Repair Quotation Form"
-        footer={
-          <button
-            type="button"
-            onClick={() => setShowEuQuoteModal(false)}
-            className="min-h-[40px] rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
-          >
-            Close
-          </button>
+            ? `Standardized Repair Quotation — ${ticket.id}`
+            : `Ringkasan Penawaran Resmi — ${ticket.id}`
         }
       >
         <div className="space-y-3 text-xs text-slate-700">
-          <div className="grid grid-cols-1 gap-2 rounded border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
             <div>
-              <strong>Repairer:</strong> Budi Repair Shop ({branchId})
+              <span className="text-slate-500">Customer:</span>{' '}
+              <span className="font-semibold">{ticket.customer.name}</span>
             </div>
             <div>
-              <strong>Ticket / Quote v:</strong> {ticket.id} (v{ticket.quotation?.version ?? 1})
+              <span className="text-slate-500">Device:</span>{' '}
+              <span className="font-semibold">
+                {ticket.device.brand} {ticket.device.model}
+              </span>
             </div>
             <div>
-              <strong>Device:</strong> {ticket.device.brand} {ticket.device.model}
+              <span className="text-slate-500">IMEI:</span>{' '}
+              <span className="font-mono">{ticket.device.imei1}</span>
             </div>
             <div>
-              <strong>IMEI:</strong> {ticket.device.imei1}
+              <span className="text-slate-500">Issue:</span>{' '}
+              <span>{ticket.issues[0]?.titleEn}</span>
             </div>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[420px] border-collapse text-left">
-              <thead>
-                <tr className="border-b border-slate-200">
-                  <th className="py-1.5">Option / Grade</th>
-                  {canSeeCosts && <th className="py-1.5">Parts</th>}
-                  {canSeeCosts && <th className="py-1.5">Labor</th>}
-                  <th className="py-1.5">Total</th>
-                  <th className="py-1.5">Warranty</th>
-                </tr>
-              </thead>
-              <tbody>
-                {currentOptions.map((o) => (
-                  <tr key={o.id} className="border-b border-slate-100">
-                    <td className="py-1.5 font-medium">{o.labelEn}</td>
-                    {canSeeCosts && <td className="py-1.5">{formatIdr(o.partsCostIdr)}</td>}
-                    {canSeeCosts && <td className="py-1.5">{formatIdr(o.laborFeeIdr)}</td>}
-                    <td className="py-1.5 font-semibold">{formatIdr(o.totalIdr)}</td>
-                    <td className="py-1.5">{o.warrantyDays}d</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="space-y-2">
+            {currentOptions.map((opt) => (
+              <div
+                key={opt.id}
+                className="flex items-center justify-between rounded-lg border border-slate-200 p-2.5 tabular-nums"
+              >
+                <div>
+                  <div className="font-semibold text-slate-900">
+                    {lang === 'en' ? opt.labelEn : opt.labelId}
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    {PART_GRADE_LABELS[opt.partGrade][lang]} •{' '}
+                    {opt.warrantyDays}d warranty • ETA {opt.etaHours}h
+                  </div>
+                </div>
+                <div className="font-bold text-slate-900">
+                  {formatIdr(opt.totalIdr)}
+                </div>
+              </div>
+            ))}
           </div>
-          <p className="text-slate-500">
-            Diagnostic fee if declined: {formatIdr(ticket.quotation?.diagnosticFeeIdr ?? diagFeeInput)}.
-            Customer retains full right to decline prior to binding approval.
-          </p>
         </div>
       </Modal>
 
-      {/* Thermal Receipt 80mm ESC/POS Modal */}
+      {/* THERMAL RECEIPT 80MM MODAL */}
       <Modal
         open={showThermalModal}
         onClose={() => setShowThermalModal(false)}
-        title="ESC/POS 80mm Thermal Receipt Preview"
-        footer={
-          <button
-            type="button"
-            onClick={() => setShowThermalModal(false)}
-            className="min-h-[40px] rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
-          >
-            Close
-          </button>
-        }
+        title="Thermal Receipt (80mm Preview)"
       >
         {ticketInvoice && (
-          <pre className="mx-auto w-full max-w-xs overflow-x-auto rounded border border-slate-300 bg-slate-50 p-3 font-mono text-[11px] leading-relaxed text-slate-900">
-{`================================
-       BUDI REPAIR SHOP
-    Branch: ${branchId}
-================================
-Invoice : ${ticketInvoice.id}
-Ticket  : ${ticketInvoice.ticketId}
-Date    : ${ticketInvoice.paidAt.slice(0, 10)}
---------------------------------
-${ticketInvoice.items
-  .map((i) => `${i.label.slice(0, 20).padEnd(20)} ${formatIdr(i.unitPriceIdr)}`)
-  .join('\n')}
---------------------------------
-TOTAL   : ${formatIdr(ticketInvoice.totalIdr)}
-${ticketInvoice.payments
-  .map((p) => `${p.method.toUpperCase().padEnd(10)}: ${formatIdr(p.amountIdr)}`)
-  .join('\n')}
-================================
- Terima kasih / Thank you!`}
-          </pre>
-        )}
-      </Modal>
-
-      {/* Formal Invoice PDF Preview Modal */}
-      <Modal
-        open={showFormalInvoiceModal}
-        onClose={() => setShowFormalInvoiceModal(false)}
-        title="Formal Invoice (PPN 11%) Preview"
-        footer={
-          <button
-            type="button"
-            onClick={() => setShowFormalInvoiceModal(false)}
-            className="min-h-[40px] rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
-          >
-            Close
-          </button>
-        }
-      >
-        {ticketInvoice && (
-          <div className="space-y-3 text-xs text-slate-700">
-            <div className="flex flex-col gap-2 border-b border-slate-200 pb-2 sm:flex-row sm:justify-between">
-              <div>
-                <div className="text-sm font-bold text-slate-900">PT Budi Repair Indonesia</div>
-                <div>Invoice #{ticketInvoice.id}</div>
-              </div>
-              <div className="sm:text-right">
-                <div>Customer: {ticket.customer.name}</div>
-                <div>Ticket: {ticket.id}</div>
-              </div>
+          <div className="mx-auto max-w-[300px] space-y-2 rounded-lg border border-dashed border-slate-300 bg-white p-4 font-mono text-xs text-slate-800 tabular-nums">
+            <div className="text-center font-bold">BUDI REPAIR SHOP</div>
+            <div className="text-center text-[11px] text-slate-500">
+              Invoice {ticketInvoice.id} • {ticket.id}
             </div>
-            <div className="space-y-1">
-              {ticketInvoice.payments.map((p, idx) => (
-                <div key={idx} className="flex justify-between">
-                  <span>Payment ({PAYMENT_METHOD_LABELS[p.method][lang]})</span>
-                  <span>{formatIdr(p.amountIdr)}</span>
+            <div className="space-y-1 border-t border-dashed border-slate-300 pt-2">
+              {ticketInvoice.items.map((item, idx) => (
+                <div key={idx} className="flex justify-between gap-2">
+                  <span className="truncate">
+                    {item.qty}x {item.label}
+                  </span>
+                  <span>{formatIdr(item.qty * item.unitPriceIdr)}</span>
                 </div>
               ))}
             </div>
-            <div className="flex justify-between border-t border-slate-200 pt-2 font-bold text-slate-900">
-              <span>Total Paid (incl. PPN 11%)</span>
+            <div className="flex justify-between border-t border-dashed border-slate-300 pt-2 font-bold">
+              <span>TOTAL (incl. 11% PPN)</span>
               <span>{formatIdr(ticketInvoice.totalIdr)}</span>
             </div>
           </div>
         )}
       </Modal>
+
+      {/* FORMAL INVOICE PDF MODAL */}
+      <Modal
+        open={showFormalInvoiceModal}
+        onClose={() => setShowFormalInvoiceModal(false)}
+        title={`Formal Tax Invoice — ${ticketInvoice?.id ?? ticket.id}`}
+      >
+        {ticketInvoice && (
+          <div className="space-y-3 text-xs text-slate-700 tabular-nums">
+            <div className="flex justify-between border-b border-slate-200 pb-2">
+              <div>
+                <div className="font-bold text-slate-900">Budi Repair Shop</div>
+                <div>Branch: {ticket.branchId}</div>
+              </div>
+              <div className="text-right">
+                <div className="font-bold">{ticketInvoice.id}</div>
+                <div>Customer: {ticket.customer.name}</div>
+              </div>
+            </div>
+            <table className="w-full text-left">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500">
+                  <th className="py-1.5">Description</th>
+                  <th className="py-1.5 text-right">Qty</th>
+                  <th className="py-1.5 text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {ticketInvoice.items.map((it, idx) => (
+                  <tr key={idx}>
+                    <td className="py-1.5">{it.label}</td>
+                    <td className="py-1.5 text-right">{it.qty}</td>
+                    <td className="py-1.5 text-right font-medium">
+                      {formatIdr(it.qty * it.unitPriceIdr)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="space-y-1 border-t border-slate-200 pt-2 text-right">
+              <div>
+                PPN (11% incl.):{' '}
+                {formatIdr(
+                  Math.round(
+                    ticketInvoice.totalIdr - ticketInvoice.totalIdr / 1.11
+                  )
+                )}
+              </div>
+              <div className="text-sm font-bold text-slate-900">
+                Total Paid: {formatIdr(ticketInvoice.totalIdr)}
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* WARRANTY COVERAGE APPROVAL MODAL */}
+      <ApprovalDecisionModal
+        open={!!activeWarrantyApproval}
+        onClose={() => setActiveWarrantyApproval(null)}
+        title={
+          activeWarrantyApproval?.title ??
+          (lang === 'en' ? 'Review Warranty Claim' : 'Tinjau Klaim Garansi')
+        }
+        summary={activeWarrantyApproval?.notes ?? ''}
+        onDecide={handleDecideWarrantyApproval}
+      />
+
+      <Toast message={toastMessage} onDismiss={() => setToastMessage(null)} />
     </div>
   );
 };
@@ -2144,3 +2974,5 @@ export const moduleDescriptor: ModuleDescriptor = {
   iconName: 'CreditCard',
   Component: PosModule,
 };
+
+export default PosModule;

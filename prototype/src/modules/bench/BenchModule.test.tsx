@@ -1,6 +1,6 @@
 import React from 'react';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { ShopProvider, useShopStore } from '../../store/shopStore';
 import { BenchModule, moduleDescriptor } from './BenchModule';
 
@@ -194,5 +194,24 @@ describe('BenchModule', () => {
     expect(
       screen.getByText(/Re-seated OLED flex & installed waterproof perimeter gasket/i)
     ).toBeInTheDocument();
+  });
+
+  it('ticks NFF Soak Timer with real setInterval and allows explicit affected SKU selection', () => {
+    vi.useFakeTimers();
+    try {
+      renderBench();
+      expect(screen.getByTestId('soak-timer-value')).toHaveTextContent('0m 00s');
+      fireEvent.click(screen.getByRole('button', { name: /Start Soak/i }));
+      act(() => {
+        vi.advanceTimersByTime(3000);
+      });
+      expect(screen.getByTestId('soak-timer-value')).toHaveTextContent('0m 03s');
+
+      fireEvent.click(screen.getByRole('button', { name: /Preflight & Bench Execution/i }));
+      const skuSelect = screen.getByLabelText('Affected part SKU') as HTMLSelectElement;
+      expect(skuSelect.options.length).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

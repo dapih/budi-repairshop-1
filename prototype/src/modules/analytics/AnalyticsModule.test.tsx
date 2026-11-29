@@ -64,14 +64,14 @@ describe('AnalyticsModule', () => {
     expect(moduleDescriptor.titleId).toBe('Analitik, KPI & Komisi');
   });
 
-  it('renders live KPI metrics and Rework Pareto breakdown derived from store tickets', () => {
+  it('renders live KPI metrics, Rework Pareto breakdown, and supports Branch & Date filters', () => {
     renderAnalytics();
 
     expect(screen.getByText('Turnaround Time (TAT)')).toBeInTheDocument();
     expect(screen.getByText('First-Pass Yield (FPY)')).toBeInTheDocument();
     expect(screen.getByText('Warranty / Escape Rate')).toBeInTheDocument();
     expect(screen.getByText('Quote Conversion')).toBeInTheDocument();
-    expect(screen.getByText('Stock Turns & Dead Stock')).toBeInTheDocument();
+    expect(screen.getByText(/Stock Turns & Dead Stock/i)).toBeInTheDocument();
 
     const paretoCard = screen.getByTestId('rework-pareto-card');
     expect(within(paretoCard).getByText('PART_DEFECT')).toBeInTheDocument();
@@ -79,16 +79,25 @@ describe('AnalyticsModule', () => {
     expect(within(paretoCard).getByText('MISDIAGNOSIS')).toBeInTheDocument();
     expect(within(paretoCard).getByText('NEW_DAMAGE')).toBeInTheDocument();
     expect(within(paretoCard).getByText('SOFTWARE_OS')).toBeInTheDocument();
+
+    // Branch filter narrows financial revenue cleanly
+    const allRev = screen.getByTestId('fin-revenue').textContent;
+    fireEvent.change(screen.getByLabelText('Filter Branch'), {
+      target: { value: 'bdg-dago' },
+    });
+    expect(screen.getByTestId('fin-revenue').textContent).not.toBe(allRev);
   });
 
-  it('computes technician commission payouts in IDR and updates totals when changing split parameters', () => {
+  it('computes technician commission payouts in IDR from dynamic roster and updates totals on split changes', () => {
     renderAnalytics();
 
+    fireEvent.click(screen.getByRole('tab', { name: /Commissions/i }));
     const commissionCard = screen.getByTestId('commission-engine-card');
     expect(within(commissionCard).getByText('Budi')).toBeInTheDocument();
     expect(within(commissionCard).getByText('Raka')).toBeInTheDocument();
     expect(within(commissionCard).getByText('Sinta')).toBeInTheDocument();
     expect(within(commissionCard).getByText('Hendra')).toBeInTheDocument();
+    expect(within(commissionCard).getByText('Citra')).toBeInTheDocument();
 
     const totalEl = screen.getByTestId('total-commission-payout');
     const initialTotal = totalEl.textContent;
@@ -106,34 +115,43 @@ describe('AnalyticsModule', () => {
     expect(flatRateTotal).toMatch(/^Rp /);
   });
 
-  it('masks cost and margin figures for front_desk in multi_role_branch mode and reveals them for owner or solo_counter', () => {
+  it('masks cost and margin figures across Overview, Commissions & CSV Table/Raw Preview for front_desk', () => {
     renderAnalytics();
 
-    // Default role is owner -> unmasked Rp values
     expect(screen.getByTestId('fin-cogs').textContent).not.toBe('Rp ••••••');
     expect(screen.getByTestId('fin-margin').textContent).not.toBe('Rp ••••••');
 
-    // Switch to front_desk in multi_role_branch -> masked
     fireEvent.click(screen.getByRole('button', { name: 'Switch Front Desk' }));
     expect(screen.getByTestId('fin-cogs').textContent).toBe('Rp ••••••');
     expect(screen.getByTestId('fin-breakage').textContent).toBe('Rp ••••••');
     expect(screen.getByTestId('fin-margin').textContent).toBe('Rp ••••••');
     expect(screen.getByTestId('fin-revenue').textContent).toMatch(/^Rp \d/);
 
-    // Switch policy to solo_counter -> revealed even for front_desk
+    fireEvent.click(screen.getByRole('tab', { name: /Commissions/i }));
+    expect(screen.getByTestId('total-commission-payout').textContent).toBe('Rp ••••••');
+
+    fireEvent.click(screen.getByRole('tab', { name: /Tax & Accounting Export/i }));
+    expect(screen.getByTestId('csv-preview-table').textContent).toContain('REDACTED');
+    expect(screen.getByTestId('csv-preview-table').textContent).toContain('Cost/COGS values masked');
+
     fireEvent.click(screen.getByRole('button', { name: 'Enable Solo Counter' }));
+    fireEvent.click(screen.getByRole('tab', { name: /Overview/i }));
     expect(screen.getByTestId('fin-cogs').textContent).not.toBe('Rp ••••••');
     expect(screen.getByTestId('fin-margin').textContent).not.toBe('Rp ••••••');
 
-    // Switch back to multi_role_branch + owner -> revealed
     fireEvent.click(screen.getByRole('button', { name: 'Enable Multi Role' }));
     fireEvent.click(screen.getByRole('button', { name: 'Switch Owner' }));
     expect(screen.getByTestId('fin-cogs').textContent).not.toBe('Rp ••••••');
   });
 
-  it('generates valid CSV export preview for Jurnal.id and Coretax', () => {
+  it('generates formatted CSV table and raw CSV preview for Jurnal.id and Coretax', () => {
     renderAnalytics();
 
+    fireEvent.click(screen.getByRole('tab', { name: /Tax & Accounting Export/i }));
+    const table = screen.getByTestId('csv-preview-table');
+    expect(table.textContent).toContain('*Transaction No');
+
+    fireEvent.click(screen.getByRole('button', { name: /Raw CSV Text/i }));
     const preview = screen.getByTestId('csv-preview');
     expect(preview.textContent).toContain(
       '*Transaction No,*Transaction Date,*Account Name,*Description,Debit,Credit,Branch'
@@ -147,7 +165,7 @@ describe('AnalyticsModule', () => {
     );
   });
 
-  it('masks financial COGS/margin/breakage for lead_tech, tech_l3, qc_tester, and warehouse while keeping operational KPIs visible, and reveals them for procurement and superadmin', () => {
+  it('masks financial COGS/margin/breakage for lead_tech, tech_l3, qc_tester, and warehouse while revealing for procurement and superadmin', () => {
     renderAnalytics();
 
     const nonFinancialRoles = [
@@ -167,13 +185,11 @@ describe('AnalyticsModule', () => {
       expect(screen.getByTestId('fin-margin').textContent).toBe('Rp ••••••');
     }
 
-    // solo_counter overrides masking for lead_tech
     fireEvent.click(screen.getByRole('button', { name: 'Switch Lead Tech' }));
     fireEvent.click(screen.getByRole('button', { name: 'Enable Solo Counter' }));
     expect(screen.getByTestId('fin-cogs').textContent).not.toBe('Rp ••••••');
     expect(screen.getByTestId('fin-margin').textContent).not.toBe('Rp ••••••');
 
-    // Back to multi_role_branch: procurement and superadmin see full financials
     fireEvent.click(screen.getByRole('button', { name: 'Enable Multi Role' }));
     fireEvent.click(screen.getByRole('button', { name: 'Switch Procurement' }));
     expect(screen.getByTestId('fin-cogs').textContent).not.toBe('Rp ••••••');

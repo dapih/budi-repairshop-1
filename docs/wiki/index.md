@@ -4,7 +4,7 @@ Dated historical record of durable project decisions, documentation governance, 
 
 ## Architecture & Decisions
 
-- [decisions.md](./decisions.md) — Dated log of user preferences, documentation architecture, wiki location, and ADR references (`0001`–`0003`).
+- [decisions.md](./decisions.md) — Dated log of user preferences, documentation architecture, UI/UX redesign decisions, wiki location, and ADR references (`0001`–`0003`).
 
 ## Documentation & Knowledge
 
@@ -13,3 +13,4 @@ Dated historical record of durable project decisions, documentation governance, 
 ## Engineering & Prototype Findings
 
 - [prototype-quirks.md](./prototype-quirks.md) — Code-evidenced prototype quirks discovered at `dapih/budi-repairshop-1@40f0a32` and remediated at `dapih/budi-repairshop-1@c42fb1b` (88 passing tests).
+- [ui-ux-audit.md](./ui-ux-audit.md) — Comprehensive UI/UX audit baseline (`2/10` overall diagnostic score across all 10 modules, shell, login, and portal) at `dapih/budi-repairshop-1@fbabade` on `2026-11-29`, and post-redesign implementation status across Phases 1–3.

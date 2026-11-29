@@ -23,12 +23,16 @@ import { ACTOR_SHELLS } from '../../auth/rbac';
 import {
   ApprovalDecisionModal,
   Badge,
+  Button,
   Card,
   ConfirmActionModal,
   EmptyState,
   FormSheet,
+  InlineAlert,
   RoleGateBanner,
   SectionHeader,
+  Select,
+  Toast,
   formatIdr,
 } from '../../components/UiPrimitives';
 import { useShopStore } from '../../store/shopStore';
@@ -88,6 +92,7 @@ export const InventoryModule: React.FC = () => {
     tickets,
     selectedTicket,
     selectedTicketId,
+    setSelectedTicketId,
     skus,
     partInstances,
     movements,
@@ -136,6 +141,7 @@ export const InventoryModule: React.FC = () => {
   const [showArchivedSkus, setShowArchivedSkus] = useState(false);
   const [showArchivedSuppliers, setShowArchivedSuppliers] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Multi-branch transfer form
   const [transferSkuId, setTransferSkuId] = useState<string>(skus[0]?.id ?? '');
@@ -436,16 +442,16 @@ export const InventoryModule: React.FC = () => {
       updateSku(editingSku.id, {
         name: skuFormName.trim(),
         category: skuFormCategory.trim() || 'Display',
+        compatibleModels: models.length > 0 ? models : editingSku.compatibleModels,
         partGrade: skuFormGrade,
         ...(canSeeCostsAndMargins ? { unitCostIdr: Math.max(0, skuFormUnitCost) } : {}),
         retailPriceIdr: Math.max(0, skuFormRetailPrice),
         reorderPoint: Math.max(0, skuFormReorder),
         supplierId: skuFormSupplierId,
       });
-      setFeedback({
-        kind: 'ok',
-        text: isEn ? `Updated SKU ${editingSku.id}.` : `SKU ${editingSku.id} diperbarui.`,
-      });
+      const msg = isEn ? `Updated SKU ${editingSku.id}.` : `SKU ${editingSku.id} diperbarui.`;
+      setFeedback({ kind: 'ok', text: msg });
+      setToastMessage(msg);
     } else {
       const created = createSku({
         id: skuFormId.trim() || undefined,
@@ -632,7 +638,19 @@ export const InventoryModule: React.FC = () => {
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={policy.stockMode === 'serialized_part_instance' ? 'purple' : 'blue'}>
+            <Select
+              aria-label={isEn ? 'Active Ticket Context' : 'Konteks Tiket Aktif'}
+              value={activeTicketId}
+              onChange={(e) => setSelectedTicketId(e.target.value)}
+              className="w-auto min-w-[200px]"
+            >
+              {tickets.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.id} — {t.device.brand} {t.device.model}
+                </option>
+              ))}
+            </Select>
+            <Badge variant={policy.stockMode === 'serialized_part_instance' ? 'indigo' : 'neutral'}>
               {policy.stockMode === 'serialized_part_instance'
                 ? isEn
                   ? 'Serialized PartInstance'
@@ -644,14 +662,10 @@ export const InventoryModule: React.FC = () => {
             <Badge variant={lowStockSkus.length > 0 ? 'amber' : 'green'}>
               {lowStockSkus.length} {isEn ? 'Low Stock Alerts' : 'Peringatan Stok Rendah'}
             </Badge>
-            <button
-              type="button"
-              onClick={openOpnameModal}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-            >
+            <Button variant="secondary" size="sm" onClick={openOpnameModal}>
               <ClipboardCheck className="h-3.5 w-3.5" />
               {isEn ? 'Stock Opname' : 'Stok Opname'}
-            </button>
+            </Button>
           </div>
         }
       />
@@ -748,14 +762,14 @@ export const InventoryModule: React.FC = () => {
       )}
 
       {/* Sub-Navigation Tabs */}
-      <div className="flex gap-2 overflow-x-auto border-b border-slate-200 pb-2">
+      <div className="inline-flex flex-wrap gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1">
         <button
           type="button"
           onClick={() => setActiveTab('stock')}
-          className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-md px-3.5 py-2 text-sm font-medium transition-colors ${
+          className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors ${
             activeTab === 'stock'
-              ? 'bg-slate-900 text-white'
-              : 'bg-white text-slate-600 hover:bg-slate-100'
+              ? 'bg-white text-indigo-700 shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
           }`}
         >
           <Package className="h-4 w-4" />
@@ -764,10 +778,10 @@ export const InventoryModule: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('donors')}
-          className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-md px-3.5 py-2 text-sm font-medium transition-colors ${
+          className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors ${
             activeTab === 'donors'
-              ? 'bg-slate-900 text-white'
-              : 'bg-white text-slate-600 hover:bg-slate-100'
+              ? 'bg-white text-indigo-700 shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
           }`}
         >
           <Cpu className="h-4 w-4" />
@@ -776,10 +790,10 @@ export const InventoryModule: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('procurement')}
-          className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-md px-3.5 py-2 text-sm font-medium transition-colors ${
+          className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors ${
             activeTab === 'procurement'
-              ? 'bg-slate-900 text-white'
-              : 'bg-white text-slate-600 hover:bg-slate-100'
+              ? 'bg-white text-indigo-700 shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
           }`}
         >
           <Truck className="h-4 w-4" />
@@ -1125,10 +1139,17 @@ export const InventoryModule: React.FC = () => {
                       ? 'Serialized PartInstances (Batch Mode Active)'
                       : 'Unit PartInstance (Mode Batch Aktif)'}
                 </h3>
-                <Badge variant={policy.stockMode === 'serialized_part_instance' ? 'purple' : 'neutral'}>
-                  {policy.stockMode}
+                <Badge variant={policy.stockMode === 'serialized_part_instance' ? 'indigo' : 'neutral'}>
+                  {policy.stockMode === 'serialized_part_instance' ? 'Serialized Mode' : 'Batch Mode'}
                 </Badge>
               </div>
+              {policy.stockMode === 'batch_sku' ? (
+                <InlineAlert tone="info">
+                  {isEn
+                    ? 'Batch SKU tracking is active — individual serialized part instances are hidden. Switch to Serialized PartInstance in Shop Settings to track per-unit serials.'
+                    : 'Mode Batch SKU aktif — unit berseri per item disembunyikan. Ubah ke PartInstance Berseri di Pengaturan Toko bila perlu.'}
+                </InlineAlert>
+              ) : (
               <div className="space-y-2">
                 {partInstances.map((pi) => (
                   <div
@@ -1160,7 +1181,7 @@ export const InventoryModule: React.FC = () => {
                           pi.status === 'available'
                             ? 'green'
                             : pi.status === 'reserved'
-                              ? 'blue'
+                              ? 'indigo'
                               : pi.status === 'quarantined_doa'
                                 ? 'red'
                                 : 'neutral'
@@ -1169,18 +1190,19 @@ export const InventoryModule: React.FC = () => {
                         {pi.status}
                       </Badge>
                       {(pi.status === 'available' || pi.status === 'reserved') && (
-                        <button
-                          type="button"
+                        <Button
+                          size="sm"
+                          variant="secondary"
                           onClick={() => handleConsume(pi.skuId, pi.id)}
-                          className="min-h-[40px] rounded border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
                         >
                           {isEn ? 'Consume' : 'Pasang'}
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </div>
                 ))}
               </div>
+              )}
             </Card>
 
             <Card className="p-4">
@@ -1335,6 +1357,16 @@ export const InventoryModule: React.FC = () => {
                 ))}
               </select>
             </div>
+            {filteredMovements.length === 0 ? (
+              <EmptyState
+                title={isEn ? 'No Stock Movements' : 'Belum Ada Pergerakan Stok'}
+                description={
+                  isEn
+                    ? 'Adjust the movement type filter or log receipts/reservations.'
+                    : 'Ubah filter tipe pergerakan atau catat penerimaan stok.'
+                }
+              />
+            ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[600px] text-left text-xs">
                 <thead>
@@ -1358,14 +1390,15 @@ export const InventoryModule: React.FC = () => {
                         {mov.partInstanceId ? ` (${mov.partInstanceId})` : ''}
                       </td>
                       <td className="px-3 py-2 text-slate-600">{mov.branchId}</td>
-                      <td className="px-3 py-2 text-right font-mono">{mov.qty}</td>
-                      <td className="px-3 py-2 font-mono text-blue-700">{mov.ticketId ?? '-'}</td>
+                      <td className="px-3 py-2 text-right font-mono tabular-nums">{mov.qty}</td>
+                      <td className="px-3 py-2 font-mono text-indigo-700">{mov.ticketId ?? '-'}</td>
                       <td className="px-3 py-2 text-slate-600">{mov.notes}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+            )}
           </Card>
         </div>
       )}
@@ -2059,21 +2092,19 @@ export const InventoryModule: React.FC = () => {
             </select>
           </div>
         </div>
-        {!editingSku && (
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-700">
-              {isEn ? 'Compatible Models (comma-separated)' : 'Model Kompatibel (pisahkan koma)'}
-            </label>
-            <input
-              aria-label="Compatible Models"
-              type="text"
-              value={skuFormModels}
-              onChange={(e) => setSkuFormModels(e.target.value)}
-              placeholder="e.g. iPhone 15, iPhone 15 Plus"
-              className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
-          </div>
-        )}
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-700">
+            {isEn ? 'Compatible Models (comma-separated)' : 'Model Kompatibel (pisahkan koma)'}
+          </label>
+          <input
+            aria-label="Compatible Models"
+            type="text"
+            value={skuFormModels}
+            onChange={(e) => setSkuFormModels(e.target.value)}
+            placeholder="e.g. iPhone 15, iPhone 15 Plus"
+            className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          />
+        </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {canSeeCostsAndMargins && (
             <div>
@@ -2443,6 +2474,7 @@ export const InventoryModule: React.FC = () => {
           setDecidingApproval(null);
         }}
       />
+      <Toast message={toastMessage} onDismiss={() => setToastMessage(null)} />
     </div>
   );
 };

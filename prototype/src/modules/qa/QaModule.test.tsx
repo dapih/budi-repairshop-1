@@ -28,6 +28,10 @@ const QaHarness: React.FC<{ initialTicketId?: string; userId?: string }> = ({
     <div>
       <div data-testid="qa-role">{effectiveRole}</div>
       <div data-testid="current-stage">{selectedTicket?.stage}</div>
+      <div data-testid="tamper-seal-saved">{selectedTicket?.qaSignoff?.tamperSealId ?? ''}</div>
+      <div data-testid="ip-disclosure-saved">
+        {String(Boolean(selectedTicket?.qaSignoff?.ipDisclosureSigned))}
+      </div>
       <div data-testid="rework-audit-count">
         {auditLogs.filter((a) => a.action === 'INTERNAL_REWORK').length}
       </div>
@@ -47,7 +51,7 @@ describe('QaModule', () => {
     window.localStorage.clear();
   });
 
-  it('renders TKT-2026-006 Intake-vs-QA diff showing Microphone regression and blocks release to ready_for_pickup', () => {
+  it('renders TKT-2026-006 Intake-vs-QA diff showing Microphone regression and blocks release on Step 3', () => {
     render(
       <ShopProvider>
         <QaHarness initialTicketId="TKT-2026-006" />
@@ -58,6 +62,9 @@ describe('QaModule', () => {
     expect(screen.getByText(/REGRESSION \(pass .* fail\)/i)).toBeInTheDocument();
     expect(screen.getByTestId('current-stage')).toHaveTextContent('qa_qc');
 
+    // Step to 3 (Seal & Sign-Off)
+    fireEvent.click(screen.getByRole('button', { name: /Continue/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Continue/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Sign Off QC-1' }));
 
     expect(
@@ -66,21 +73,22 @@ describe('QaModule', () => {
     expect(screen.getByTestId('current-stage')).toHaveTextContent('qa_qc');
   });
 
-  it('requires non-empty blockReason when setting unable_to_test and saves cleanly when provided', () => {
+  it('requires non-empty block reason when selecting Unable to Test via single 4-button row', () => {
     render(
       <ShopProvider>
         <QaHarness initialTicketId="TKT-2026-006" />
       </ShopProvider>
     );
 
-    const micSelect = screen.getByLabelText('QA outcome for mic');
-    fireEvent.change(micSelect, { target: { value: 'unable_to_test' } });
+    const micCard = screen.getByTestId('qc-checkpoint-mic');
+    const unableBtn = micCard.querySelectorAll('button')[2];
+    fireEvent.click(unableBtn);
 
     const saveBtn = screen.getByRole('button', { name: 'Save Outcome' });
     fireEvent.click(saveBtn);
 
     expect(
-      screen.getByText(/blockReason is required when setting "unable_to_test"/i)
+      screen.getByText(/Please enter why this check could not be tested/i)
     ).toBeInTheDocument();
 
     const reasonInput = screen.getByLabelText('Block reason for mic');
@@ -88,12 +96,12 @@ describe('QaModule', () => {
     fireEvent.click(saveBtn);
 
     expect(
-      screen.queryByText(/blockReason is required when setting "unable_to_test"/i)
+      screen.queryByText(/Please enter why this check could not be tested/i)
     ).not.toBeInTheDocument();
     expect(screen.getByText(/Customer declined mic mesh cleaning/i)).toBeInTheDocument();
   });
 
-  it('sends TKT-2026-006 to Internal Rework with WORKMANSHIP cause code, moves stage to in_repair, and logs audit event', () => {
+  it('sends TKT-2026-006 to Internal Rework in Step 2 with WORKMANSHIP cause code and logs audit event', () => {
     render(
       <ShopProvider>
         <QaHarness initialTicketId="TKT-2026-006" />
@@ -102,6 +110,7 @@ describe('QaModule', () => {
 
     const beforeCount = Number(screen.getByTestId('rework-audit-count').textContent);
 
+    fireEvent.click(screen.getByRole('button', { name: /Continue/i }));
     fireEvent.change(screen.getByLabelText('Rework Cause Code'), {
       target: { value: 'WORKMANSHIP' },
     });
@@ -115,18 +124,18 @@ describe('QaModule', () => {
     expect(screen.getByText(/Rework #1 \(WORKMANSHIP\)/i)).toBeInTheDocument();
   });
 
-  it('shows QC-1 / QC-2 / QC-3 sign-off controls and blocks release if requiresCalibration is unverified', () => {
+  it('enforces OEM calibration & mandatory IP disclosure before QC-2 sign-off and persists tamperSealId', () => {
     render(
       <ShopProvider>
         <QaHarness initialTicketId="TKT-2026-007" />
       </ShopProvider>
     );
 
-    expect(screen.getByRole('button', { name: 'Sign Off QC-1' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sign Off QC-2' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sign Off QC-3' })).toBeInTheDocument();
-
-    const reqCalCheckbox = screen.getByLabelText('requiresCalibration') as HTMLInputElement;
+    // Step 2: Calibration
+    fireEvent.click(screen.getByRole('button', { name: /Continue/i }));
+    const reqCalCheckbox = screen.getByLabelText(
+      /OEM calibration required for this repair/i
+    ) as HTMLInputElement;
     if (!reqCalCheckbox.checked) {
       fireEvent.click(reqCalCheckbox);
     }
@@ -137,17 +146,39 @@ describe('QaModule', () => {
       fireEvent.click(calVerifiedCheckbox);
     }
 
+    // Step 3: Sign-off blocked by unverified calibration
+    fireEvent.click(screen.getByRole('button', { name: /Continue/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Sign Off QC-2' }));
-
     expect(
-      screen.getByText(/Release blocked: requiresCalibration is active and calibration is unverified/i)
+      screen.getByText(/OEM calibration is required and has not been verified/i)
     ).toBeInTheDocument();
 
-    // Verify calibration then sign off succeeds
+    // Go back to Step 2 and verify calibration
+    fireEvent.click(screen.getByRole('button', { name: /Back/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Verify Calibration' }));
+
+    // Step 3: Blocked until IP disclosure is checked
+    fireEvent.click(screen.getByRole('button', { name: /Continue/i }));
+    const ipCheckbox = screen.getByLabelText(
+      /IP water-resistance non-recertification disclosure/i
+    ) as HTMLInputElement;
+    if (ipCheckbox.checked) {
+      fireEvent.click(ipCheckbox);
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Sign Off QC-2' }));
+    expect(
+      screen.getByText(/Acknowledge the water-resistance disclosure/i)
+    ).toBeInTheDocument();
+
+    fireEvent.click(ipCheckbox);
+    fireEvent.change(screen.getByLabelText(/Warranty Tamper Seal ID/i), {
+      target: { value: 'SEAL-VERIFIED-777' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Sign Off QC-2' }));
 
-    expect(screen.getByText(/QC2 signed off\. Ticket moved to Ready for Pickup\./i)).toBeInTheDocument();
+    expect(screen.getAllByText(/QC2 signed off/i).length).toBeGreaterThan(0);
+    expect(screen.getByTestId('tamper-seal-saved')).toHaveTextContent('SEAL-VERIFIED-777');
+    expect(screen.getByTestId('ip-disclosure-saved')).toHaveTextContent('true');
   });
 
   it('enforces qc_tester Four-Eyes authority, submits Request QA Exception, and lets lead_tech approve via ApprovalDecisionModal', () => {
@@ -162,16 +193,10 @@ describe('QaModule', () => {
       /QC \/ Tester owns independent QC-2 sign-off/i
     );
 
-    // qc_tester cannot sign QC-1 or directly waive regressions
-    expect(screen.getByRole('button', { name: 'Sign Off QC-1' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Sign Off QC-2' })).not.toBeDisabled();
-    expect(
-      screen.getByRole('button', { name: /Approve Exception & Release \(QC-2\)/i })
-    ).toBeDisabled();
-
     const beforeExceptions = Number(screen.getByTestId('qa-exception-count').textContent);
 
-    // qc_tester requests QA exception via FormSheet
+    // Step 2: Request QA Exception
+    fireEvent.click(screen.getByRole('button', { name: /Continue/i }));
     fireEvent.click(screen.getByRole('button', { name: /Request QA Exception/i }));
     fireEvent.change(screen.getByLabelText(/Pre-Existing Defect & Disclosure Notes/i), {
       target: { value: 'Customer confirmed bottom mic grille was clogged pre-intake.' },
@@ -181,7 +206,12 @@ describe('QaModule', () => {
     expect(Number(screen.getByTestId('qa-exception-count').textContent)).toBe(beforeExceptions + 1);
     expect(screen.getByText(/Submitted QA Exception Request/i)).toBeInTheDocument();
 
-    // Switch to Lead Tech to review and approve the pending QA exception
+    // Step 3: qc_tester cannot sign QC-1
+    fireEvent.click(screen.getByRole('button', { name: /Continue/i }));
+    expect(screen.getByRole('button', { name: 'Sign Off QC-1' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Sign Off QC-2' })).not.toBeDisabled();
+
+    // Switch to Lead Tech to review and approve
     fireEvent.click(screen.getByRole('button', { name: /Switch to Lead Tech/i }));
     expect(screen.getByTestId('qa-role')).toHaveTextContent('lead_tech');
     expect(screen.getByTestId('pending-qa-exception-card')).toBeInTheDocument();
@@ -197,21 +227,19 @@ describe('QaModule', () => {
     expect(screen.getByText(/released to Ready for Pickup/i)).toBeInTheDocument();
   });
 
-  it('allows lead_tech to reject pending QA exception into in_repair and renders mobile-friendly 4-valued checkpoint outcome buttons', () => {
+  it('allows lead_tech to reject pending QA exception into in_repair and keeps >=40px outcome buttons', () => {
     render(
       <ShopProvider>
         <QaHarness initialTicketId="TKT-2026-006" userId="USR-LEAD" />
       </ShopProvider>
     );
 
-    // Check mobile-first 4-valued outcome buttons in checkpoint card
     const micCard = screen.getByTestId('qc-checkpoint-mic');
     expect(micCard).toBeInTheDocument();
     const passButtons = screen.getAllByRole('button', { name: 'Pass' });
     expect(passButtons.length).toBeGreaterThan(0);
     expect(passButtons[0].className).toContain('min-h-[40px]');
 
-    // Open ApprovalDecisionModal and reject with mandatory reason
     fireEvent.click(screen.getByRole('button', { name: /Review & Decide Exception/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
     expect(screen.getByText(/Rejection reason is mandatory/i)).toBeInTheDocument();

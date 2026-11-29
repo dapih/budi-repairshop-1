@@ -11,10 +11,10 @@ The project lives inside `prototype/` and deploys statically to GitHub Pages at 
 | Layer | Technology & Version | Role in Prototype |
 |---|---|---|
 | UI Framework | React `19.1.0` + TypeScript `5.8.3` (`strict: true`) | Component views, reactive state, compile-time domain contracts |
-| Build & Dev Server | Vite `7.3.8` (`@vitejs/plugin-react` `4.4.1`) | Hot module reload, `import.meta.glob` module discovery, static bundling |
-| Styling & Icons | Tailwind CSS `4.1.6` (`@tailwindcss/vite`) + `lucide-react` `0.511.0` | Mobile-first responsive layout, bottom sheets, icon registry |
-| Local Relational DB | `sql.js` `1.17.0` + IndexedDB (`budi-repair-sqlite-v2`) | 27-table WASM SQLite mirror, read-only SQL inspector, bi-directional `.sqlite` snapshots |
-| Test Runner | Vitest `3.1.3` + Testing Library `16.3.0` + `jsdom` `26.1.0` | 14 test suites running 88 tests against real WASM SQLite |
+| Build & Dev Server | Vite `7.3.8` (`@vitejs/plugin-react` `4.4.1`) | Hot module reload, `import.meta.glob` module discovery, `manualChunks` splitting (`vendor-sqljs`, `data-sro-ontology`, `vendor-icons`, `vendor-react`) |
+| Styling & Icons | Tailwind CSS `4.1.6` (`@tailwindcss/vite`) + `@fontsource/ibm-plex-sans` / `ibm-plex-mono` + `lucide-react` `0.511.0` | Crisp Daylight Workshop tokens (`index.css`), mobile-first responsive layout, accessible `<dialog>`/drawer primitives, icon registry |
+| Local Relational DB | `sql.js` `1.17.0` + IndexedDB (`budi-repair-sqlite-v2`) | 27-table WASM SQLite mirror, Superadmin-gated read-only SQL inspector, bi-directional `.sqlite` snapshots |
+| Test Runner | Vitest `3.1.3` + Testing Library `16.3.0` + `jsdom` `26.1.0` | 14 test suites running 87 tests against real WASM SQLite |
 | Static Deployment | GitHub Actions (Node.js `24`) + GitHub Pages | Automated typecheck, Vitest gate, and `/budi-repairshop-1/` deployment |
 
 ## Core Engineering Principles & System Invariants

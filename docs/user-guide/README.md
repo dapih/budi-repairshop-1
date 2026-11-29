@@ -49,8 +49,8 @@ Budi Repair Shop separates daily work across 9 actor interfaces so every person 
 You do not need to install desktop software, create a cloud account, or configure a server to use Budi Repair Shop.
 
 - Open the live hosted prototype at https://dapih.github.io/budi-repairshop-1/ on any modern desktop, tablet, or mobile browser (Chrome, Edge, Safari, or Firefox) with JavaScript enabled.
-- Switch the interface and all 68 repair playbooks between English and Bahasa Indonesia anytime by selecting the **EN** / **ID** language toggle button in the top header bar.
-- Remember that this interactive prototype stores all your changes locally inside your own browser storage. Changes do not sync to another phone, computer, or remote server, and you can restore the original 9 demo tickets anytime when signed in as an owner or superadmin by selecting **Reset Demo DB**.
+- Switch the interface and all 68 repair playbooks between English and Bahasa Indonesia anytime by selecting the **EN** / **ID** language toggle button in the top header bar. Both languages use the **Crisp Daylight** interface with plain-language step names and guided step-by-step wizards for sequential workflows (5-step Walk-In Intake, 3-step Quality Check, 3-step POS Checkout & Handover, and 2-step Warranty Return).
+- Remember that this interactive prototype stores all your changes locally inside your own browser storage. Changes do not sync to another phone, computer, or remote server, and you can restore the original 9 demo tickets anytime when signed in as an owner or superadmin by selecting **Reset Demo DB** in the confirmation dialog.
 - If you want to run a local copy on your own machine instead of GitHub Pages, see [Installation and Local Setup](../technical/installation-and-setup.md).
 
 ## How to Read This Guide

@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import {
   Badge,
+  Button,
   Card,
   ConfirmActionModal,
   EmptyState,
@@ -32,6 +33,8 @@ import {
   Modal,
   RoleGateBanner,
   SectionHeader,
+  Select,
+  Toast,
   formatIdr,
 } from '../../components/UiPrimitives';
 import { STAGE_LABELS } from '../../i18n/translations';
@@ -63,6 +66,44 @@ const DEFAULT_STATUS_BY_TYPE: Record<ChannelOrderType, string> = {
   loaner: 'checked_out',
   outsource: 'dispatched_to_vendor',
 };
+
+const STATUS_OPTIONS_BY_TYPE: Record<ChannelOrderType, string[]> = {
+  mail_in: ['inbound_scanned', 'unboxing_video_verified', 'in_bench_repair', 'return_shipped'],
+  on_site: ['dispatched', 'en_route', 'on_site_repair', 'otp_handover_done'],
+  trade_in_refurb: ['80pt_checked', 'wiped_certified', 'refurb_retail_listed', 'donor_harvested'],
+  b2b_batch: ['batch_received', 'in_progress', 'net30_invoiced', 'settled'],
+  loaner: ['checked_out', 'return_pending', 'returned'],
+  outsource: ['dispatched_to_vendor', 'at_vendor', 'returned_from_vendor'],
+};
+
+const CHANNEL_STATUS_LABELS: Record<string, { en: string; id: string }> = {
+  inbound_scanned: { en: 'Inbound Scanned', id: 'Scan Paket Masuk' },
+  unboxing_video_verified: { en: 'Unboxing Verified', id: 'Video Unboxing Terverifikasi' },
+  in_bench_repair: { en: 'In Repair', id: 'Sedang Diperbaiki' },
+  return_shipped: { en: 'Return Shipped', id: 'Dikirim Kembali' },
+  dispatched: { en: 'Dispatched', id: 'Dikirim' },
+  en_route: { en: 'En Route', id: 'Dalam Perjalanan' },
+  on_site_repair: { en: 'Repairing On-Site', id: 'Perbaikan di Lokasi' },
+  otp_handover_done: { en: 'Handed Over (OTP)', id: 'Diserahkan (OTP)' },
+  '80pt_checked': { en: '80-Point Checked', id: 'Cek 80 Poin Selesai' },
+  wiped_certified: { en: 'NIST Wiped & Certified', id: 'Data Dihapus (NIST)' },
+  refurb_retail_listed: { en: 'Listed for Retail', id: 'Siap Jual Ritel' },
+  donor_harvested: { en: 'Donor Harvested', id: 'Unit Kanibal' },
+  batch_received: { en: 'Batch Received', id: 'Batch Diterima' },
+  in_progress: { en: 'In Progress', id: 'Sedang Diproses' },
+  net30_invoiced: { en: 'NET-30 Invoiced', id: 'Faktur NET-30 Terbit' },
+  settled: { en: 'Settled', id: 'Lunas' },
+  checked_out: { en: 'Checked Out', id: 'Dipinjamkan' },
+  return_pending: { en: 'Return Pending', id: 'Menunggu Pengembalian' },
+  returned: { en: 'Returned', id: 'Dikembalikan' },
+  dispatched_to_vendor: { en: 'Sent to Vendor', id: 'Dikirim ke Vendor' },
+  at_vendor: { en: 'At Vendor Lab', id: 'Di Lab Vendor' },
+  returned_from_vendor: { en: 'Returned from Vendor', id: 'Kembali dari Vendor' },
+};
+
+function formatChannelStatus(status: string, lang: 'en' | 'id'): string {
+  return CHANNEL_STATUS_LABELS[status]?.[lang] ?? status;
+}
 
 const CHANNEL_TYPE_LABELS: Record<ChannelOrderType, { en: string; id: string }> = {
   mail_in: { en: 'Mail-In Repair', id: 'Servis Kirim (Mail-In)' },
@@ -274,21 +315,74 @@ export const ChannelsModule: React.FC = () => {
     }
   }, [portalTicket?.id, portalTicket?.stage, policy.commsChannel, lang]);
 
-  // Extended channel interactive local states
-  const [unboxingChecks, setUnboxingChecks] = useState<Record<string, boolean>>({
-    sealIntact: true,
-    videoRecorded: true,
-    imeiMatched: true,
-    noShippingDamage: true,
-  });
-  const [vanStockChecked, setVanStockChecked] = useState<Record<string, boolean>>({
-    'SKU-IP15-BAT': true,
-    'Adhesive Pre-cut': true,
-    'ESD Mat & Driver': true,
-  });
-  const [refurbRoute, setRefurbRoute] = useState<'retail_sku' | 'donor_harvest'>('retail_sku');
+  // Per-order channel helper readers (stored in order.meta instead of shared component state)
+  const [channelWarning, setChannelWarning] = useState<Record<string, string>>({});
+  const [declineQuoteConfirmOpen, setDeclineQuoteConfirmOpen] = useState(false);
   const [showNistCertModal, setShowNistCertModal] = useState<ChannelOrder | null>(null);
   const [showB2bPackModal, setShowB2bPackModal] = useState<ChannelOrder | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const getOrderUnboxingChecks = (order: ChannelOrder): Record<string, boolean> => {
+    const raw = order.meta.unboxingChecksJson;
+    if (typeof raw === 'string') {
+      try {
+        return JSON.parse(raw) as Record<string, boolean>;
+      } catch {
+        // fallback below
+      }
+    }
+    return {
+      sealIntact: order.meta.unboxingVideoOk !== false,
+      videoRecorded: order.meta.unboxingVideoOk !== false,
+      imeiMatched: true,
+      noShippingDamage: true,
+    };
+  };
+
+  const toggleOrderUnboxingCheck = (order: ChannelOrder, key: string, checked: boolean) => {
+    const current = getOrderUnboxingChecks(order);
+    const next = { ...current, [key]: checked };
+    const allChecked = Object.values(next).every(Boolean);
+    updateChannelOrder(order.id, {
+      meta: {
+        unboxingChecksJson: JSON.stringify(next),
+        unboxingVideoOk: allChecked,
+      },
+    });
+    if (allChecked) {
+      setChannelWarning((prev) => ({ ...prev, [order.id]: '' }));
+    }
+  };
+
+  const getOrderVanStock = (order: ChannelOrder): Record<string, boolean> => {
+    const raw = order.meta.vanStockJson;
+    if (typeof raw === 'string') {
+      try {
+        return JSON.parse(raw) as Record<string, boolean>;
+      } catch {
+        // fallback below
+      }
+    }
+    return {
+      'SKU-IP15-BAT': order.meta.vanStockVerified !== false,
+      'Adhesive Pre-cut': true,
+      'ESD Mat & Driver': true,
+    };
+  };
+
+  const toggleOrderVanStock = (order: ChannelOrder, item: string, checked: boolean) => {
+    const current = getOrderVanStock(order);
+    const next = { ...current, [item]: checked };
+    updateChannelOrder(order.id, {
+      meta: {
+        vanStockJson: JSON.stringify(next),
+        vanStockVerified: Object.values(next).every(Boolean),
+      },
+    });
+  };
+
+  const getOrderRefurbRoute = (order: ChannelOrder): 'retail_sku' | 'donor_harvest' =>
+    order.meta.refurbRoute === 'donor_harvest' ? 'donor_harvest' : 'retail_sku';
 
   const handlePortalTicketChange = (id: string) => {
     setPortalTicketId(id);
@@ -397,6 +491,11 @@ export const ChannelsModule: React.FC = () => {
       meta,
     });
     setCreateOrderOpen(false);
+    setToastMessage(
+      lang === 'en'
+        ? `Created channel order ${ref}.`
+        : `Order kanal ${ref} dibuat.`
+    );
     setActiveTab(
       createType === 'loaner' || createType === 'outsource' ? 'loaner_outsource' : createType
     );
@@ -422,6 +521,11 @@ export const ChannelsModule: React.FC = () => {
       title: editTitle.trim(),
       status: editStatus.trim() || editingOrder.status,
     });
+    setToastMessage(
+      lang === 'en'
+        ? `Updated ${editRef.trim()}.`
+        : `Order ${editRef.trim()} diperbarui.`
+    );
     setEditingOrder(null);
   };
 
@@ -538,20 +642,20 @@ export const ChannelsModule: React.FC = () => {
                   ? `Show Archived (${archivedCount})`
                   : `Tampilkan Arsip (${archivedCount})`}
             </button>
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="sm"
               onClick={() => openCreateOrderModal()}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
             >
               <Plus className="h-3.5 w-3.5" />
               {lang === 'en' ? 'New Channel Order' : 'Order Kanal Baru'}
-            </button>
+            </Button>
           </div>
         }
       />
 
       {/* Sub-navigation tabs (horizontally scrollable pill bar on mobile) */}
-      <div className="flex gap-1.5 overflow-x-auto rounded-lg border border-slate-200 bg-white p-1.5 shadow-xs">
+      <div className="flex gap-1 overflow-x-auto rounded-lg border border-slate-200 bg-slate-100 p-1">
         {tabs.map((tab) => {
           const active = activeTab === tab.id;
           return (
@@ -559,10 +663,10 @@ export const ChannelsModule: React.FC = () => {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                 active
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  ? 'bg-white text-indigo-700 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               {tab.icon}
@@ -778,12 +882,7 @@ export const ChannelsModule: React.FC = () => {
                             </button>
                             <button
                               type="button"
-                              onClick={() =>
-                                declineQuotation(
-                                  portalTicket.id,
-                                  portalTicket.quotation?.diagnosticFeeIdr ?? 100000
-                                )
-                              }
+                              onClick={() => setDeclineQuoteConfirmOpen(true)}
                               className="min-h-[40px] rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
                             >
                               {lang === 'en' ? 'Decline' : 'Tolak'}
@@ -1021,8 +1120,8 @@ export const ChannelsModule: React.FC = () => {
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="blue">{order.referenceCode}</Badge>
-                      <Badge variant="green">{order.status}</Badge>
+                      <Badge variant="indigo">{order.referenceCode}</Badge>
+                      <Badge variant="green">{formatChannelStatus(order.status, lang)}</Badge>
                       {order.archivedAt && <Badge variant="red">Archived</Badge>}
                     </div>
                     <h3 className="mt-2 text-sm font-semibold text-slate-900">{order.title}</h3>
@@ -1066,22 +1165,27 @@ export const ChannelsModule: React.FC = () => {
                         en: 'Zero transit discrepancy / parcel crush',
                         id: 'Tidak ada selisih isi / kerusakan pengiriman',
                       },
-                    ].map((chk) => (
-                      <label key={chk.key} className="flex items-center gap-2 text-slate-700">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(unboxingChecks[chk.key])}
-                          onChange={(e) =>
-                            setUnboxingChecks((prev) => ({
-                              ...prev,
-                              [chk.key]: e.target.checked,
-                            }))
-                          }
-                        />
-                        <span>{lang === 'en' ? chk.en : chk.id}</span>
-                      </label>
-                    ))}
+                    ].map((chk) => {
+                      const orderChecks = getOrderUnboxingChecks(order);
+                      return (
+                        <label key={chk.key} className="flex items-center gap-2 text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(orderChecks[chk.key])}
+                            onChange={(e) =>
+                              toggleOrderUnboxingCheck(order, chk.key, e.target.checked)
+                            }
+                          />
+                          <span>{lang === 'en' ? chk.en : chk.id}</span>
+                        </label>
+                      );
+                    })}
                   </div>
+                  {channelWarning[order.id] && (
+                    <p role="alert" className="mt-2 text-xs font-medium text-rose-700">
+                      {channelWarning[order.id]}
+                    </p>
+                  )}
                 </div>
 
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -1094,14 +1198,30 @@ export const ChannelsModule: React.FC = () => {
                     <button
                       key={st}
                       type="button"
-                      onClick={() => updateChannelOrderStatus(order.id, st)}
+                      onClick={() => {
+                        if (st === 'unboxing_video_verified') {
+                          const checks = getOrderUnboxingChecks(order);
+                          if (!Object.values(checks).every(Boolean)) {
+                            setChannelWarning((prev) => ({
+                              ...prev,
+                              [order.id]:
+                                lang === 'en'
+                                  ? 'Complete all 4 mandatory unboxing checks before verifying.'
+                                  : 'Lengkapi 4 pemeriksaan unboxing wajib sebelum verifikasi.',
+                            }));
+                            return;
+                          }
+                        }
+                        setChannelWarning((prev) => ({ ...prev, [order.id]: '' }));
+                        updateChannelOrderStatus(order.id, st);
+                      }}
                       className={`min-h-[40px] rounded-md border px-2.5 py-1.5 text-xs font-medium ${
                         order.status === st
-                          ? 'border-slate-900 bg-slate-900 text-white'
+                          ? 'border-indigo-700 bg-indigo-700 text-white'
                           : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                       }`}
                     >
-                      {st}
+                      {formatChannelStatus(st, lang)}
                     </button>
                   ))}
                 </div>
@@ -1136,8 +1256,8 @@ export const ChannelsModule: React.FC = () => {
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="blue">{order.referenceCode}</Badge>
-                      <Badge variant="amber">{order.status}</Badge>
+                      <Badge variant="indigo">{order.referenceCode}</Badge>
+                      <Badge variant="amber">{formatChannelStatus(order.status, lang)}</Badge>
                       {order.archivedAt && <Badge variant="red">Archived</Badge>}
                     </div>
                     <h3 className="mt-2 text-sm font-semibold text-slate-900">{order.title}</h3>
@@ -1156,17 +1276,12 @@ export const ChannelsModule: React.FC = () => {
                       : 'Inventaris Van & Serah Terima GPS/OTP'}
                   </div>
                   <div className="space-y-1.5 text-xs">
-                    {Object.keys(vanStockChecked).map((item) => (
+                    {Object.entries(getOrderVanStock(order)).map(([item, checked]) => (
                       <label key={item} className="flex items-center gap-2 text-slate-700">
                         <input
                           type="checkbox"
-                          checked={vanStockChecked[item]}
-                          onChange={(e) =>
-                            setVanStockChecked((prev) => ({
-                              ...prev,
-                              [item]: e.target.checked,
-                            }))
-                          }
+                          checked={Boolean(checked)}
+                          onChange={(e) => toggleOrderVanStock(order, item, e.target.checked)}
                         />
                         <span>{item}</span>
                       </label>
@@ -1185,11 +1300,11 @@ export const ChannelsModule: React.FC = () => {
                       onClick={() => updateChannelOrderStatus(order.id, st)}
                       className={`min-h-[40px] rounded-md border px-2.5 py-1.5 text-xs font-medium ${
                         order.status === st
-                          ? 'border-slate-900 bg-slate-900 text-white'
+                          ? 'border-indigo-700 bg-indigo-700 text-white'
                           : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                       }`}
                     >
-                      {st}
+                      {formatChannelStatus(st, lang)}
                     </button>
                   ))}
                 </div>
@@ -1225,7 +1340,7 @@ export const ChannelsModule: React.FC = () => {
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="purple">{order.referenceCode}</Badge>
-                      <Badge variant="green">{order.status}</Badge>
+                      <Badge variant="green">{formatChannelStatus(order.status, lang)}</Badge>
                       {order.archivedAt && <Badge variant="red">Archived</Badge>}
                     </div>
                     <h3 className="mt-2 text-sm font-semibold text-slate-900">{order.title}</h3>
@@ -1267,10 +1382,12 @@ export const ChannelsModule: React.FC = () => {
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
-                      onClick={() => setRefurbRoute('retail_sku')}
+                      onClick={() =>
+                        updateChannelOrder(order.id, { meta: { refurbRoute: 'retail_sku' } })
+                      }
                       className={`min-h-[40px] rounded px-2.5 py-1.5 font-medium ${
-                        refurbRoute === 'retail_sku'
-                          ? 'bg-blue-600 text-white'
+                        getOrderRefurbRoute(order) === 'retail_sku'
+                          ? 'bg-indigo-700 text-white'
                           : 'border border-slate-200 bg-white text-slate-700'
                       }`}
                     >
@@ -1278,9 +1395,11 @@ export const ChannelsModule: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setRefurbRoute('donor_harvest')}
+                      onClick={() =>
+                        updateChannelOrder(order.id, { meta: { refurbRoute: 'donor_harvest' } })
+                      }
                       className={`min-h-[40px] rounded px-2.5 py-1.5 font-medium ${
-                        refurbRoute === 'donor_harvest'
+                        getOrderRefurbRoute(order) === 'donor_harvest'
                           ? 'bg-amber-600 text-white'
                           : 'border border-slate-200 bg-white text-slate-700'
                       }`}
@@ -1303,11 +1422,11 @@ export const ChannelsModule: React.FC = () => {
                       onClick={() => updateChannelOrderStatus(order.id, st)}
                       className={`min-h-[40px] rounded-md border px-2.5 py-1.5 text-xs font-medium ${
                         order.status === st
-                          ? 'border-slate-900 bg-slate-900 text-white'
+                          ? 'border-indigo-700 bg-indigo-700 text-white'
                           : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                       }`}
                     >
-                      {st}
+                      {formatChannelStatus(st, lang)}
                     </button>
                   ))}
                 </div>
@@ -1342,8 +1461,8 @@ export const ChannelsModule: React.FC = () => {
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="blue">{order.referenceCode}</Badge>
-                      <Badge variant="amber">{order.status}</Badge>
+                      <Badge variant="indigo">{order.referenceCode}</Badge>
+                      <Badge variant="amber">{formatChannelStatus(order.status, lang)}</Badge>
                       {order.archivedAt && <Badge variant="red">Archived</Badge>}
                     </div>
                     <h3 className="mt-2 text-sm font-semibold text-slate-900">{order.title}</h3>
@@ -1387,11 +1506,11 @@ export const ChannelsModule: React.FC = () => {
                       onClick={() => updateChannelOrderStatus(order.id, st)}
                       className={`min-h-[40px] rounded-md border px-2.5 py-1.5 text-xs font-medium ${
                         order.status === st
-                          ? 'border-slate-900 bg-slate-900 text-white'
+                          ? 'border-indigo-700 bg-indigo-700 text-white'
                           : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                       }`}
                     >
-                      {st}
+                      {formatChannelStatus(st, lang)}
                     </button>
                   ))}
                 </div>
@@ -1414,7 +1533,7 @@ export const ChannelsModule: React.FC = () => {
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="purple">{order.referenceCode}</Badge>
                     <Badge variant={order.status === 'returned' ? 'green' : 'amber'}>
-                      {order.status}
+                      {formatChannelStatus(order.status, lang)}
                     </Badge>
                     {order.archivedAt && <Badge variant="red">Archived</Badge>}
                   </div>
@@ -1452,11 +1571,11 @@ export const ChannelsModule: React.FC = () => {
                     onClick={() => updateChannelOrderStatus(order.id, st)}
                     className={`min-h-[40px] rounded-md border px-2.5 py-1.5 text-xs font-medium ${
                       order.status === st
-                        ? 'border-slate-900 bg-slate-900 text-white'
+                        ? 'border-indigo-700 bg-indigo-700 text-white'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    {st}
+                    {formatChannelStatus(st, lang)}
                   </button>
                 ))}
               </div>
@@ -1471,9 +1590,9 @@ export const ChannelsModule: React.FC = () => {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="blue">{order.referenceCode}</Badge>
+                    <Badge variant="indigo">{order.referenceCode}</Badge>
                     <Badge variant={order.status === 'returned_from_vendor' ? 'green' : 'amber'}>
-                      {order.status}
+                      {formatChannelStatus(order.status, lang)}
                     </Badge>
                     {order.archivedAt && <Badge variant="red">Archived</Badge>}
                   </div>
@@ -1495,11 +1614,11 @@ export const ChannelsModule: React.FC = () => {
                     onClick={() => updateChannelOrderStatus(order.id, st)}
                     className={`min-h-[40px] rounded-md border px-2.5 py-1.5 text-xs font-medium ${
                       order.status === st
-                        ? 'border-slate-900 bg-slate-900 text-white'
+                        ? 'border-indigo-700 bg-indigo-700 text-white'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    {st}
+                    {formatChannelStatus(st, lang)}
                   </button>
                 ))}
               </div>
@@ -1567,13 +1686,17 @@ export const ChannelsModule: React.FC = () => {
             <label className="mb-1 block text-xs font-medium text-slate-700">
               Initial Status
             </label>
-            <input
-              type="text"
+            <Select
               value={createStatus}
               onChange={(e) => setCreateStatus(e.target.value)}
               aria-label="Order initial status"
-              className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
+            >
+              {STATUS_OPTIONS_BY_TYPE[createType].map((st) => (
+                <option key={st} value={st}>
+                  {formatChannelStatus(st, lang)}
+                </option>
+              ))}
+            </Select>
           </div>
         </div>
         <div>
@@ -1613,6 +1736,32 @@ export const ChannelsModule: React.FC = () => {
             />
           </div>
           <div>
+            <label
+              htmlFor="create-channel-meta2"
+              className="mb-1 block text-xs font-medium text-slate-700"
+            >
+              {createType === 'mail_in'
+                ? 'Tracking / Resi'
+                : createType === 'on_site'
+                  ? 'Handover OTP'
+                  : createType === 'trade_in_refurb'
+                    ? 'NIST Wipe Cert ID'
+                    : createType === 'b2b_batch'
+                      ? 'Device Unit Count'
+                      : createType === 'loaner'
+                        ? 'Deposit Note'
+                        : 'SLA Hours'}
+            </label>
+            <input
+              id="create-channel-meta2"
+              type="text"
+              value={createMetaField2}
+              onChange={(e) => setCreateMetaField2(e.target.value)}
+              aria-label="Order detail secondary"
+              className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
             <label className="mb-1 block text-xs font-medium text-slate-700">
               Linked Ticket (Optional)
             </label>
@@ -1632,6 +1781,30 @@ export const ChannelsModule: React.FC = () => {
           </div>
         </div>
       </FormSheet>
+
+      <ConfirmActionModal
+        open={declineQuoteConfirmOpen}
+        onClose={() => setDeclineQuoteConfirmOpen(false)}
+        title={lang === 'en' ? 'Decline Repair Quotation?' : 'Tolak Penawaran Perbaikan?'}
+        description={
+          lang === 'en'
+            ? `Declining this quotation will assess the diagnostic fee (${formatIdr(
+                portalTicket?.quotation?.diagnosticFeeIdr ?? 100000
+              )}) and mark the device ready for pickup.`
+            : `Menolak penawaran ini akan mengenakan biaya diagnosis (${formatIdr(
+                portalTicket?.quotation?.diagnosticFeeIdr ?? 100000
+              )}) dan menandai perangkat siap diambil.`
+        }
+        confirmLabel={lang === 'en' ? 'Confirm Decline' : 'Konfirmasi Tolak'}
+        requireReason={true}
+        onConfirm={() => {
+          if (!portalTicket) return;
+          declineQuotation(
+            portalTicket.id,
+            portalTicket.quotation?.diagnosticFeeIdr ?? 100000
+          );
+        }}
+      />
 
       {/* Edit Channel Order FormSheet */}
       <FormSheet
@@ -1675,13 +1848,20 @@ export const ChannelsModule: React.FC = () => {
           <label className="mb-1 block text-xs font-medium text-slate-700">
             Status
           </label>
-          <input
-            type="text"
+          <Select
             value={editStatus}
             onChange={(e) => setEditStatus(e.target.value)}
             aria-label="Edit order status"
-            className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
+          >
+            {(editingOrder
+              ? STATUS_OPTIONS_BY_TYPE[editingOrder.type]
+              : [editStatus]
+            ).map((st) => (
+              <option key={st} value={st}>
+                {formatChannelStatus(st, lang)}
+              </option>
+            ))}
+          </Select>
         </div>
       </FormSheet>
 
@@ -1763,6 +1943,7 @@ export const ChannelsModule: React.FC = () => {
           </div>
         )}
       </Modal>
+      <Toast message={toastMessage} onDismiss={() => setToastMessage(null)} />
     </div>
   );
 };

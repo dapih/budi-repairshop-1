@@ -14,6 +14,11 @@ const wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <ShopProvider>{children}</ShopProvider>
 );
 
+function signInSuperadminFromLogin() {
+  fireEvent.click(screen.getByRole('button', { name: /Explore All 12 Shop & Admin Roles/i }));
+  fireEvent.click(screen.getByText(/Superadmin Root/i));
+}
+
 describe('9-Actor Auth, RBAC, Approvals & Customer Portal', () => {
   beforeEach(() => {
     window.localStorage.removeItem(STORAGE_KEY);
@@ -57,7 +62,6 @@ describe('9-Actor Auth, RBAC, Approvals & Customer Portal', () => {
   it('enforces approval authority across commercial vs technical queues', () => {
     const { result } = renderHook(() => useShopStore(), { wrapper });
 
-    // Log in as Lead Tech -> allowed to approve QA exception, blocked on PO commercial approval
     act(() => {
       result.current.demoLogin('USR-LEAD');
     });
@@ -72,7 +76,6 @@ describe('9-Actor Auth, RBAC, Approvals & Customer Portal', () => {
     const t6 = result.current.tickets.find((t) => t.id === 'TKT-2026-006');
     expect(t6?.stage).toBe('ready_for_pickup');
 
-    // Switch to Owner -> approves Stock Opname variance and adjusts SKU stock
     act(() => {
       result.current.demoLogin('USR-OWNER');
     });
@@ -84,24 +87,31 @@ describe('9-Actor Auth, RBAC, Approvals & Customer Portal', () => {
     expect(sku?.onHandByBranch['jkt-pusat']).toBe(3);
   });
 
-  it('renders LoginScreen when logged out, CustomerPortalShell for customer, and Superadmin impersonation', () => {
+  it('renders guided LoginScreen, single-row topbar, CustomerPortalShell, and Superadmin impersonation', () => {
     render(<App />);
-    expect(screen.getByText(/1-Click Quick Demo Login/i)).toBeInTheDocument();
+    expect(screen.getByText(/Start with a Guided Demo Role/i)).toBeInTheDocument();
+    expect(screen.queryByText(/SQLite WASM/i)).not.toBeInTheDocument();
 
     // Sign in as Customer -> standalone portal without shop chrome
     fireEvent.click(screen.getByText(/Dimas Wijaya \(Customer\)/i));
     expect(screen.getByText(/Budi Repair Tracker/i)).toBeInTheDocument();
     expect(screen.queryByText(/SQLite WASM/i)).not.toBeInTheDocument();
 
-    // Sign out -> back to LoginScreen -> sign in as Superadmin
+    // Sign out -> back to LoginScreen -> expand all roles -> sign in as Superadmin
     fireEvent.click(screen.getByRole('button', { name: /Sign Out/i }));
-    fireEvent.click(screen.getByText(/Superadmin Root/i));
+    signInSuperadminFromLogin();
     expect(screen.getByText(/Superadmin Root Mode/i)).toBeInTheDocument();
-    expect(screen.getByTestId('topbar-primary')).toBeInTheDocument();
-    const topbarContext = screen.getByTestId('topbar-context');
-    expect(topbarContext).toBeInTheDocument();
-    expect(within(topbarContext).getAllByLabelText(/Branch/i)).toHaveLength(1);
-    expect(within(topbarContext).getAllByLabelText(/Active Ticket/i)).toHaveLength(1);
+    const topbarPrimary = screen.getByTestId('topbar-primary');
+    expect(topbarPrimary).toBeInTheDocument();
+    expect(screen.queryByTestId('topbar-context')).not.toBeInTheDocument();
+    expect(within(topbarPrimary).getAllByLabelText(/Branch/i)).toHaveLength(1);
+    expect(within(topbarPrimary).queryByLabelText(/Active Ticket/i)).not.toBeInTheDocument();
+
+    // Guarded Reset Demo DB in Demo Tools requires confirmation modal
+    fireEvent.click(screen.getByRole('button', { name: /Demo Tools/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Reset Demo DB/i }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
 
     // Impersonate Customer Portal & exit back
     fireEvent.change(screen.getByLabelText(/View As Role/i), {
@@ -112,18 +122,17 @@ describe('9-Actor Auth, RBAC, Approvals & Customer Portal', () => {
     expect(screen.getByText(/Superadmin Root Mode/i)).toBeInTheDocument();
   });
 
-  it('scopes customer portal ticket selector to linked customer while allowing Superadmin View-As to inspect all active tickets', () => {
+  it('scopes customer portal to single ticket summary for direct customer while Superadmin View-As selects across all 9 tickets', () => {
     render(<App />);
 
-    // Direct login as Dimas Wijaya (USR-CUST, linkedCustomerId: CUST-003)
+    // Direct login as Dimas Wijaya (USR-CUST, linkedCustomerId: CUST-003 -> 1 ticket)
     fireEvent.click(screen.getByText(/Dimas Wijaya \(Customer\)/i));
-    const customerSelect = screen.getByLabelText(/Your Repair Ticket/i) as HTMLSelectElement;
-    expect(customerSelect.options).toHaveLength(1);
-    expect(customerSelect.options[0].value).toBe('TKT-2026-003');
+    expect(screen.queryByLabelText(/Your Repair Ticket/i)).not.toBeInTheDocument();
+    expect(screen.getByText('TKT-2026-003')).toBeInTheDocument();
 
     // Sign out and sign in as Superadmin -> View-As Customer Portal sees all 9 non-archived tickets
     fireEvent.click(screen.getByRole('button', { name: /Sign Out/i }));
-    fireEvent.click(screen.getByText(/Superadmin Root/i));
+    signInSuperadminFromLogin();
     fireEvent.change(screen.getByLabelText(/View As Role/i), {
       target: { value: 'customer_portal' },
     });
@@ -132,10 +141,10 @@ describe('9-Actor Auth, RBAC, Approvals & Customer Portal', () => {
     expect(superadminPortalSelect.options).toHaveLength(9);
   });
 
-  it('resets e-signature, decline form, and selected quotation option when switching tickets in CustomerPortalShell', () => {
+  it('resets e-signature, decline form, and selected quotation option when switching tickets and maps triage_hold accurately', () => {
     render(<App />);
 
-    fireEvent.click(screen.getByText(/Superadmin Root/i));
+    signInSuperadminFromLogin();
     fireEvent.change(screen.getByLabelText(/View As Role/i), {
       target: { value: 'customer_portal' },
     });
@@ -146,7 +155,6 @@ describe('9-Actor Auth, RBAC, Approvals & Customer Portal', () => {
     const sigInput = screen.getByPlaceholderText(/Type full name to e-sign/i) as HTMLInputElement;
     expect(sigInput.value).toBe('Dimas Wijaya');
 
-    // Mutate local state on TKT-2026-003: pick 2nd option, type custom signature, open decline form
     const quoteRadiosBefore = screen.getAllByRole('radio') as HTMLInputElement[];
     expect(quoteRadiosBefore).toHaveLength(3);
     fireEvent.click(quoteRadiosBefore[1]);
@@ -158,7 +166,17 @@ describe('9-Actor Auth, RBAC, Approvals & Customer Portal', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Decline$/i }));
     expect(screen.getByPlaceholderText(/Reason for declining/i)).toBeInTheDocument();
 
-    // Switch to TKT-2026-009 (Bambang Pamungkas, sent quotation with 1 option OPT-IPX-BER)
+    // Inline validation fires if declining with empty reason
+    fireEvent.click(screen.getByRole('button', { name: /Confirm Decline/i }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/why you are declining/i);
+
+    // Switch to TKT-2026-001 (triage_hold) -> timeline displays Safety / Ownership callout on step 1
+    fireEvent.change(ticketSelect, { target: { value: 'TKT-2026-001' } });
+    expect(
+      screen.getByText(/Safety or ownership verification needed before power-on/i)
+    ).toBeInTheDocument();
+
+    // Switch to TKT-2026-009 (Bambang Pamungkas, sent quotation with 1 option)
     fireEvent.change(ticketSelect, { target: { value: 'TKT-2026-009' } });
 
     const updatedSigInput = screen.getByPlaceholderText(/Type full name to e-sign/i) as HTMLInputElement;
@@ -170,16 +188,15 @@ describe('9-Actor Auth, RBAC, Approvals & Customer Portal', () => {
     expect(quoteRadiosAfter[0].checked).toBe(true);
   });
 
-  it('localizes CustomerPortalShell and UiPrimitives modals in Indonesian (ID)', () => {
+  it('localizes CustomerPortalShell (incl. gated QRIS modal) and UiPrimitives modals in Indonesian (ID) and resets modal errors on close', () => {
     const { unmount } = render(<App />);
 
     fireEvent.click(screen.getByText(/Dimas Wijaya \(Customer\)/i));
-    fireEvent.click(screen.getByRole('button', { name: /^EN$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Switch language to Indonesian/i }));
 
     expect(screen.getByText(/Pelacak Servis Budi/i)).toBeInTheDocument();
     expect(screen.getByText(/Pembaruan WhatsApp/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Kirim$/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Simulasi Bayar QRIS/i })).toBeInTheDocument();
     expect(screen.getAllByText(/Menunggu Persetujuan/i).length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText(/Belum Lunas/i)).toBeInTheDocument();
 
@@ -188,22 +205,34 @@ describe('9-Actor Auth, RBAC, Approvals & Customer Portal', () => {
     expect(screen.getByPlaceholderText(/Alasan penolakan/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Batal$/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Konfirmasi Tolak/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Batal$/i }));
+
+    // Approve quote -> unlocks gated QRIS modal -> confirm payment
+    fireEvent.click(screen.getByRole('button', { name: /Setujui/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Bayar via QRIS/i }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Konfirmasi Bayar/i }));
+    expect(screen.getByText(/^Lunas$/i)).toBeInTheDocument();
     unmount();
 
-    // Verify UiPrimitives modals respect ShopProvider lang='id'
+    // Verify UiPrimitives modals respect ShopProvider lang='id' and reset stale error on close
     const ModalHarness: React.FC = () => {
       const { setLang } = useShopStore();
+      const [confirmOpen, setConfirmOpen] = React.useState(true);
       return (
         <>
           <button type="button" onClick={() => setLang('id')}>
             Switch Harness To ID
           </button>
+          <button type="button" onClick={() => setConfirmOpen(true)}>
+            Reopen Confirm
+          </button>
           <FormSheet open onClose={vi.fn()} title="Sheet ID" onSubmit={(e) => e.preventDefault()}>
             <div>Isi form</div>
           </FormSheet>
           <ConfirmActionModal
-            open
-            onClose={vi.fn()}
+            open={confirmOpen}
+            onClose={() => setConfirmOpen(false)}
             title="Konfirmasi ID"
             description="Deskripsi"
             onConfirm={vi.fn()}
@@ -237,11 +266,15 @@ describe('9-Actor Auth, RBAC, Approvals & Customer Portal', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Konfirmasi$/i }));
     expect(screen.getByText('Alasan wajib diisi untuk kepatuhan audit.')).toBeInTheDocument();
 
+    // Close & reopen ConfirmActionModal -> stale error must be cleared
+    fireEvent.click(screen.getAllByRole('button', { name: /^Batal$/i })[1]);
+    fireEvent.click(screen.getByRole('button', { name: /Reopen Confirm/i }));
+    expect(screen.queryByText('Alasan wajib diisi untuk kepatuhan audit.')).not.toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('button', { name: /^Tolak$/i }));
     expect(screen.getByText('Alasan penolakan wajib diisi.')).toBeInTheDocument();
     unmountHarness();
 
-    // Verify UiPrimitives modals fall back safely to EN when rendered outside ShopProvider
     render(
       <ApprovalDecisionModal
         open

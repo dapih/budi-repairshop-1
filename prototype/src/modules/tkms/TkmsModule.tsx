@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
   BookOpen,
   CheckCircle2,
   Code2,
@@ -23,12 +24,15 @@ import sroCanonicalRaw from '../../data/sroCanonical.json';
 import {
   ApprovalDecisionModal,
   Badge,
+  Button,
   Card,
   ConfirmActionModal,
   EmptyState,
   FormSheet,
-  Modal,
+  Input,
   SectionHeader,
+  Select,
+  Toast,
 } from '../../components/UiPrimitives';
 import { useShopStore } from '../../store/shopStore';
 import type { ApprovalRequest, KbClaim, ModuleDescriptor } from '../../types/domain';
@@ -263,6 +267,10 @@ export const TkmsModule: React.FC = () => {
   } = useShopStore();
 
   const canApproveTechnical = ACTOR_SHELLS[effectiveRole].canApproveTechnical;
+  const canViewOntologyTools =
+    effectiveRole === 'owner' ||
+    effectiveRole === 'lead_tech' ||
+    effectiveRole === 'superadmin';
 
   const [activeTab, setActiveTab] = useState<TkmsTab>('playbooks');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
@@ -272,14 +280,17 @@ export const TkmsModule: React.FC = () => {
   const [osFilter, setOsFilter] = useState<string>('ALL');
   const [gateFilter, setGateFilter] = useState<string>('ALL');
   const [devMode, setDevMode] = useState<boolean>(false);
-  const [modalKbId, setModalKbId] = useState<string | null>(null);
+  const [activePlaybookId, setActivePlaybookId] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Glossary state
   const [glossaryQuery, setGlossaryQuery] = useState('');
 
   // Flywheel & Claims state
+  const [promoteTicketId, setPromoteTicketId] = useState<string>(
+    selectedTicket?.id ?? tickets[0]?.id ?? ''
+  );
   const [claimSummary, setClaimSummary] = useState('');
-  const [claimScopeTuple, setClaimScopeTuple] = useState('iPhone 13 Pro × Global × Rev-B × iOS 17');
   const [editingClaim, setEditingClaim] = useState<KbClaim | null>(null);
   const [editClaimEn, setEditClaimEn] = useState('');
   const [editClaimId, setEditClaimId] = useState('');
@@ -353,10 +364,13 @@ export const TkmsModule: React.FC = () => {
     );
   }, [glossaryQuery]);
 
-  const modalArticle = useMemo(
-    () => sroCanonical.articles.find((a) => a.kb_id === modalKbId) ?? null,
-    [modalKbId]
+  const activePlaybookArticle = useMemo(
+    () => sroCanonical.articles.find((a) => a.kb_id === activePlaybookId) ?? null,
+    [activePlaybookId]
   );
+
+  const promoteTargetTicket =
+    tickets.find((t) => t.id === promoteTicketId) ?? activeTicket;
 
   const uniqueChannels = useMemo(
     () => Array.from(new Set(sroCanonical.articles.map((a) => a.service_channel.code))),
@@ -428,12 +442,19 @@ export const TkmsModule: React.FC = () => {
   };
 
   const handlePromoteClaim = () => {
-    if (!activeTicket) return;
+    const target = promoteTargetTicket;
+    if (!target) return;
+    const scopeStr = `${target.device.brand} ${target.device.model}`;
     const text =
       claimSummary.trim() ||
-      `[${claimScopeTuple}] ${activeTicket.issues[0]?.symptomSummary ?? activeTicket.device.model}`;
-    promoteTicketToKbClaim(activeTicket.id, text);
+      `[${scopeStr}] ${target.issues[0]?.symptomSummary ?? target.device.model}`;
+    promoteTicketToKbClaim(target.id, text);
     setClaimSummary('');
+    setToastMessage(
+      lang === 'en'
+        ? `Submitted ${target.id} claim for Lead Tech approval.`
+        : `Klaim ${target.id} dikirim untuk persetujuan Lead Tech.`
+    );
   };
 
   // VisitSnapshot JSON-LD & Section 10 Validator
@@ -529,82 +550,91 @@ export const TkmsModule: React.FC = () => {
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="blue">SRO v{sroCanonical.metadata.ontology_version}</Badge>
+            <Badge variant="indigo">SRO v{sroCanonical.metadata.ontology_version}</Badge>
             <Badge variant={policy.tkmsMode === 'link_first_ip_safe' ? 'green' : 'purple'}>
               {policy.tkmsMode === 'link_first_ip_safe'
                 ? 'Link-First IP-Safe'
                 : 'Multimodal Scraper AI'}
             </Badge>
-            <button
-              type="button"
-              onClick={() => setDevMode((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition ${
-                devMode
-                  ? 'border-indigo-600 bg-indigo-600 text-white'
-                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              <Code2 className="h-3.5 w-3.5" />
-              {lang === 'en' ? 'Ontologist Dev-Mode' : 'Mode Dev Ontologi'}
-            </button>
+            {canViewOntologyTools && (
+              <button
+                type="button"
+                onClick={() => setDevMode((v) => !v)}
+                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  devMode
+                    ? 'border-indigo-700 bg-indigo-700 text-white'
+                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <Code2 className="h-3.5 w-3.5" />
+                {lang === 'en' ? 'Ontologist Dev-Mode' : 'Mode Dev Ontologi'}
+              </button>
+            )}
           </div>
         }
       />
 
       {/* Sub-navigation Tabs */}
-      <div className="flex gap-1.5 overflow-x-auto border-b border-slate-200 pb-2">
+      <div className="flex gap-1 overflow-x-auto rounded-lg border border-slate-200 bg-slate-100 p-1">
         {(
           [
             {
-              id: 'playbooks',
+              id: 'playbooks' as const,
               labelEn: `Playbooks (${sroCanonical.articles.length})`,
               labelId: `Playbook (${sroCanonical.articles.length})`,
               icon: BookOpen,
+              restricted: false,
             },
             {
-              id: 'glossary',
+              id: 'glossary' as const,
               labelEn: `SKOS Glossary (${sroCanonical.glossary.length})`,
               labelId: `Glosarium SKOS (${sroCanonical.glossary.length})`,
               icon: Layers,
+              restricted: false,
             },
             {
-              id: 'topology_eol',
-              labelEn: 'Topology SVG & EOL / Quartet',
-              labelId: 'Topologi SVG & EOL / Kuartet',
-              icon: GitBranch,
-            },
-            {
-              id: 'claims_rag',
+              id: 'claims_rag' as const,
               labelEn: 'Claims Flywheel & RAG Copilot',
               labelId: 'Klaim & Kopilot RAG',
               icon: Sparkles,
+              restricted: false,
             },
             {
-              id: 'ingestion_jsonld',
+              id: 'topology_eol' as const,
+              labelEn: 'Topology SVG & EOL / Quartet',
+              labelId: 'Topologi SVG & EOL / Kuartet',
+              icon: GitBranch,
+              restricted: true,
+            },
+            {
+              id: 'ingestion_jsonld' as const,
               labelEn: 'Ingestion & VisitSnapshot JSON-LD',
               labelId: 'Ingesti & VisitSnapshot JSON-LD',
               icon: FileJson,
+              restricted: true,
             },
-          ] as const
-        ).map((tab) => {
-          const Icon = tab.icon;
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium transition ${
-                active
-                  ? 'bg-slate-900 text-white shadow-xs'
-                  : 'bg-white text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              {lang === 'en' ? tab.labelEn : tab.labelId}
-            </button>
-          );
-        })}
+          ]
+        )
+          .filter((t) => !t.restricted || canViewOntologyTools)
+          .map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  active
+                    ? 'bg-white text-indigo-700 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {lang === 'en' ? tab.labelEn : tab.labelId}
+              </button>
+            );
+          })}
       </div>
 
       {/* TAB 1: 68 Bilingual Playbooks */}
@@ -729,7 +759,84 @@ export const TkmsModule: React.FC = () => {
             )}
           </div>
 
-          {filteredArticles.length === 0 ? (
+          {activePlaybookArticle ? (
+            <Card className="space-y-4 p-5" data-testid="tkms-playbook-reader">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setActivePlaybookId(null)}
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  {lang === 'en' ? 'Back to Playbooks' : 'Kembali ke Playbook'}
+                </Button>
+                <div className="flex flex-wrap gap-1.5">
+                  <Badge variant="indigo">{activePlaybookArticle.kb_id}</Badge>
+                  <Badge variant="neutral">L{activePlaybookArticle.tech_level.repair_tier}</Badge>
+                  <Badge variant="amber">{activePlaybookArticle.service_channel.code}</Badge>
+                </div>
+              </div>
+
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">
+                  {lang === 'en' ? activePlaybookArticle.title_en : activePlaybookArticle.title_id}
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  {lang === 'en' ? activePlaybookArticle.symptom_en : activePlaybookArticle.symptom_id}
+                </p>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs">
+                  <div className="font-semibold text-slate-900">
+                    {lang === 'en' ? 'Root Causes' : 'Akar Masalah'}
+                  </div>
+                  <ul className="mt-1.5 list-disc space-y-1 pl-4 text-slate-700">
+                    {(lang === 'en' ? activePlaybookArticle.causes_en : activePlaybookArticle.causes_id).map((c) => (
+                      <li key={c}>{c}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="rounded-lg border border-slate-200 bg-white p-3.5 text-xs">
+                  <div className="font-semibold text-slate-900">
+                    {lang === 'en' ? 'Remediation Steps' : 'Langkah Perbaikan'}
+                  </div>
+                  <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-slate-700">
+                    {(lang === 'en' ? activePlaybookArticle.solutions_en : activePlaybookArticle.solutions_id).map((s) => (
+                      <li key={s}>{s}</li>
+                    ))}
+                  </ol>
+                </div>
+              </div>
+
+              {devMode && (
+                <div className="rounded-lg border border-indigo-200 bg-indigo-50/70 p-3 font-mono text-[11px] text-indigo-950 break-words">
+                  <div>Modality: {activePlaybookArticle.sro_mapping.fault_modality}</div>
+                  <div>Fault Classes: {activePlaybookArticle.sro_mapping.fault_classes.join(', ')}</div>
+                  <div>Components: {activePlaybookArticle.sro_mapping.component_iris.join(', ')}</div>
+                  <div>
+                    SLA Review: {activePlaybookArticle.last_reviewed_date} → {activePlaybookArticle.next_review_date}
+                  </div>
+                </div>
+              )}
+
+              {activePlaybookArticle.related_kb_ids.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-3 text-xs">
+                  <span className="font-semibold text-slate-800">Related:</span>
+                  {activePlaybookArticle.related_kb_ids.map((rid) => (
+                    <Button
+                      key={rid}
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setActivePlaybookId(rid)}
+                    >
+                      {rid}
+                    </Button>
+                  ))}
+                </div>
+              )}
+            </Card>
+          ) : filteredArticles.length === 0 ? (
             <EmptyState
               icon={<BookOpen className="h-8 w-8" />}
               title={lang === 'en' ? 'No matching playbooks' : 'Tidak ada playbook cocok'}
@@ -815,8 +922,8 @@ export const TkmsModule: React.FC = () => {
                       <span className="text-[11px] text-slate-500">{art.service_channel.code}</span>
                       <button
                         type="button"
-                        onClick={() => setModalKbId(art.kb_id)}
-                        className="text-xs font-semibold text-blue-600 hover:text-blue-800"
+                        onClick={() => setActivePlaybookId(art.kb_id)}
+                        className="text-xs font-semibold text-indigo-700 hover:text-indigo-900"
                       >
                         {lang === 'en' ? 'Open Playbook →' : 'Buka Playbook →'}
                       </button>
@@ -978,8 +1085,19 @@ export const TkmsModule: React.FC = () => {
                   return (
                     <g
                       key={kbId}
-                      onClick={() => setModalKbId(kbId)}
-                      className="cursor-pointer"
+                      aria-label={`Inspect ${kbId} playbook`}
+                      onClick={() => {
+                        setActivePlaybookId(kbId);
+                        setActiveTab('playbooks');
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setActivePlaybookId(kbId);
+                          setActiveTab('playbooks');
+                        }
+                      }}
+                      className="cursor-pointer outline-none focus-visible:opacity-85"
                       role="button"
                       tabIndex={0}
                     >
@@ -989,8 +1107,8 @@ export const TkmsModule: React.FC = () => {
                         width={88}
                         height={32}
                         rx={6}
-                        fill="#0f172a"
-                        stroke="#3b82f6"
+                        fill="#1e1b4b"
+                        stroke="#4338CA"
                         strokeWidth={1.5}
                       />
                       <text
@@ -1211,42 +1329,40 @@ export const TkmsModule: React.FC = () => {
                 <Badge variant="blue">{kbClaims.length} Claims</Badge>
               </div>
 
-              {activeTicket && (
-                <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50/70 p-3 text-xs">
-                  <div className="font-semibold text-blue-950">
-                    Active Ticket: {activeTicket.id} ({activeTicket.device.brand} {activeTicket.device.model})
+              {promoteTargetTicket && (
+                <div className="mb-4 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3 text-xs">
+                  <div className="font-semibold text-indigo-950">
+                    {lang === 'en' ? 'Promote Repair Ticket to KB Claim' : 'Promosikan Tiket Perbaikan ke Klaim KB'}
                   </div>
                   <div className="mt-2 grid gap-2">
-                    <input
-                      type="text"
-                      value={claimScopeTuple}
-                      onChange={(e) => setClaimScopeTuple(e.target.value)}
-                      aria-label="Scope tuple"
-                      className="min-h-[40px] rounded border border-blue-200 bg-white px-2.5 py-1.5 text-xs"
-                      placeholder="model × variant × board_rev × OS"
-                    />
-                    <input
+                    <Select
+                      aria-label="Promote ticket selector"
+                      value={promoteTargetTicket.id}
+                      onChange={(e) => setPromoteTicketId(e.target.value)}
+                    >
+                      {tickets.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.id} — {t.device.brand} {t.device.model}
+                        </option>
+                      ))}
+                    </Select>
+                    <Input
                       type="text"
                       value={claimSummary}
                       onChange={(e) => setClaimSummary(e.target.value)}
                       aria-label="Claim summary"
-                      className="min-h-[40px] rounded border border-blue-200 bg-white px-2.5 py-1.5 text-xs"
                       placeholder={
                         lang === 'en'
-                          ? 'Enter atomic repair claim (or leave blank to use active symptom)...'
-                          : 'Masukkan klaim perbaikan atomik...'
+                          ? 'Enter atomic repair claim (or leave blank to use ticket symptom)…'
+                          : 'Masukkan klaim perbaikan atomik…'
                       }
                     />
-                    <button
-                      type="button"
-                      onClick={handlePromoteClaim}
-                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700"
-                    >
+                    <Button variant="primary" size="sm" onClick={handlePromoteClaim}>
                       <PlusCircle className="h-3.5 w-3.5" />
                       {lang === 'en'
                         ? 'Promote Active Ticket to KB Claim'
                         : 'Promosikan Tiket Aktif ke Klaim KB'}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
@@ -1306,15 +1422,17 @@ export const TkmsModule: React.FC = () => {
                             <Edit3 className="h-3 w-3" />
                             {lang === 'en' ? 'Edit' : 'Ubah'}
                           </button>
-                          <button
-                            type="button"
-                            aria-label={`Delete ${claim.id}`}
-                            onClick={() => setDeletingClaim(claim)}
-                            className="inline-flex min-h-[40px] items-center gap-1 rounded border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] font-medium text-red-700 hover:bg-red-100"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                            {lang === 'en' ? 'Delete' : 'Hapus'}
-                          </button>
+                          {canViewOntologyTools && (
+                            <button
+                              type="button"
+                              aria-label={`Delete ${claim.id}`}
+                              onClick={() => setDeletingClaim(claim)}
+                              className="inline-flex min-h-[40px] items-center gap-1 rounded border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] font-medium text-red-700 hover:bg-red-100"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              {lang === 'en' ? 'Delete' : 'Hapus'}
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1385,11 +1503,14 @@ export const TkmsModule: React.FC = () => {
                         className="rounded-md border border-slate-200 bg-slate-50 p-2.5 text-xs"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-mono font-bold text-blue-700">[{art.kb_id}]</span>
+                          <span className="font-mono font-bold text-indigo-700">[{art.kb_id}]</span>
                           <button
                             type="button"
-                            onClick={() => setModalKbId(art.kb_id)}
-                            className="font-semibold text-blue-600 hover:underline"
+                            onClick={() => {
+                              setActivePlaybookId(art.kb_id);
+                              setActiveTab('playbooks');
+                            }}
+                            className="font-semibold text-indigo-600 hover:underline"
                           >
                             Inspect
                           </button>
@@ -1399,6 +1520,23 @@ export const TkmsModule: React.FC = () => {
                         </div>
                         <div className="mt-0.5 text-slate-600">
                           {lang === 'en' ? art.solutions_en[0] : art.solutions_id[0]}
+                        </div>
+                      </div>
+                    ))}
+                    {ragResult.matchedClaims.map((clm) => (
+                      <div
+                        key={clm.id}
+                        data-testid={`rag-claim-${clm.id}`}
+                        className="rounded-md border border-emerald-200 bg-emerald-50/50 p-2.5 text-xs"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono font-bold text-emerald-800">
+                            Field Claim {clm.id} · {clm.kbId}
+                          </span>
+                          <Badge variant="green">Wilson {clm.wilsonScore.toFixed(2)}</Badge>
+                        </div>
+                        <div className="mt-1 text-slate-800">
+                          {lang === 'en' ? clm.claimTextEn : clm.claimTextId}
                         </div>
                       </div>
                     ))}
@@ -1604,85 +1742,6 @@ export const TkmsModule: React.FC = () => {
         </div>
       )}
 
-      {/* Playbook Detail Modal */}
-      <Modal
-        open={Boolean(modalArticle)}
-        onClose={() => setModalKbId(null)}
-        title={
-          modalArticle
-            ? `${modalArticle.kb_id} — ${lang === 'en' ? modalArticle.title_en : modalArticle.title_id}`
-            : ''
-        }
-        footer={
-          <button
-            type="button"
-            onClick={() => setModalKbId(null)}
-            className="min-h-[40px] rounded-md bg-slate-900 px-4 py-2 text-xs font-semibold text-white"
-          >
-            {lang === 'en' ? 'Close' : 'Tutup'}
-          </button>
-        }
-      >
-        {modalArticle && (
-          <div className="space-y-3 text-xs text-slate-700">
-            <div className="flex flex-wrap gap-1.5">
-              <Badge variant="blue">{modalArticle.category_code}</Badge>
-              <Badge variant="neutral">{modalArticle.tech_level.code}</Badge>
-              <Badge variant="purple">{modalArticle.sro_mapping.fault_modality}</Badge>
-              <Badge variant="amber">{modalArticle.service_channel.code}</Badge>
-            </div>
-            <div>
-              <div className="font-semibold text-slate-900">
-                {lang === 'en' ? 'Symptom' : 'Gejala'}
-              </div>
-              <p className="mt-0.5">{lang === 'en' ? modalArticle.symptom_en : modalArticle.symptom_id}</p>
-            </div>
-            <div>
-              <div className="font-semibold text-slate-900">
-                {lang === 'en' ? 'Root Causes' : 'Akar Masalah'}
-              </div>
-              <ul className="mt-0.5 list-disc pl-4">
-                {(lang === 'en' ? modalArticle.causes_en : modalArticle.causes_id).map((c) => (
-                  <li key={c}>{c}</li>
-                ))}
-              </ul>
-            </div>
-            <div>
-              <div className="font-semibold text-slate-900">
-                {lang === 'en' ? 'Remediation Steps' : 'Langkah Perbaikan'}
-              </div>
-              <ol className="mt-0.5 list-decimal pl-4">
-                {(lang === 'en' ? modalArticle.solutions_en : modalArticle.solutions_id).map((s) => (
-                  <li key={s}>{s}</li>
-                ))}
-              </ol>
-            </div>
-            <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5 font-mono text-[11px] break-words">
-              <div>Fault Classes: {modalArticle.sro_mapping.fault_classes.join(', ')}</div>
-              <div>Components: {modalArticle.sro_mapping.component_iris.join(', ')}</div>
-              <div>
-                SLA Review: {modalArticle.last_reviewed_date} → {modalArticle.next_review_date}
-              </div>
-            </div>
-            {modalArticle.related_kb_ids.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="font-semibold text-slate-900">Related:</span>
-                {modalArticle.related_kb_ids.map((rid) => (
-                  <button
-                    key={rid}
-                    type="button"
-                    onClick={() => setModalKbId(rid)}
-                    className="min-h-[36px] rounded border border-blue-200 bg-blue-50 px-2.5 py-1 font-mono text-[11px] text-blue-700 hover:bg-blue-100"
-                  >
-                    {rid}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </Modal>
-
       {/* Edit KB Claim FormSheet */}
       <FormSheet
         open={Boolean(editingClaim)}
@@ -1804,6 +1863,7 @@ export const TkmsModule: React.FC = () => {
           setDecidingClaimApproval(null);
         }}
       />
+      <Toast message={toastMessage} onDismiss={() => setToastMessage(null)} />
     </div>
   );
 };

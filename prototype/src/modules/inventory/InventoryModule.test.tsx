@@ -145,12 +145,14 @@ describe('InventoryModule (Ticket 06)', () => {
     const newRow = screen.getByTestId('sku-row-SKU-IP15-BAT');
     expect(within(newRow).getByText('iPhone 15 Battery OEM')).toBeInTheDocument();
 
-    // Edit SKU
+    // Edit SKU including Compatible Models
     fireEvent.click(within(newRow).getByRole('button', { name: /Edit SKU-IP15-BAT/i }));
     fireEvent.change(screen.getByLabelText('SKU Name'), { target: { value: 'iPhone 15 Battery Pro' } });
+    fireEvent.change(screen.getByLabelText('Compatible Models'), { target: { value: 'iPhone 15 Pro, iPhone 15 Pro Max' } });
     fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
 
     expect(within(screen.getByTestId('sku-row-SKU-IP15-BAT')).getByText('iPhone 15 Battery Pro')).toBeInTheDocument();
+    expect(within(screen.getByTestId('sku-row-SKU-IP15-BAT')).getByText(/iPhone 15 Pro Max/)).toBeInTheDocument();
 
     // Archive SKU
     fireEvent.click(within(screen.getByTestId('sku-row-SKU-IP15-BAT')).getByRole('button', { name: /Archive SKU-IP15-BAT/i }));

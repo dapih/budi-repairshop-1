@@ -9,7 +9,7 @@ import {
   Terminal,
   Upload,
 } from 'lucide-react';
-import { Badge, Card } from '../../components/UiPrimitives';
+import { Badge, Card, ConfirmActionModal } from '../../components/UiPrimitives';
 import type { SqlQueryResult } from '../../db/sqliteEngine';
 import { useShopStore } from '../../store/shopStore';
 
@@ -38,6 +38,11 @@ export const AdminSqliteTab: React.FC = () => {
   const [queryResult, setQueryResult] = useState<SqlQueryResult | null>(null);
   const [statusMessage, setStatusMessage] = useState<string>('');
   const [statusVariant, setStatusVariant] = useState<'info' | 'error'>('info');
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [pendingImportFile, setPendingImportFile] = useState<{
+    name: string;
+    bytes: Uint8Array;
+  } | null>(null);
 
   if (effectiveRole !== 'superadmin') {
     return (
@@ -102,21 +107,28 @@ export const AdminSqliteTab: React.FC = () => {
     if (!file) return;
     try {
       const buffer = await file.arrayBuffer();
-      const res = await importSqlite(new Uint8Array(buffer));
-      if (res.ok) {
-        setStatusVariant('info');
-        setStatusMessage(
-          isEn ? `Imported SQLite file: ${file.name}` : `Berhasil impor berkas SQLite: ${file.name}`
-        );
-      } else {
-        setStatusVariant('error');
-        setStatusMessage(res.error ?? 'Failed to import SQLite file.');
-      }
+      setPendingImportFile({ name: file.name, bytes: new Uint8Array(buffer) });
     } catch (err) {
       setStatusVariant('error');
       setStatusMessage(err instanceof Error ? err.message : 'Failed to read file.');
     } finally {
       e.target.value = '';
+    }
+  };
+
+  const confirmImportSqlite = async () => {
+    if (!pendingImportFile) return;
+    const { name, bytes } = pendingImportFile;
+    setPendingImportFile(null);
+    const res = await importSqlite(bytes);
+    if (res.ok) {
+      setStatusVariant('info');
+      setStatusMessage(
+        isEn ? `Imported SQLite file: ${name}` : `Berhasil impor berkas SQLite: ${name}`
+      );
+    } else {
+      setStatusVariant('error');
+      setStatusMessage(res.error ?? 'Failed to import SQLite file.');
     }
   };
 
@@ -184,10 +196,10 @@ export const AdminSqliteTab: React.FC = () => {
 
             <button
               type="button"
-              onClick={handleResetDb}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
+              onClick={() => setResetConfirmOpen(true)}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               {isEn ? 'Reset Demo DB' : 'Reset DB Demo'}
             </button>
           </div>
@@ -195,9 +207,11 @@ export const AdminSqliteTab: React.FC = () => {
 
         {statusMessage && (
           <div
+            role={statusVariant === 'error' ? 'alert' : 'status'}
+            aria-live="polite"
             className={`mt-3 rounded-lg border px-3 py-2 text-xs font-medium ${
               statusVariant === 'error'
-                ? 'border-red-200 bg-red-50 text-red-700'
+                ? 'border-rose-200 bg-rose-50 text-rose-700'
                 : 'border-emerald-200 bg-emerald-50 text-emerald-800'
             }`}
           >
@@ -338,6 +352,36 @@ export const AdminSqliteTab: React.FC = () => {
           </div>
         )}
       </Card>
+
+      <ConfirmActionModal
+        open={resetConfirmOpen}
+        onClose={() => setResetConfirmOpen(false)}
+        title={isEn ? 'Reset Demo Database?' : 'Reset Database Demo?'}
+        description={
+          isEn
+            ? 'All local tickets, inventory, approvals, and settings will be restored to the initial demo baseline.'
+            : 'Semua tiket, stok, persetujuan, dan pengaturan lokal akan dikembalikan ke data awal demo.'
+        }
+        confirmLabel={isEn ? 'Confirm Reset DB' : 'Konfirmasi Reset DB'}
+        requireReason={false}
+        onConfirm={handleResetDb}
+      />
+
+      <ConfirmActionModal
+        open={Boolean(pendingImportFile)}
+        onClose={() => setPendingImportFile(null)}
+        title={isEn ? 'Replace Local Database?' : 'Ganti Database Lokal?'}
+        description={
+          isEn
+            ? `Importing "${pendingImportFile?.name ?? ''}" will replace all current local shop data in this browser.`
+            : `Mengimpor "${pendingImportFile?.name ?? ''}" akan mengganti seluruh data toko lokal saat ini di browser ini.`
+        }
+        confirmLabel={isEn ? 'Confirm Import' : 'Konfirmasi Impor'}
+        requireReason={false}
+        onConfirm={() => {
+          void confirmImportSqlite();
+        }}
+      />
     </div>
   );
 };

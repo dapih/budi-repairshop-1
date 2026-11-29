@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
 import {
+  AlertCircle,
+  ArrowRight,
   Briefcase,
-  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   ClipboardList,
   Crown,
-  Database,
+  Eye,
+  EyeOff,
   Globe,
   KeyRound,
   LogIn,
@@ -16,7 +20,7 @@ import {
   Users,
   Wrench,
 } from 'lucide-react';
-import { ACTOR_SHELLS, DEMO_PERSONA_IDS } from '../auth/rbac';
+import { ACTOR_SHELLS, STARTER_JOURNEY_IDS } from '../auth/rbac';
 import { ROLE_LABELS } from '../i18n/translations';
 import { useShopStore } from '../store/shopStore';
 import type { UserRole } from '../types/domain';
@@ -36,218 +40,169 @@ const ROLE_ICON: Record<UserRole, React.ComponentType<{ className?: string }>> =
   customer_portal: Smartphone,
 };
 
+const ROLE_GROUPS: {
+  id: string;
+  titleEn: string;
+  titleId: string;
+  userIds: string[];
+}[] = [
+  {
+    id: 'counter',
+    titleEn: 'Counter & Customer',
+    titleId: 'Konter & Pelanggan',
+    userIds: ['USR-CS', 'USR-CUST'],
+  },
+  {
+    id: 'repair',
+    titleEn: 'Repair Floor (Technicians & Quality)',
+    titleId: 'Meja Servis (Teknisi & Kualitas)',
+    userIds: ['USR-TECH-L1', 'USR-TECH-L2', 'USR-TECH-L3', 'USR-TECH-L4', 'USR-LEAD', 'USR-QC'],
+  },
+  {
+    id: 'stock',
+    titleEn: 'Warehouse & Purchasing',
+    titleId: 'Gudang & Pengadaan',
+    userIds: ['USR-WH', 'USR-PROC'],
+  },
+  {
+    id: 'admin',
+    titleEn: 'Management & Admin',
+    titleId: 'Manajemen & Admin',
+    userIds: ['USR-OWNER', 'USR-SUPER'],
+  },
+];
+
 export const LoginScreen: React.FC = () => {
-  const { users, lang, setLang, login, demoLogin, dbStatus } = useShopStore();
-  const [username, setUsername] = useState('superadmin');
-  const [password, setPassword] = useState('budi123');
+  const { users, lang, setLang, login, demoLogin } = useShopStore();
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showAllRoles, setShowAllRoles] = useState(false);
   const [error, setError] = useState('');
 
-  const demoUsers = DEMO_PERSONA_IDS.map((id) => users.find((u) => u.id === id)).filter(
+  const starterUsers = STARTER_JOURNEY_IDS.map((id) => users.find((u) => u.id === id)).filter(
     (u): u is NonNullable<typeof u> => Boolean(u)
-  );
-  const extraTechs = users.filter((u) =>
-    ['USR-TECH-L1', 'USR-TECH-L2', 'USR-TECH-L4'].includes(u.id)
   );
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    const res = login(username, password);
+    if (!username.trim() || !password) {
+      setError(
+        lang === 'en'
+          ? 'Enter your username and password to sign in.'
+          : 'Masukkan nama pengguna dan kata sandi untuk masuk.'
+      );
+      return;
+    }
+    const res = login(username.trim(), password);
     if (!res.ok) {
-      setError(res.error ?? 'Login failed');
+      setError(
+        res.error ??
+          (lang === 'en'
+            ? 'Username or password did not match. Try demo password budi123.'
+            : 'Nama pengguna atau kata sandi salah. Coba kata sandi demo budi123.')
+      );
     }
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900">
-      {/* Top Bar */}
-      <header className="border-b-2 border-blue-600 bg-[#0f172a] px-4 py-3 text-white">
+    <div className="min-h-dvh bg-slate-50 text-slate-900">
+      {/* Light Elevated Top Header */}
+      <header className="border-b border-slate-200 bg-white px-4 py-3.5">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-sm font-bold text-white">
+          <div className="flex items-center gap-3">
+            <div
+              translate="no"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-700 text-sm font-bold text-white shadow-xs"
+            >
               BR
             </div>
             <div>
-              <h1 className="text-sm font-bold sm:text-base">Budi Repair Shop</h1>
-              <p className="text-[11px] text-slate-400">
-                SRO v2.1.0 · Mobile-First Repair ERP &amp; TKMS
+              <h1 translate="no" className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
+                Budi Repair Shop
+              </h1>
+              <p className="text-xs text-slate-600">
+                {lang === 'en'
+                  ? 'Workshop operations, counter POS & repair tracker'
+                  : 'Operasional bengkel HP, kasir & pelacakan servis'}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="hidden items-center gap-1 rounded-full border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] text-emerald-300 sm:inline-flex">
-              <Database className="h-3 w-3" />
-              SQLite WASM: {dbStatus}
-            </span>
-            <button
-              type="button"
-              onClick={() => setLang(lang === 'en' ? 'id' : 'en')}
-              className="flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-700"
-            >
-              <Globe className="h-3.5 w-3.5 text-blue-400" />
-              {lang.toUpperCase()}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setLang(lang === 'en' ? 'id' : 'en')}
+            aria-label={lang === 'en' ? 'Switch language to Indonesian' : 'Ganti bahasa ke Inggris'}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+          >
+            <Globe className="h-3.5 w-3.5 text-indigo-700" aria-hidden="true" />
+            <span>{lang.toUpperCase()}</span>
+          </button>
         </div>
       </header>
 
       {/* Main Content */}
-      <div className="mx-auto grid max-w-5xl gap-6 px-4 py-6 lg:grid-cols-12">
-        {/* Password Sign-in Form */}
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-5">
-          <div className="mb-4 flex items-center gap-2">
-            <KeyRound className="h-5 w-5 text-blue-600" />
-            <div>
-              <h2 className="text-base font-bold text-slate-900">
-                {lang === 'en' ? 'Sign In to Workspace' : 'Masuk ke Ruang Kerja'}
-              </h2>
-              <p className="text-xs text-slate-500">
-                {lang === 'en'
-                  ? 'Authenticated against browser WASM SQLite users table.'
-                  : 'Terautentikasi langsung terhadap tabel users SQLite WASM.'}
-              </p>
-            </div>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-3.5">
-            <div>
-              <label
-                htmlFor="login-username"
-                className="mb-1 block text-xs font-semibold text-slate-700"
-              >
-                {lang === 'en' ? 'Username' : 'Nama Pengguna'}
-              </label>
-              <input
-                id="login-username"
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
-                placeholder="superadmin, cs_sari, tech_budi..."
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="login-password"
-                className="mb-1 block text-xs font-semibold text-slate-700"
-              >
-                {lang === 'en' ? 'Password' : 'Kata Sandi'}
-              </label>
-              <input
-                id="login-password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
-                placeholder="budi123"
-              />
-            </div>
-
-            {error && (
-              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
-                {error}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-blue-700"
-            >
-              <LogIn className="h-4 w-4" />
-              {lang === 'en' ? 'Sign In' : 'Masuk'}
-            </button>
-
-            <p className="rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+      <main className="mx-auto grid max-w-5xl gap-6 px-4 py-6 sm:py-8 lg:grid-cols-12">
+        {/* Left/Primary: Guided Demo Journeys */}
+        <section className="space-y-4 lg:col-span-7">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900">
               {lang === 'en'
-                ? 'All seeded demo accounts use password:'
-                : 'Semua akun demo menggunakan kata sandi:'}{' '}
-              <code className="font-mono font-bold text-slate-900">budi123</code>
+                ? 'Start with a Guided Demo Role'
+                : 'Mulai dengan Peran Demo Pilihan'}
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              {lang === 'en'
+                ? 'Pick the perspective you want to explore in one click — no setup required.'
+                : 'Pilih tampilan peran yang ingin Anda coba dalam satu klik tanpa pengaturan tambahan.'}
             </p>
-          </form>
-
-          {/* Technician Tier Quick Chips */}
-          <div className="mt-5 border-t border-slate-100 pt-4">
-            <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-              <Users className="h-3.5 w-3.5 text-blue-600" />
-              {lang === 'en'
-                ? 'Technician Skill Tiers (L1–L4 Quick Switch)'
-                : 'Tingkatan Teknisi (L1–L4)'}
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {extraTechs.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => demoLogin(t.id)}
-                  className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700"
-                >
-                  {t.displayName}
-                </button>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* 9 Quick Demo Actor Cards */}
-        <section className="lg:col-span-7">
-          <div className="mb-3 flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">
-                {lang === 'en'
-                  ? '1-Click Quick Demo Login (9 Actors)'
-                  : 'Masuk Demo 1-Klik (9 Aktor)'}
-              </h2>
-              <p className="text-xs text-slate-500">
-                {lang === 'en'
-                  ? 'Each actor launches its own mobile-first role interface & approval scope.'
-                  : 'Setiap aktor membuka antarmuka peran & izin persetujuannya sendiri.'}
-              </p>
-            </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {demoUsers.map((u) => {
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {starterUsers.map((u) => {
               const shell = ACTOR_SHELLS[u.role];
               const Icon = ROLE_ICON[u.role] ?? Wrench;
-              const isSuper = u.role === 'superadmin';
-              const isCustomer = u.role === 'customer_portal';
+              const isRecommended = u.id === 'USR-CS';
               return (
                 <button
                   key={u.id}
                   type="button"
                   onClick={() => demoLogin(u.id)}
-                  className={`flex min-h-[76px] items-start gap-3 rounded-xl border p-3.5 text-left transition-all hover:shadow-sm ${
-                    isSuper
-                      ? 'border-blue-300 bg-blue-50/60 hover:border-blue-500'
-                      : isCustomer
-                        ? 'border-emerald-300 bg-emerald-50/50 hover:border-emerald-500'
-                        : 'border-slate-200 bg-white hover:border-blue-400'
+                  className={`group flex min-h-[88px] items-start gap-3.5 rounded-xl border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:ring-indigo-600 ${
+                    isRecommended
+                      ? 'border-indigo-300 bg-indigo-50/70 hover:border-indigo-500 hover:bg-indigo-50'
+                      : 'border-slate-200 bg-white shadow-xs hover:border-indigo-300 hover:bg-slate-50/70'
                   }`}
                 >
                   <div
                     className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
-                      isSuper
-                        ? 'bg-blue-600 text-white'
-                        : isCustomer
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-slate-100 text-slate-700'
+                      isRecommended
+                        ? 'bg-indigo-700 text-white'
+                        : 'bg-slate-100 text-slate-700 group-hover:bg-indigo-100 group-hover:text-indigo-700'
                     }`}
                   >
-                    <Icon className="h-5 w-5" />
+                    <Icon className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="truncate text-sm font-bold text-slate-900">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-sm font-semibold text-slate-900">
                         {u.displayName}
                       </span>
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-slate-300" />
+                      <ArrowRight
+                        className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-hover:translate-x-0.5 group-hover:text-indigo-700"
+                        aria-hidden="true"
+                      />
                     </div>
-                    <div className="mt-0.5 text-[11px] font-semibold text-blue-700">
-                      {ROLE_LABELS[u.role][lang]} · <code className="font-mono">{u.username}</code>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs font-medium text-indigo-700">
+                      <span>{ROLE_LABELS[u.role][lang]}</span>
+                      {isRecommended && (
+                        <span className="rounded-full bg-indigo-700 px-2 py-0.5 text-[11px] font-semibold text-white">
+                          {lang === 'en' ? 'Recommended Start' : 'Mulai di Sini'}
+                        </span>
+                      )}
                     </div>
-                    <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-slate-600">
+                    <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
                       {lang === 'en' ? shell.subtitleEn : shell.subtitleId}
                     </p>
                   </div>
@@ -255,8 +210,203 @@ export const LoginScreen: React.FC = () => {
               );
             })}
           </div>
+
+          {/* Expandable All 12 Demo Accounts */}
+          <div className="rounded-xl border border-slate-200 bg-white shadow-xs">
+            <button
+              type="button"
+              aria-expanded={showAllRoles}
+              onClick={() => setShowAllRoles((v) => !v)}
+              className="flex min-h-[48px] w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-slate-50"
+            >
+              <span className="flex items-center gap-2">
+                <Users className="h-4 w-4 text-indigo-700" aria-hidden="true" />
+                {lang === 'en'
+                  ? `Explore All ${users.length} Shop & Admin Roles`
+                  : `Lihat Semua ${users.length} Peran Toko & Admin`}
+              </span>
+              {showAllRoles ? (
+                <ChevronUp className="h-4 w-4 text-slate-600" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-4 w-4 text-slate-600" aria-hidden="true" />
+              )}
+            </button>
+
+            {showAllRoles && (
+              <div className="space-y-4 border-t border-slate-200 p-4">
+                {ROLE_GROUPS.map((group) => {
+                  const groupUsers = group.userIds
+                    .map((id) => users.find((u) => u.id === id))
+                    .filter((u): u is NonNullable<typeof u> => Boolean(u));
+                  return (
+                    <div key={group.id}>
+                      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-600">
+                        {lang === 'en' ? group.titleEn : group.titleId}
+                      </h3>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {groupUsers.map((u) => {
+                          const shell = ACTOR_SHELLS[u.role];
+                          const Icon = ROLE_ICON[u.role] ?? Wrench;
+                          return (
+                            <button
+                              key={u.id}
+                              type="button"
+                              onClick={() => demoLogin(u.id)}
+                              className="group flex min-h-[68px] items-start gap-3 rounded-lg border border-slate-200 bg-slate-50/50 p-3 text-left transition-colors hover:border-indigo-300 hover:bg-white"
+                            >
+                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-slate-700 shadow-xs group-hover:text-indigo-700">
+                                <Icon className="h-4 w-4" aria-hidden="true" />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="truncate text-xs font-semibold text-slate-900">
+                                    {u.displayName}
+                                  </span>
+                                  <ArrowRight
+                                    className="h-3.5 w-3.5 shrink-0 text-slate-500 group-hover:text-indigo-700"
+                                    aria-hidden="true"
+                                  />
+                                </div>
+                                <div className="mt-0.5 text-xs font-medium text-indigo-700">
+                                  {ROLE_LABELS[u.role][lang]} ·{' '}
+                                  <code translate="no" className="font-mono text-slate-600">
+                                    {u.username}
+                                  </code>
+                                </div>
+                                <p className="mt-1 line-clamp-2 text-xs text-slate-600">
+                                  {lang === 'en' ? shell.subtitleEn : shell.subtitleId}
+                                </p>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </section>
-      </div>
+
+        {/* Right/Secondary: Staff Sign-In Form */}
+        <section className="lg:col-span-5">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+            <div className="mb-4 flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-700">
+                <KeyRound className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  {lang === 'en' ? 'Sign In with Account' : 'Masuk dengan Akun'}
+                </h2>
+                <p className="text-xs text-slate-600">
+                  {lang === 'en'
+                    ? 'Use your staff username or pick a demo role on the left.'
+                    : 'Gunakan akun staf Anda atau pilih peran demo di sebelah kiri.'}
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="login-username"
+                  className="mb-1.5 block text-sm font-medium text-slate-800"
+                >
+                  {lang === 'en' ? 'Username' : 'Nama Pengguna'}
+                </label>
+                <input
+                  id="login-username"
+                  name="username"
+                  type="text"
+                  autoComplete="username"
+                  spellCheck={false}
+                  value={username}
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                    if (error) setError('');
+                  }}
+                  className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 placeholder:text-slate-500 focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-600/20 sm:text-sm"
+                  placeholder="cs_sari, tech_budi, owner…"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="login-password"
+                  className="mb-1.5 block text-sm font-medium text-slate-800"
+                >
+                  {lang === 'en' ? 'Password' : 'Kata Sandi'}
+                </label>
+                <div className="relative">
+                  <input
+                    id="login-password"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (error) setError('');
+                    }}
+                    className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white py-2 pr-11 pl-3 text-base text-slate-900 placeholder:text-slate-500 focus-visible:border-indigo-600 focus-visible:ring-2 focus-visible:ring-indigo-600/20 sm:text-sm"
+                    placeholder="•••••••"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={
+                      showPassword
+                        ? lang === 'en'
+                          ? 'Hide password'
+                          : 'Sembunyikan kata sandi'
+                        : lang === 'en'
+                          ? 'Show password'
+                          : 'Lihat kata sandi'
+                    }
+                    className="absolute inset-y-0 right-0 flex min-w-[44px] items-center justify-center rounded-r-lg text-slate-600 hover:text-slate-900"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {error && (
+                <div
+                  role="alert"
+                  aria-live="polite"
+                  className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-800"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-indigo-800 focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2"
+              >
+                <LogIn className="h-4 w-4" aria-hidden="true" />
+                <span>{lang === 'en' ? 'Sign In' : 'Masuk'}</span>
+              </button>
+
+              <p className="rounded-lg bg-slate-50 px-3 py-2.5 text-xs text-slate-600">
+                {lang === 'en'
+                  ? 'Demo accounts share the password:'
+                  : 'Semua akun demo memakai kata sandi:'}{' '}
+                <code translate="no" className="font-mono font-semibold text-slate-900">
+                  budi123
+                </code>
+              </p>
+            </form>
+          </div>
+        </section>
+      </main>
     </div>
   );
 };

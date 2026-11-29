@@ -101,7 +101,7 @@ describe('ChannelsModule (Ticket 08)', () => {
     // Mail-In tab
     fireEvent.click(screen.getByRole('button', { name: /Mail-In Repair/i }));
     expect(screen.getAllByText(/JNE-882910441/i)[0]).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'in_bench_repair' }));
+    fireEvent.click(screen.getByRole('button', { name: 'In Repair' }));
     expect(screen.getByTestId('mail01-status').textContent).toBe('in_bench_repair');
 
     // On-Site Dispatch tab
@@ -124,9 +124,9 @@ describe('ChannelsModule (Ticket 08)', () => {
     expect(screen.getAllByText(/OUT-01/i)[0]).toBeInTheDocument();
 
     // Update LOAN-01 status to returned
-    const returnedButtons = screen.getAllByRole('button', { name: 'returned' });
+    const returnedButtons = screen.getAllByRole('button', { name: 'Returned' });
     fireEvent.click(returnedButtons[0]);
-    expect(within(document.body).getAllByText('returned').length).toBeGreaterThan(0);
+    expect(within(document.body).getAllByText('Returned').length).toBeGreaterThan(0);
   });
 
   it('creates, edits, and archives channel orders with archived filtering toggle', () => {
@@ -145,10 +145,14 @@ describe('ChannelsModule (Ticket 08)', () => {
     fireEvent.change(screen.getByLabelText('Order title'), {
       target: { value: 'On-Site: Galaxy S24 Ultra Screen Swap (Sudirman)' },
     });
+    fireEvent.change(screen.getByLabelText('Order detail secondary'), {
+      target: { value: '9174' },
+    });
     fireEvent.click(screen.getByRole('button', { name: /^Create Order$/i }));
 
     expect(Number(screen.getByTestId('channel-order-count').textContent)).toBe(initialCount + 1);
     expect(screen.getByText('VAN-JKT-99')).toBeInTheDocument();
+    expect(screen.getAllByText(/9174/).length).toBeGreaterThan(0);
     expect(
       screen.getByText('On-Site: Galaxy S24 Ultra Screen Swap (Sudirman)')
     ).toBeInTheDocument();

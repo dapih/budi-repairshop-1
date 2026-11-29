@@ -362,7 +362,9 @@ export interface RepairTicket {
     qc3By?: string;
     managerExceptionNote?: string;
     tamperSealId?: string;
+    lciChecked?: boolean;
     ipDisclosureSigned?: boolean;
+    nonOemDisclosureSigned?: boolean;
   };
   posInvoiceId?: string;
   handoverOtp?: string;

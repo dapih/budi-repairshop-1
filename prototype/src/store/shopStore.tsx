@@ -49,6 +49,7 @@ import type {
   BranchId,
   ChannelOrder,
   ContestingPolicyKey,
+  DeviceAccessMode,
   DiagnosticTelemetry,
   DonorBoard,
   KbClaim,
@@ -227,6 +228,20 @@ export interface CreateIntakeInput {
   estimatedMaxIdr?: number;
   swollenBattery?: boolean;
   liquidIngress?: boolean;
+  cosmeticNotes?: string;
+  lciTriggered?: boolean;
+  accessoriesLeft?: string[];
+  photosCaptured?: number;
+  intakeChecklist?: Record<string, TestOutcome>;
+  ownershipVerified?: boolean;
+  stolenCheckPassed?: boolean;
+  backupAcknowledged?: boolean;
+  wipeRiskAccepted?: boolean;
+  liquidRiskWaived?: boolean;
+  signatureName?: string;
+  deviceAccessMode?: DeviceAccessMode;
+  passcodeVaultToken?: string;
+  lockReported?: boolean;
 }
 
 export interface CreateUserInput {
@@ -330,7 +345,15 @@ export interface ShopStoreContextValue extends PersistedState {
   rejectQuotation: (ticketId: string, reason: string) => void;
   deleteDraftQuotation: (ticketId: string) => void;
   declineQuotation: (ticketId: string, feeIdr: number) => void;
-  processPosCheckout: (ticketId: string, payments: PosPaymentSplit[]) => PosInvoice | null;
+  processPosCheckout: (
+    ticketId: string,
+    payments: PosPaymentSplit[],
+    options?: {
+      items?: PosInvoice['items'];
+      discountPct?: number;
+      depositCreditIdr?: number;
+    }
+  ) => PosInvoice | null;
   completeHandover: (ticketId: string, otpCode: string) => GateResult;
   createWarrantyReturn: (priorTicketId: string, reason: string) => RepairTicket | null;
   recordShiftCashUp: (countedCashIdr: number, notes: string) => ShiftCashUp;
@@ -346,7 +369,13 @@ export interface ShopStoreContextValue extends PersistedState {
     ticketId: string,
     tier: 'qc1' | 'qc2' | 'qc3',
     approver: string,
-    exceptionNote?: string
+    exceptionNote?: string,
+    disclosures?: {
+      lciChecked?: boolean;
+      tamperSealId?: string;
+      ipDisclosureSigned?: boolean;
+      nonOemDisclosureSigned?: boolean;
+    }
   ) => GateResult;
   sendToInternalRework: (
     ticketId: string,
@@ -358,7 +387,7 @@ export interface ShopStoreContextValue extends PersistedState {
   createSku: (input: CreateSkuInput) => StockSku;
   updateSku: (
     skuId: string,
-    patch: Partial<Pick<StockSku, 'name' | 'category' | 'partGrade' | 'unitCostIdr' | 'retailPriceIdr' | 'reorderPoint' | 'supplierId'>>
+    patch: Partial<Pick<StockSku, 'name' | 'category' | 'compatibleModels' | 'partGrade' | 'unitCostIdr' | 'retailPriceIdr' | 'reorderPoint' | 'supplierId'>>
   ) => void;
   archiveSku: (skuId: string, reason: string) => void;
   createSupplier: (input: Omit<Supplier, 'id'>) => Supplier;
@@ -392,7 +421,10 @@ export interface ShopStoreContextValue extends PersistedState {
     message: string
   ) => void;
   createChannelOrder: (input: Omit<ChannelOrder, 'id'>) => ChannelOrder;
-  updateChannelOrder: (orderId: string, patch: Partial<Pick<ChannelOrder, 'title' | 'status' | 'referenceCode'>>) => void;
+  updateChannelOrder: (
+    orderId: string,
+    patch: Partial<Pick<ChannelOrder, 'title' | 'status' | 'referenceCode' | 'meta'>>
+  ) => void;
   archiveChannelOrder: (orderId: string, reason: string) => void;
   updateChannelOrderStatus: (orderId: string, status: string) => void;
   requestApproval: (input: {
@@ -835,15 +867,19 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const id = `TKT-2026-${String(nextNum).padStart(3, '0')}`;
     const now = new Date().toISOString();
     const safetyHold = Boolean(input.swollenBattery || input.liquidIngress);
+    const lockHoldActive = Boolean(
+      input.lockReported && (!input.ownershipVerified || !input.stolenCheckPassed)
+    );
+    const hasHold = safetyHold || lockHoldActive;
     const newTicket: RepairTicket = {
       id,
       branchId: state.branchId,
-      stage: safetyHold ? 'triage_hold' : 'diagnosis',
+      stage: hasHold ? 'triage_hold' : 'diagnosis',
       channel: 'walk_in',
       priority: input.swollenBattery ? 'urgent_walkin' : 'normal',
       createdAt: now,
       updatedAt: now,
-      slaPaused: safetyHold,
+      slaPaused: hasHold,
       slaElapsedMinutes: 0,
       assignedTechId: 'tech-l2-andi',
       customer: {
@@ -865,18 +901,18 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
         kemenperinRegistered: true,
       },
       custody: {
-        cosmeticNotes: 'Walk-in intake baseline captured',
-        lciTriggered: Boolean(input.liquidIngress),
-        accessoriesLeft: [],
-        photosCaptured: 6,
+        cosmeticNotes: input.cosmeticNotes?.trim() || 'Walk-in intake baseline captured',
+        lciTriggered: Boolean(input.lciTriggered ?? input.liquidIngress),
+        accessoriesLeft: input.accessoriesLeft ?? [],
+        photosCaptured: input.photosCaptured ?? 0,
       },
       consent: {
-        ownershipVerified: true,
-        stolenCheckPassed: true,
-        backupAcknowledged: true,
-        wipeRiskAccepted: false,
-        liquidRiskWaived: Boolean(input.liquidIngress),
-        signatureName: input.customerName,
+        ownershipVerified: input.ownershipVerified ?? !input.lockReported,
+        stolenCheckPassed: input.stolenCheckPassed ?? !input.lockReported,
+        backupAcknowledged: input.backupAcknowledged ?? true,
+        wipeRiskAccepted: Boolean(input.wipeRiskAccepted),
+        liquidRiskWaived: input.liquidRiskWaived ?? Boolean(input.liquidIngress),
+        signatureName: input.signatureName?.trim() || input.customerName,
         signedAt: now,
       },
       safety: {
@@ -891,9 +927,10 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
           T01: input.liquidIngress ? 'yes' : 'no',
           T02: input.swollenBattery ? 'yes' : 'no',
           T03: safetyHold ? null : 'yes',
+          ...(input.lockReported ? { T04: 'yes' } : {}),
         },
         safetyHoldActive: safetyHold,
-        lockHoldActive: false,
+        lockHoldActive,
       },
       snapshot: {
         snapshotId: `SNAP-${String(nextNum).padStart(3, '0')}`,
@@ -901,11 +938,12 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
         policyVersion: '2026.11',
         capturedAt: now,
         batteryHealthPct: 85,
-        deviceAccessMode: 'repair_mode',
-        activationLock: 'none',
+        deviceAccessMode: input.deviceAccessMode ?? 'repair_mode',
+        passcodeVaultToken: input.passcodeVaultToken?.trim() || undefined,
+        activationLock: input.lockReported ? 'google_frp' : 'none',
         eolState: null,
         technicallyViable: true,
-        intakeChecklist: {
+        intakeChecklist: input.intakeChecklist ?? {
           display: 'pass',
           touch: 'pass',
           speaker: 'pass',
@@ -1379,26 +1417,39 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const processPosCheckout = (
     ticketId: string,
-    payments: PosPaymentSplit[]
+    payments: PosPaymentSplit[],
+    options?: {
+      items?: PosInvoice['items'];
+      discountPct?: number;
+      depositCreditIdr?: number;
+    }
   ): PosInvoice | null => {
     const ticket = state.tickets.find((t) => t.id === ticketId);
     if (!ticket) return null;
     const totalIdr = payments.reduce((sum, p) => sum + p.amountIdr, 0);
+    const items =
+      options?.items && options.items.length > 0
+        ? options.items
+        : [
+            {
+              label: ticket.issues[0]?.titleEn ?? 'Repair Service',
+              qty: 1,
+              unitPriceIdr: totalIdr,
+            },
+          ];
     const inv: PosInvoice = {
       id: `INV-2026-${String(state.invoices.length + 100).padStart(3, '0')}`,
       ticketId,
       branchId: ticket.branchId,
-      items: [
-        {
-          label: ticket.issues[0]?.titleEn ?? 'Repair Service',
-          qty: 1,
-          unitPriceIdr: totalIdr,
-        },
-      ],
+      items,
       totalIdr,
       payments,
       paidAt: new Date().toISOString(),
     };
+
+    const metaParts: string[] = [];
+    if (options?.discountPct) metaParts.push(`discount ${options.discountPct}%`);
+    if (options?.depositCreditIdr) metaParts.push(`deposit credit ${options.depositCreditIdr} IDR`);
 
     setState((prev) => ({
       ...prev,
@@ -1411,7 +1462,9 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
         getEffectiveActorRole(prev),
         'POS_CHECKOUT',
         ticketId,
-        `Processed invoice ${inv.id} for ${totalIdr} IDR`
+        `Processed invoice ${inv.id} for ${totalIdr} IDR${
+          metaParts.length > 0 ? ` (${metaParts.join(', ')})` : ''
+        }`
       ),
     }));
     return inv;
@@ -1565,7 +1618,13 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     ticketId: string,
     tier: 'qc1' | 'qc2' | 'qc3',
     approver: string,
-    exceptionNote?: string
+    exceptionNote?: string,
+    disclosures?: {
+      lciChecked?: boolean;
+      tamperSealId?: string;
+      ipDisclosureSigned?: boolean;
+      nonOemDisclosureSigned?: boolean;
+    }
   ): GateResult => {
     const ticket = state.tickets.find((t) => t.id === ticketId);
     if (!ticket) return { ok: false, error: 'Ticket not found' };
@@ -1597,6 +1656,14 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (tier === 'qc2') signoff.qc2By = approver;
         if (tier === 'qc3') signoff.qc3By = approver;
         if (exceptionNote) signoff.managerExceptionNote = exceptionNote;
+        if (disclosures) {
+          if (disclosures.tamperSealId !== undefined) signoff.tamperSealId = disclosures.tamperSealId;
+          if (disclosures.lciChecked !== undefined) signoff.lciChecked = disclosures.lciChecked;
+          if (disclosures.ipDisclosureSigned !== undefined)
+            signoff.ipDisclosureSigned = disclosures.ipDisclosureSigned;
+          if (disclosures.nonOemDisclosureSigned !== undefined)
+            signoff.nonOemDisclosureSigned = disclosures.nonOemDisclosureSigned;
+        }
         return {
           ...t,
           stage: 'ready_for_pickup',
@@ -2369,7 +2436,15 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const updateChannelOrder: ShopStoreContextValue['updateChannelOrder'] = (orderId, patch) => {
     setState((prev) => ({
       ...prev,
-      channelOrders: prev.channelOrders.map((o) => (o.id === orderId ? { ...o, ...patch } : o)),
+      channelOrders: prev.channelOrders.map((o) =>
+        o.id === orderId
+          ? {
+              ...o,
+              ...patch,
+              meta: patch.meta ? { ...o.meta, ...patch.meta } : o.meta,
+            }
+          : o
+      ),
     }));
   };
 

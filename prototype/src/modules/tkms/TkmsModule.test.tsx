@@ -172,10 +172,18 @@ describe('TkmsModule', () => {
       </ShopProvider>
     );
 
-    // Non-approver (tech_l2) cannot see Pending KB Claim Approvals
+    // Non-approver (tech_l2) cannot see Pending KB Claim Approvals, Ontologist Dev-Mode, Topology, or Delete Claim
     fireEvent.click(screen.getByRole('button', { name: 'Login Tech L2' }));
+    expect(screen.queryByRole('button', { name: /Ontologist Dev-Mode/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Topology SVG & EOL/i })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Claims Flywheel & RAG Copilot/i }));
     expect(screen.queryByTestId('pending-kb-claim-approvals')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Delete CLM-001/i })).not.toBeInTheDocument();
+
+    // RAG query returns matching field claim card visibly
+    fireEvent.change(screen.getByLabelText('RAG Copilot query'), { target: { value: 'VDD_MAIN' } });
+    fireEvent.click(screen.getByRole('button', { name: /Query KB/i }));
+    expect(screen.getByTestId('rag-claim-CLM-001')).toBeInTheDocument();
 
     // Lead Tech sees APR-2026-005 and can approve CLM-001
     fireEvent.click(screen.getByRole('button', { name: 'Login Lead Tech' }));

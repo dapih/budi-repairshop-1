@@ -49,8 +49,11 @@ describe('AdminModule', () => {
     expect(moduleDescriptor.Component).toBe(AdminModule);
   });
 
-  it('renders all 8 contesting policy controls and updates shopMode & passcodePolicy in store', () => {
+  it('renders plain Shop Settings without researcher jargon and updates policies in store', () => {
     renderAdmin();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Shop Settings/i }));
+    expect(screen.queryByText(/Sol61|Qw4M|Researcher Tensions/i)).not.toBeInTheDocument();
 
     const policyKeys = [
       'shopMode',
@@ -75,29 +78,20 @@ describe('AdminModule', () => {
     expect(screen.getByTestId('policy-passcodePolicy')).toHaveTextContent('owner_only_vault');
   });
 
-  it('displays hash-chained audit log and verifies chain integrity', () => {
+  it('displays hash-chained audit log and verifies chain integrity in Compliance & Audit', () => {
     renderAdmin();
 
+    fireEvent.click(screen.getByRole('tab', { name: /Compliance & Audit/i }));
     expect(screen.getByText(/AUD-0001/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Verify Hash Chain/i }));
 
     expect(screen.getByText(/Intact \(\d+ entries verified\)/i)).toBeInTheDocument();
   });
 
-  it('queues an offline operation and syncs it via syncOfflineQueue', () => {
+  it('executes UU PDP DSR PII Erasure with retained invoice confirmation', () => {
     renderAdmin();
 
-    fireEvent.click(screen.getByRole('button', { name: /Queue Stock Reserve/i }));
-    expect(screen.getByText(/Reserve SKU-IP14PM-OLED \(Offline\)/i)).toBeInTheDocument();
-    expect(screen.getByText('queued')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /Sync Queue/i }));
-    expect(screen.getByText('conflict')).toBeInTheDocument();
-    expect(screen.getByText(/Server-authoritative stock already reserved/i)).toBeInTheDocument();
-  });
-
-  it('executes UU PDP DSR PII Erasure while preserving statutory financial totals', () => {
-    renderAdmin();
+    fireEvent.click(screen.getByRole('tab', { name: /Compliance & Audit/i }));
 
     const initialInvoiceCount = screen.getByTestId('invoice-count').textContent;
     const initialInvoiceTotal = screen.getByTestId('invoice-total').textContent;
@@ -107,6 +101,12 @@ describe('AdminModule', () => {
     const targetCustomerId = select.value;
 
     fireEvent.click(screen.getByRole('button', { name: /Execute DSR PII Erasure/i }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/Statutory ledger records will be retained/i)).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText(/Enter audit reason/i), {
+      target: { value: 'Customer submitted UU PDP Art. 43 erasure request' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Confirm Erasure/i }));
 
     expect(screen.getByText(`[REDACTED-${targetCustomerId}]`)).toBeInTheDocument();
     expect(screen.getByText('PII Redacted')).toBeInTheDocument();
@@ -115,16 +115,17 @@ describe('AdminModule', () => {
     expect(screen.getByTestId('ticket-count')).toHaveTextContent(initialTicketCount!);
   });
 
-  it('supports Users & Roles CRUD while preventing owner from creating or elevating superadmin', () => {
+  it('renders Users, Branches & 12-role RBAC Matrix and enforces Superadmin elevation guard', () => {
     renderAdmin();
 
-    fireEvent.click(screen.getByRole('tab', { name: /Users & Roles/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Users & Branches/i }));
     expect(screen.getByTestId('admin-users-panel')).toBeInTheDocument();
     expect(screen.getByTestId('user-row-superadmin')).toBeInTheDocument();
     expect(screen.getByTestId('user-row-owner')).toBeInTheDocument();
+    expect(screen.getByText(/All 12 Roles/i)).toBeInTheDocument();
 
     // Owner cannot select superadmin role when creating a user
-    fireEvent.click(screen.getByRole('button', { name: /Insert User/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Add User/i }));
     const roleSelect = screen.getByLabelText(/^Role$/i) as HTMLSelectElement;
     const roleOptions = Array.from(roleSelect.options).map((o) => o.value);
     expect(roleOptions).not.toContain('superadmin');
@@ -137,7 +138,6 @@ describe('AdminModule', () => {
 
     const createdRow = screen.getByTestId('user-row-tech_dewi');
     expect(within(createdRow).getByText('Dewi Test')).toBeInTheDocument();
-    expect(within(createdRow).getByText('Active')).toBeInTheDocument();
 
     // Edit user
     fireEvent.click(within(createdRow).getByRole('button', { name: /Edit/i }));
@@ -146,24 +146,30 @@ describe('AdminModule', () => {
     expect(within(screen.getByTestId('user-row-tech_dewi')).getByText('Dewi Updated')).toBeInTheDocument();
 
     // Deactivate user via ConfirmActionModal
-    fireEvent.click(within(screen.getByTestId('user-row-tech_dewi')).getByRole('button', { name: /Deactivate/i }));
+    fireEvent.click(
+      within(screen.getByTestId('user-row-tech_dewi')).getByRole('button', { name: /Deactivate/i })
+    );
     fireEvent.click(screen.getByRole('button', { name: /Confirm Deactivate/i }));
-    expect(within(screen.getByTestId('user-row-tech_dewi')).getByText('Inactive')).toBeInTheDocument();
+    expect(within(screen.getByTestId('user-row-tech_dewi')).getAllByText('Inactive').length).toBeGreaterThan(0);
 
     // Superadmin can select superadmin role
     fireEvent.click(screen.getByRole('button', { name: /Act As Superadmin/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Insert User/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Add User/i }));
     const superRoleOptions = Array.from(
       (screen.getByLabelText(/^Role$/i) as HTMLSelectElement).options
     ).map((o) => o.value);
     expect(superRoleOptions).toContain('superadmin');
   });
 
-  it('filters and decides approval requests via ApprovalDecisionModal in Approvals Console', () => {
+  it('defaults Approvals Queue to Pending with humanized kinds and decides requests', () => {
     renderAdmin();
 
-    fireEvent.click(screen.getByRole('tab', { name: /Approvals/i }));
     expect(screen.getByTestId('admin-approvals-panel')).toBeInTheDocument();
+    const filterGroup = screen.getByRole('group', { name: /Filter Approvals/i });
+    expect(within(filterGroup).getByRole('button', { name: /Pending/i })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
     expect(screen.getByTestId('approval-card-APR-2026-001')).toBeInTheDocument();
 
     // Approve APR-2026-001
@@ -188,7 +194,6 @@ describe('AdminModule', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /^Reject$/i }));
 
-    const filterGroup = screen.getByRole('group', { name: /Filter Approvals/i });
     fireEvent.click(within(filterGroup).getByRole('button', { name: /Approved/i }));
     expect(screen.getByTestId('approval-card-APR-2026-001')).toBeInTheDocument();
     expect(screen.queryByTestId('approval-card-APR-2026-002')).not.toBeInTheDocument();
@@ -207,22 +212,35 @@ describe('AdminModule', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('gates SQLite WASM DB Inspector to superadmin and runs read-only SQL queries while blocking writes', async () => {
+  it('hides System Diagnostics from non-superadmin and enables Offline Sync & SQLite Inspector for superadmin', async () => {
     renderAdmin();
 
-    fireEvent.click(screen.getByRole('tab', { name: /SQLite DB/i }));
-    expect(screen.getByTestId('sqlite-gated-notice')).toBeInTheDocument();
-    expect(screen.queryByLabelText(/SQL Query/i)).not.toBeInTheDocument();
+    // Owner cannot see System Diagnostics tab
+    expect(screen.queryByRole('tab', { name: /System Diagnostics/i })).not.toBeInTheDocument();
 
     // Switch to superadmin
     fireEvent.click(screen.getByRole('button', { name: /Act As Superadmin/i }));
-    expect(screen.getByTestId('admin-sqlite-panel')).toBeInTheDocument();
+    const diagTab = screen.getByRole('tab', { name: /System Diagnostics/i });
+    expect(diagTab).toBeInTheDocument();
+    fireEvent.click(diagTab);
 
+    expect(screen.getByTestId('admin-diagnostics-panel')).toBeInTheDocument();
+
+    // Offline Sync simulator inside System Diagnostics
+    fireEvent.click(screen.getByRole('button', { name: /Queue Stock Reserve/i }));
+    expect(screen.getByText(/Reserve SKU-IP14PM-OLED \(Offline\)/i)).toBeInTheDocument();
+    expect(screen.getByText('queued')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Sync Queue/i }));
+    expect(screen.getByText('conflict')).toBeInTheDocument();
+    expect(screen.getByText(/Server-authoritative stock already reserved/i)).toBeInTheDocument();
+
+    // SQLite WASM DB Inspector
+    expect(screen.getByTestId('admin-sqlite-panel')).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByText(/DB: ready/i)).toBeInTheDocument();
     });
 
-    // Run default SELECT query
     const sqlInput = screen.getByLabelText(/SQL Query/i) as HTMLTextAreaElement;
     expect(sqlInput.value).toBe('SELECT id, stage, branch_id FROM tickets;');
     fireEvent.click(screen.getByRole('button', { name: /Run Query/i }));
@@ -230,16 +248,16 @@ describe('AdminModule', () => {
     const resultsBox = screen.getByTestId('sql-results');
     expect(within(resultsBox).getByText('TKT-2026-001')).toBeInTheDocument();
 
-    // Read-only guard blocks write queries
     fireEvent.change(sqlInput, { target: { value: 'DELETE FROM tickets;' } });
     fireEvent.click(screen.getByRole('button', { name: /Run Query/i }));
     expect(screen.getByTestId('sql-error')).toHaveTextContent(/Read-only guard/i);
 
-    // Export and Reset Demo DB work cleanly
     fireEvent.click(screen.getByRole('button', { name: /Export \.sqlite/i }));
     expect(screen.getByText(/Exported \.sqlite snapshot/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Reset Demo DB/i }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Confirm Reset DB/i }));
     expect(screen.getByText(/Demo database reset/i)).toBeInTheDocument();
   });
 });

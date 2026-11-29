@@ -229,4 +229,22 @@ describe('OpsModule', () => {
       within(screen.getByTestId('kanban-col-ready_for_pickup')).getByText('TKT-2026-006')
     ).toBeInTheDocument();
   });
+
+  it('persists Urgent Walk-in Priority from Slide-Over Detail Drawer and scopes KPI strip to branchFilter', () => {
+    renderOps();
+
+    // Open Details drawer for TKT-2026-005 and toggle Urgent Walk-in Priority
+    fireEvent.click(screen.getByRole('button', { name: 'Details for TKT-2026-005' }));
+    fireEvent.click(screen.getByRole('button', { name: /Mark Urgent Walk-in Preempt/i }));
+    expect(screen.getByRole('button', { name: /Clear Urgent Walk-in Priority/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+    // Scope KPI by branch filter (bdg-dago has fewer tickets than all branches)
+    const allCountText = screen.getByText('Active Tickets').closest('button')?.textContent ?? '';
+    fireEvent.change(screen.getByLabelText('Filter Branch'), {
+      target: { value: 'bdg-dago' },
+    });
+    const branchCountText = screen.getByText('Active Tickets').closest('button')?.textContent ?? '';
+    expect(branchCountText).not.toBe(allCountText);
+  });
 });

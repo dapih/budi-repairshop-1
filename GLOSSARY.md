@@ -87,3 +87,10 @@ Canonical vocabulary for the **Budi Repair Shop** prototype, aligned with **SRO 
 - **`KB-C04-02` (Board Short)**: Diode mode (`redOnGround`) screening + current-limited, voltage-capped PSU injection (`voltageInjectionCapped = true`).
 - **`KB-C05-02b` (Null IMEI)**: Strictly factory-original IMEIs across `0..N` slots (`originalImeiVerified = true`; zero cloning/spoofing).
 - **`KB-C12-03` (Dead-Board Data Recovery)**: Codifies Android FBE / Apple Quartet `SoC` key binding (chip-off alone unreadable).
+
+## UI Presentation Note: Human-First Progressive Disclosure
+
+While this glossary, the underlying SRO ontology, and the SQLite/JSON-LD data layer preserve exact canonical domain terms (`triage_hold`, `NormativeFault`, `EOLState`, `PartInstance`, `ActivationLock`, `BER`, `KB-C*`), the prototype UI follows **Human-First Progressive Disclosure**:
+
+- **Frontline & Customer Surfaces** (`Login`, `Customer Portal`, `Ops`, `Intake`, `POS`, `Channels`, `Approvals`): Present plain-language shop terms first in `EN` and standardized KBBI `ID` (e.g., *Diagnosis*, *Triase / Tahan*, *Pemeriksaan Ketat*, *Kunci Aktivasi / Akun*, *Layak Servis / Beyond Economical Repair*) so first-time staff and customers never confront raw enum keys or internal ontology shorthand.
+- **Expert & Governance Surfaces** (`Bench`, `TKMS`, `Analytics`, `Admin` / `System Diagnostics`): Expose canonical ontology IDs (`KB-C*`, `TKT-*`, `SKU-*`), Bayesian/diode telemetry, SHACL `S2` `EOLState` classifications, JSON-LD validators, and read-only SQL views progressively inside role-gated tabs or collapsible detail drawers.
