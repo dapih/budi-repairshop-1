@@ -90,7 +90,7 @@ Confirm each gate matches the expected output:
 
 ## GitHub Pages CI/CD Pipeline
 
-Every push to `master` (or manual `workflow_dispatch` trigger) runs [`.github/workflows/deploy-pages.yml`](../../.github/workflows/deploy-pages.yml) to test, build, and publish the live demo.
+Every push to `main` (or manual `workflow_dispatch` trigger) runs [`.github/workflows/deploy-pages.yml`](../../.github/workflows/deploy-pages.yml) to test, build, and publish the live demo.
 
 The workflow uses concurrency group `pages` with `cancel-in-progress: true` and executes two sequential jobs:
 
